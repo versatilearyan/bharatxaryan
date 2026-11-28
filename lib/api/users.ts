@@ -362,14 +362,23 @@ export function readMediaUrl(r: unknown, kind: MediaKind): string | undefined {
   return typeof r === "string" ? httpsUrl(r) : undefined;
 }
 
-/** POST /users/me/{avatar|banner} with the file. Resolves with the saved https URL (undefined if the answer had none). */
-export async function uploadProfileImage(kind: MediaKind, file: Blob, name = "image"): Promise<string | undefined> {
+/** What an upload became: shown now (url), or kept private while it's checked (checking). */
+export type UploadResult = { url?: string; checking: boolean };
+
+/**
+ * POST /users/me/{avatar|banner} with the file. With AI moderation on, a new picture is checked first: the answer
+ * says `moderation.status` PENDING (shown once approved, the app hears MEDIA_APPROVED), or REJECTED (an error here).
+ */
+export async function uploadProfileImage(kind: MediaKind, file: Blob, name = "image"): Promise<UploadResult> {
   const form = new FormData();
   form.append("file", file, file instanceof File ? file.name : name);
   const r = await api<unknown>(`/api/v1/users/me/${kind}`, { method: "POST", auth: true, body: form, forbiddenIsAccess: true, timeoutMs: UPLOAD_TIMEOUT_MS });
   const d = obj(r);
   if (d.success === false) throw new Error(str(d.message) || "The upload didn't go through. Try again.");
-  return readMediaUrl(r, kind);
+  const status = str(obj(d.moderation).status);
+  if (status === "REJECTED") throw new Error("Yeh photo community rules ke khilaaf lagti hai, isliye nahi lag sakti.");
+  if (status && status !== "APPROVED") return { checking: true };
+  return { url: readMediaUrl(r, kind), checking: false };
 }
 
 /** DELETE /users/me/{avatar|banner}. */

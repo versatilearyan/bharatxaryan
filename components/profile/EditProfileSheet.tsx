@@ -174,10 +174,12 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
     const results = await Promise.allSettled(jobs.map(([kind, media]) => me.uploadImage(media, pending[kind] as File)));
     const uploaded: string[] = [];
     const failed: string[] = [];
+    const checking: string[] = [];
     results.forEach((r, i) => {
       const [kind, , label] = jobs[i];
       if (r.status === "fulfilled") {
-        uploaded.push(label);
+        if (r.value.checking) checking.push(label);
+        else uploaded.push(label);
         setPending((p) => ({ ...p, [kind]: undefined }));
       } else failed.push(`${label} wasn't uploaded: ${r.reason instanceof Error && r.reason.message ? r.reason.message : "Try again."}`);
     });
@@ -188,7 +190,11 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
       return;
     }
     setSavingStep("");
-    const imagesDone = uploaded.length ? `${uploaded.join(" and ").replace(" and Banner", " and banner")} updated` : "";
+    const imagesDone = [
+      uploaded.length ? `${uploaded.join(" and ").replace(" and Banner", " and banner")} updated` : "",
+      // AI check first: it shows on the profile once approved (a few seconds)
+      checking.length ? `${checking.join(" and ").replace(" and Banner", " and banner")} check ho rahi hai, approve hote hi dikhegi` : "",
+    ].filter(Boolean).join(" · ");
     if (Object.keys(patch).length === 0) {
       updateProfile({ ...local, name, bio, handle: handleFor(name) });
       toast(imagesDone || "No changes to save");
