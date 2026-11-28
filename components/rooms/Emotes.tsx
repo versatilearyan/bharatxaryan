@@ -8,11 +8,12 @@ import { PANDA_MS, PandaScene } from "./PandaFx";
  * (dice, rock-paper-scissors, coin, lucky number) spin first and then land on
  * the result the server picked, so everyone sees the same roll.
  */
+// Lucky number first (the one people play most)
 export const GAME_EMOTES = [
+  { id: "lucky", label: "Lucky number", icon: "🍀" },
   { id: "dice", label: "Dice", icon: "🎲" },
   { id: "rps", label: "Rock paper scissors", icon: "✊" },
   { id: "coin", label: "Coin flip", icon: "🪙" },
-  { id: "lucky", label: "Lucky number", icon: "🍀" },
 ] as const;
 
 export const ANIMATED_EMOTES = ["😂", "😍", "😭", "😡", "🥳", "👏", "🔥", "💯", "😎", "🤔", "😴", "🙏", "💋", "👀", "🫶", "🤯"] as const;
