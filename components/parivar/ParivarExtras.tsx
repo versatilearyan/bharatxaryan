@@ -21,7 +21,7 @@ import { useApp } from "@/lib/app/store";
 const n = (v: number) => v.toLocaleString("en-IN");
 const CHAT_ROLE: Record<string, string> = { LEADER: "from-[#ff6b8a] to-[#ff8fa8]", DEPUTY: "from-[#3a8dff] to-[#5fb7ff]", ADMIN: "from-[#2fbf86] to-[#58d6a2]" };
 const errText = (e: unknown, fallback = "That didn't work. Try again.") => (e instanceof Error && e.message ? e.message : fallback);
-const RARITY: Record<string, string> = { COMMON: "#b9c0cc", RARE: "#5fb7ff", EPIC: "#c58bff", LEGENDARY: "#ffd36e" };
+const RARITY: Record<string, string> = { COMMON: "#b9c0cc", UNCOMMON: "#7fe0a0", RARE: "#5fb7ff", EPIC: "#c58bff", LEGENDARY: "#ffd36e", MYTHICAL: "#ff5d8f" };
 const KIND_ICON: Record<string, string> = {};
 
 export type SheetName = "redpacket" | "help" | "gift" | "cheer" | "gacha" | "chests" | "treasure" | "guide" | "shop" | "kavach" | "chori" | "chat" | null;
