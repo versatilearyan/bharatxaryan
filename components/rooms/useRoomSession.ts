@@ -1149,6 +1149,10 @@ export function useRoomSession(room: Room) {
       setPhotoProgress(0);
       const err = await roomChat.sendImage(file, (p) => setPhotoProgress(p));
       setPhotoProgress(null);
+      if (err === "pending") {
+        toast("Photo check ho rahi hai… pass hote hi room mein dikhegi");
+        return true;
+      }
       if (err) toast(err, "error");
       return !err;
     },

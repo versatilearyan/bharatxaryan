@@ -917,19 +917,25 @@ export function ServerConversationView({ personId }: { personId: string }) {
           </div>
         ) : null}
         {picked ? (
-          <div className="flex items-center gap-2.5 border-b border-white/5 px-3 py-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={picked.url} alt="Photo to send" className="h-12 w-12 rounded-xl object-cover" />
-            <span className="min-w-0 flex-1 text-[12px] text-cream/70">Kaise bhejna hai?</span>
-            <button type="button" onClick={() => sendPicked(true)} className="flex h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-[12.5px] font-bold text-cream ring-1 ring-gold/30">
-              <Eye className="h-4 w-4" /> View once
-            </button>
-            <button type="button" onClick={() => sendPicked(false)} className="h-9 rounded-full bg-gradient-to-b from-[#f2cf8c] to-[#d9a84f] px-3.5 text-[12.5px] font-extrabold text-[#2a1a0c]">
-              Photo bhejo
-            </button>
-            <button type="button" onClick={clearPicked} aria-label="Cancel" className="grid h-9 w-9 place-items-center rounded-full text-cream/60">
-              <X className="h-4 w-4" />
-            </button>
+          // The picked photo as a card: a big preview (X to drop it), then the two ways to send, each a full half-width button,
+          // so nothing squeezes or wraps on a narrow phone
+          <div className="border-b border-white/5 px-3 pb-3 pt-2.5">
+            <div className="relative mx-auto w-fit max-w-full">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={picked.url} alt="Photo to send" className="block max-h-44 max-w-full rounded-2xl object-contain ring-1 ring-white/10" />
+              <button type="button" onClick={clearPicked} aria-label="Cancel" className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white backdrop-blur-sm">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => sendPicked(true)} className="flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 text-[13px] font-bold text-cream ring-1 ring-gold/30 active:bg-white/15">
+                <Eye className="h-4 w-4 shrink-0" /> <span className="truncate">View once</span>
+              </button>
+              <button type="button" onClick={() => sendPicked(false)} className="flex h-11 min-w-0 items-center justify-center rounded-full bg-gradient-to-b from-[#f2cf8c] to-[#d9a84f] px-3 text-[13px] font-extrabold text-[#2a1a0c] active:brightness-95">
+                <span className="truncate">Photo bhejo</span>
+              </button>
+            </div>
+            <p className="mt-1.5 text-center text-[11px] text-cream/50">View once: saamne wala sirf ek baar dekh paayega</p>
           </div>
         ) : null}
         <div className="flex items-center gap-2 px-3 py-2.5">

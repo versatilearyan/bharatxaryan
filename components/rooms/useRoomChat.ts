@@ -21,6 +21,8 @@ export const SERVER_CHAT_PREFIX = "srv-chat:";
  * chat is yours to read. `deliver(list, history)` adds lines to the room's
  * message list (history goes before any live lines already shown).
  */
+const REJECTED_TEXT = "Community rules ki wajah se yeh photo nahi bheji gayi.";
+
 export function useServerRoomChat(roomId: string | null, ready: boolean, myId: string | undefined, deliver: (list: RoomMessage[], history: boolean) => void, onSendError?: (message: string) => void) {
   const sendErrorRef = useRef(onSendError);
   sendErrorRef.current = onSendError;
@@ -93,14 +95,39 @@ export function useServerRoomChat(roomId: string | null, ready: boolean, myId: s
     [roomId, ready, toLines],
   );
 
-  /** Send a photo (JPG or PNG, up to 8 MB). Everyone sees it arrive on the room's chat topic. */
+  /**
+   * Send a photo (JPG or PNG, up to 8 MB). Everyone sees it arrive on the room's chat topic.
+   * With AI moderation on the server answers "being checked" first: this returns "pending", the photo reaches the room
+   * only once it passes, and a rejected one is reported here (onSendError) and never shown to anyone.
+   */
   const sendImage = useCallback(
     async (file: File, onProgress?: (p: number) => void): Promise<string> => {
       if (!roomId) return "Chat isn't available here.";
       if (!ready) return "Wait until you've joined the room.";
       if (!/^image\/(jpe?g|png)$/i.test(file.type) && !/\.(jpe?g|png)$/i.test(file.name)) return "Send a JPG or PNG photo.";
       try {
-        const m = readRoomChat(await sendRoomChatImage(roomId, file, onProgress));
+        const res = await sendRoomChatImage(roomId, file, onProgress);
+        const mod = (res as { moderation?: { mediaId?: unknown; status?: unknown } } | null)?.moderation;
+        if (mod) {
+          const status = String(mod.status ?? "");
+          if (status === "REJECTED") return REJECTED_TEXT;
+          if (status === "APPROVED") return "";
+          // Being checked: wait for the verdict (the approved photo itself arrives on the room's chat topic)
+          const mediaId = String(mod.mediaId ?? "");
+          let stop: (() => void) | null = null;
+          const timer = window.setTimeout(() => stop?.(), 15 * 60_000);
+          stop = subscribe("/user/queue/notify", (body) => {
+            const b = body as { type?: string; mediaId?: string };
+            if (!b?.type?.startsWith("MEDIA_") || String(b.mediaId) !== mediaId) return;
+            if (b.type === "MEDIA_MANUAL_REVIEW") return;
+            if (b.type === "MEDIA_REJECTED") sendErrorRef.current?.(REJECTED_TEXT);
+            else if (b.type === "MEDIA_FAILED") sendErrorRef.current?.("Photo nahi bheji ja saki. Try again.");
+            window.clearTimeout(timer);
+            stop?.();
+          });
+          return "pending";
+        }
+        const m = readRoomChat(res);
         if (m) {
           const lines = toLines([m]);
           if (lines.length) deliverRef.current(lines, false);

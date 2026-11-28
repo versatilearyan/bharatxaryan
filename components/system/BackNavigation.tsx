@@ -7,8 +7,8 @@
  *   3. else a running game asks "Leave the game?" first, and only closes it once you confirm,
  *   4. else the top screen closes (profile, chat, ...),
  *   5. else you go to the Home tab,
- *   6. on Home, Back never closes anything: in the Android app it goes to the phone's home screen (the app keeps running in
- *      the background, like Instagram, and opens again right where you were); on the website it stays on Home and scrolls up.
+ *   6. on Home, the first Back shows "Press back again to exit Panchayat." and a second Back within 2 seconds exits
+ *      (the Android app closes; the website goes back to the page before it). Waiting longer, or any other back step, resets it.
  * It keeps one extra browser-history entry above the page, so a Back press comes to us (popstate) instead of closing the page.
  */
 import { useEffect, useRef, useState } from "react";
@@ -26,6 +26,7 @@ export function BackNavigation() {
   const act = useRef({ setSheet, leaveRoom, pop, setTab, toast, setConfirmLeave, setConfirmLeaveGame });
   act.current = { setSheet, leaveRoom, pop, setTab, toast, setConfirmLeave, setConfirmLeaveGame };
   const armedUntil = useRef(0);
+  const exitingUntil = useRef(0);
   // A back press while either dialog is open closes just that dialog (asks nothing twice)
   useBackClose(confirmLeave, () => setConfirmLeave(false));
   useBackClose(confirmLeaveGame, () => setConfirmLeaveGame(false));
@@ -89,22 +90,31 @@ export function BackNavigation() {
         rearm();
         return;
       }
-      // On Home: never close the app or leave the website
-      armedUntil.current = 0;
-      if (isNativeApp()) {
-        // The app goes to the phone's home screen and keeps running (open it again: same place), like Instagram
-        nativeEmit("minimizeApp");
-        rearm();
+      // On Home: the second Back within 2 seconds exits, the first one only says so
+      if (Date.now() < armedUntil.current) {
+        armedUntil.current = 0;
+        if (isNativeApp()) {
+          nativeEmit("exitApp");
+          rearm();
+          return;
+        }
+        // Website: step back past all of our own entries (there can be more than one) to the page before Panchayat
+        exitingUntil.current = Date.now() + 1500;
+        window.history.back();
         return;
       }
-      // Website: stay here and go back to the top of the page
-      document.querySelectorAll<HTMLElement>(".app-scroll, main, [data-scroll-root]").forEach((el) => {
-        if (el.scrollTop > 0) el.scrollTo({ top: 0, behavior: "smooth" });
-      });
-      if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "smooth" });
+      armedUntil.current = Date.now() + 2000;
+      act.current.toast("Press back again to exit Panchayat.");
       rearm();
     };
-    const onPop = () => back(true);
+    const onPop = () => {
+      // Leaving the website: keep stepping back through our own entries until the browser leaves the page
+      if (Date.now() < exitingUntil.current) {
+        window.history.back();
+        return;
+      }
+      back(true);
+    };
     // The Android app sends its back button and back gesture here, so it never depends on the web view's own history
     (window as unknown as { __panchayatBack?: () => boolean }).__panchayatBack = () => {
       back(false);
