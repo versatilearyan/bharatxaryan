@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { Lock } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { PersonAvatar } from "@/components/ui/PersonAvatar";
@@ -406,7 +406,13 @@ export function RoomRedPacket({ s }: { s: RoomSession }) {
         <RedPacketArt id="rp-10k" size={34} label={false} />
       </motion.button>
       <SendRedPacketSheet open={open} onClose={close} s={s} initial={sendFor} />
-      {d ? <RainLayer key={d.id} d={d} now={now} /> : null}
+      {/* The rain is the game itself: it always moves, even in Smooth graphics or with the phone's "remove animations"
+          on (there, without this, the packets skipped their fall and vanished at once, so only the timer showed) */}
+      {d ? (
+        <MotionConfig reducedMotion="never">
+          <RainLayer key={d.id} d={d} now={now} />
+        </MotionConfig>
+      ) : null}
     </>
   );
 }

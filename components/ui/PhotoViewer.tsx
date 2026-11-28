@@ -8,8 +8,8 @@ import { useBackClose } from "@/lib/app/back";
 import { MotionOn } from "@/components/ui/MotionOn";
 
 /**
- * Full-screen photo view used everywhere (room chat, messages, Moments). Always easy to leave: a Back arrow at the
- * top left, an X at the top right, the phone's Back button, Esc, or a tap outside the picture. Drawn on the page's
+ * Full-screen photo view used everywhere (room chat, messages, Moments). Always easy to leave: Back and Close buttons at
+ * the bottom (easy to reach, never under the status bar), the phone's Back button, Esc, or a tap anywhere on the photo. Drawn on the page's
  * own layer (portal), so a parent that moves or scales can never trap it half-way on screen.
  */
 function PhotoViewerInner({ open, onClose, children, label = "Photo" }: { open: boolean; onClose: () => void; children: ReactNode; label?: string }) {
@@ -31,18 +31,19 @@ function PhotoViewerInner({ open, onClose, children, label = "Photo" }: { open: 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={(e) => e.target === e.currentTarget && onClose()}
+          onClick={onClose}
           role="dialog"
           aria-modal="true"
           aria-label={label}
         >
           {children}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-3 pb-6 pt-[calc(var(--st,0px)+10px)]">
-            <button type="button" onClick={onClose} aria-label="Back" className="pointer-events-auto flex h-10 items-center gap-1.5 rounded-full bg-white/20 pl-2.5 pr-3.5 text-[14px] font-semibold text-white backdrop-blur active:bg-white/30">
+          {/* Back and Close at the BOTTOM, above the phone's navigation bar: at the top they sat under the status bar in the app */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-3 bg-gradient-to-t from-black/80 to-transparent px-4 pt-10 pb-[calc(max(var(--sb,0px),var(--sab,0px))+18px)]">
+            <button type="button" onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label="Back" className="pointer-events-auto flex h-12 items-center gap-2 rounded-full bg-white/20 pl-4 pr-5 text-[15px] font-bold text-white ring-1 ring-white/25 backdrop-blur active:bg-white/30">
               <ArrowLeft className="h-5 w-5" /> Back
             </button>
-            <button type="button" onClick={onClose} aria-label="Close" className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur active:bg-white/30">
-              <X className="h-5 w-5" />
+            <button type="button" onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label="Close" className="pointer-events-auto flex h-12 items-center gap-2 rounded-full bg-white/20 pl-4 pr-5 text-[15px] font-bold text-white ring-1 ring-white/25 backdrop-blur active:bg-white/30">
+              <X className="h-5 w-5" /> Close
             </button>
           </div>
         </motion.div>

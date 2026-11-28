@@ -154,6 +154,8 @@ export const roomStateApi = {
   get: (roomId: string) => call(roomId, "/state", "GET"),
   takeSeat: (roomId: string, seat: number) => call(roomId, `/seats/${seat}/take`),
   leaveSeat: (roomId: string) => call(roomId, "/seats/leave"),
+  /** Mic order: join the queue for any free seat. */
+  joinMicQueue: (roomId: string) => call(roomId, "/mic-queue/join"),
   cancelMicRequest: (roomId: string) => call(roomId, "/mic-queue/cancel"),
   approveMicRequest: (roomId: string, userId: string) => call(roomId, `/mic-queue/${encodeURIComponent(userId)}/approve`),
   declineMicRequest: (roomId: string, userId: string) => call(roomId, `/mic-queue/${encodeURIComponent(userId)}/decline`),

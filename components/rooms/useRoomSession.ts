@@ -176,6 +176,8 @@ export function useRoomSession(room: Room) {
    * arrive as events and become system lines for everyone in the room.
    */
   const nameOf = useCallback((id?: string) => (!id ? "Someone" : id === ME_ID ? profile.name : person(id).name), [person, profile.name]);
+  /** Owner / admin right now (set below, read by room events that arrive later). */
+  const canModerateRef = useRef(false);
   const onRoomEvent = useCallback(
     (e: LiveRoomEvent) => {
       const a = nameOf(e.actorId);
@@ -189,6 +191,14 @@ export function useRoomSession(room: Room) {
         case "NEWBIE_WELCOME":
           // A welcome room greets each new member by name, in the chat for everyone
           addSystem(`🎉 Welcome to Panchayat, ${toMe ? profile.name : t}! Say hi and make some friends. ❤️`);
+          break;
+        case "MIC_REQUESTED":
+          // The owner and admins are told right away, so a request is never missed
+          if (toMe) toast("Mic request bhej di. Owner ya admin approve karenge.", "gold");
+          else if (canModerateRef.current) {
+            toast(`🎤 ${t} mic pe aana chahte hain · Waiting me dekho`, "gold");
+            addSystem(`🎤 ${t} asked to come on the mic`);
+          }
           break;
         case "MIC_APPROVED":
           addSystem(`${a} approved ${t}'s mic request · seat No.${seatNo}`);
@@ -364,6 +374,7 @@ export function useRoomSession(room: Room) {
   /** The owner or a co-owner: same authority as the owner everywhere except the fixed owner seat. */
   const hasOwnerPower = role === "owner" || role === "co-owner";
   const canModerate = hasOwnerPower || role === "admin";
+  canModerateRef.current = canModerate;
   /** "Owner" or "Admin", for system messages about your actions. */
   const actor = hasOwnerPower ? "Owner" : "Admin";
   const admins = srv ? srv.admins : adminsOf(room);
@@ -529,7 +540,8 @@ export function useRoomSession(room: Room) {
   const requestSeat = useCallback(
     (index: number) => {
       if (live) {
-        void rs.run((id) => roomStateApi.takeSeat(id, index)).then((ok) => ok && toast("Mic order is on. Your request went to the owner and admins."));
+        // -1 = any seat ("Join the queue"); the MIC_REQUESTED event confirms it
+        void rs.run((id) => (index < 0 ? roomStateApi.joinMicQueue(id) : roomStateApi.takeSeat(id, index)));
         return;
       }
       if (requestsRef.current.some((r) => r.id === ME_ID)) {

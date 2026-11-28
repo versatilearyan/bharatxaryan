@@ -127,7 +127,7 @@ export function ShopScreen({ initialTab, initialPay }: { initialTab?: ShopTab; i
   }, [tab, products, loadProducts]);
 
   const tabs: { key: TabKey; label: string }[] =
-    categories.status === "ok" ? [{ key: ALL, label: "All" }, ...categories.data.map((c) => ({ key: catKey(c.id), label: c.name })), { key: PACKETS, label: "Red packets" }, { key: TITLES, label: "Titles" }] : [];
+    categories.status === "ok" ? [{ key: PACKETS, label: "🧧 Red packets" }, { key: ALL, label: "All" }, ...categories.data.map((c) => ({ key: catKey(c.id), label: c.name })), { key: TITLES, label: "Titles" }] : [];
   const current = tab && tab !== PACKETS ? products[tab] : undefined;
   const pkTab = categories.status === "ok" && categories.data.some((c) => c.currency === "PK_COINS" && catKey(c.id) === tab);
   const isPk = (p: ShopProduct) => p.currency === "PK_COINS";
@@ -207,7 +207,7 @@ export function ShopScreen({ initialTab, initialPay }: { initialTab?: ShopTab; i
         </div>
       ) : (
         <div className="no-scrollbar mx-4 mt-3 flex gap-0.5 overflow-x-auto rounded-full bg-surface p-1 ring-1 ring-line" role="tablist">
-          {(tabs.length ? tabs : [{ key: PACKETS, label: "Red packets" }]).map((t) => (
+          {(tabs.length ? tabs : [{ key: PACKETS, label: "🧧 Red packets" }]).map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => (t.key === TITLES ? setTitlesOpen(true) : setTab(t.key))} className={`h-9 min-w-fit flex-1 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[12.5px] font-bold ${tab === t.key ? "bg-coral text-white" : "text-cream/65"}`}>
               {t.label}
             </button>

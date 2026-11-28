@@ -118,14 +118,8 @@ function ImageCropperInner({ file, aspect, round = false, maxOut, title, onCance
 
   return createPortal(
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-[320] flex flex-col bg-[radial-gradient(120%_60%_at_50%_0%,#4a1626_0%,#1c1018_55%,#0b080d_100%)]" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="relative z-10 flex items-center gap-2 px-3 pb-2 pt-[calc(var(--st,0px)+10px)]">
-        <button type="button" onClick={onCancel} aria-label="Cancel" className="grid h-10 w-10 place-items-center rounded-full bg-white/10 text-cream">
-          <X className="h-5 w-5" />
-        </button>
-        <h2 className="flex-1 text-center bg-gradient-to-r from-[#fff1c9] via-gold to-[#ffb37a] bg-clip-text font-display text-[18px] font-extrabold text-transparent">{title}</h2>
-        <button type="button" onClick={() => void done()} disabled={!nat || busy} className="flex h-10 items-center gap-1 rounded-full bg-gradient-to-b from-[#f6d899] to-[#d9a84f] px-4 text-[13px] font-extrabold text-[#2a1a0c] disabled:opacity-50">
-          <Check className="h-4 w-4" /> Done
-        </button>
+      <div className="relative z-10 px-3 pb-2 pt-[calc(max(var(--st,0px),var(--sat,0px))+14px)]">
+        <h2 className="text-center bg-gradient-to-r from-[#fff1c9] via-gold to-[#ffb37a] bg-clip-text font-display text-[18px] font-extrabold text-transparent">{title}</h2>
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-4">
@@ -150,7 +144,8 @@ function ImageCropperInner({ file, aspect, round = false, maxOut, title, onCance
         </p>
       </div>
 
-      <div className="relative z-10 px-6 pb-[calc(var(--sb,0px)+28px)]">
+      {/* Cancel and Done at the bottom, easy to reach (at the top they sat under the phone's status bar) */}
+      <div className="relative z-10 px-6 pb-[calc(max(var(--sb,0px),var(--sab,0px))+22px)]">
         <label className="flex items-center gap-3">
           <ZoomIn className="h-5 w-5 shrink-0 text-gold" aria-hidden />
           <input
@@ -164,6 +159,14 @@ function ImageCropperInner({ file, aspect, round = false, maxOut, title, onCance
             className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-white/15 accent-[#e7bc72]"
           />
         </label>
+        <div className="mt-5 flex gap-3">
+          <button type="button" onClick={onCancel} className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-white/10 text-[14px] font-bold text-cream ring-1 ring-white/15 active:bg-white/20">
+            <X className="h-5 w-5" /> Cancel
+          </button>
+          <button type="button" onClick={() => void done()} disabled={!nat || busy} className="flex h-12 flex-[1.4] items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#f6d899] to-[#d9a84f] text-[14px] font-extrabold text-[#2a1a0c] disabled:opacity-50">
+            <Check className="h-5 w-5" /> Done
+          </button>
+        </div>
       </div>
     </motion.div>,
     document.body,
