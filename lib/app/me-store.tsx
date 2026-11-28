@@ -16,6 +16,7 @@ import { ApiError } from "@/lib/api/client";
 import { NAME_FONTS } from "./fonts";
 import { useApp } from "./store";
 import { emitSync, onSync } from "./sync";
+import { subscribe } from "@/lib/realtime/stomp";
 import type { NameFont, Profile } from "./types";
 
 type Load<T> = { data: T | null; loading: boolean; error: string };
@@ -31,7 +32,8 @@ type MeValue = {
   /** PATCH /users/me, then apply what the backend sent back. Throws ApiError. */
   save: (patch: UpdateProfileRequest) => Promise<UserProfileResponse>;
   /** POST /users/me/{avatar|banner}; the profile shows the returned URL. Throws ApiError/Error. */
-  uploadImage: (kind: MediaKind, file: Blob) => Promise<string | undefined>;
+  /** The picture's link when it's live now; undefined while it is being checked (checking: true). */
+  uploadImage: (kind: MediaKind, file: Blob) => Promise<{ url?: string; checking: boolean }>;
   /** DELETE /users/me/{avatar|banner}; the profile falls back to the cartoon avatar / default banner. */
   removeImage: (kind: MediaKind) => Promise<void>;
 };
@@ -170,20 +172,62 @@ export function MeProvider({ children }: { children: ReactNode }) {
 
   const uploadImage = useCallback(
     async (kind: MediaKind, file: Blob) => {
-      const url = await uploadProfileImage(kind, file);
+      const { url, checking } = await uploadProfileImage(kind, file);
+      lastUploadAt.current = Date.now();
+      // Being checked: the profile keeps its current picture until MEDIA_APPROVED arrives (see the effect below)
+      if (checking) return { checking: true };
       if (url) {
         setImageUrl(kind, url);
         emitSync("my-profile");
-        return url;
+        return { url, checking: false };
       }
       // The upload worked but the answer had no URL: read the saved profile instead
       const fresh = await getMyProfile();
       supersede();
       setProfile({ data: fresh, loading: false, error: "" });
       emitSync("my-profile");
-      return kind === "avatar" ? fresh.avatarUrl : fresh.bannerUrl;
+      return { url: kind === "avatar" ? fresh.avatarUrl : fresh.bannerUrl, checking: false };
     },
     [setImageUrl, supersede],
+  );
+
+  // A checked picture: approved → shown at once; rejected / sent to a person → told.
+  const { toast } = useApp();
+  /** A check can finish before Edit profile shows its own "being checked" line: say the result just after it. */
+  const lastUploadAt = useRef(0);
+  const later = useCallback((f: () => void) => {
+    const wait = Math.max(0, lastUploadAt.current + 2500 - Date.now());
+    if (wait) window.setTimeout(f, wait);
+    else f();
+  }, []);
+  useEffect(
+    () =>
+      subscribe("/user/queue/notify", (body) => {
+        const b = body && typeof body === "object" ? (body as { type?: unknown; purpose?: unknown; url?: unknown }) : null;
+        if (!b || typeof b.type !== "string") return;
+        if (b.type === "MOMENT_APPROVED") return later(() => toast("Aapka Moment ab sabko dikh raha hai ✨", "gold"));
+        if (b.type === "MOMENT_REJECTED") return later(() => toast("Aapka Moment community rules ki wajah se post nahi hua", "error"));
+        if (!b.type.startsWith("MEDIA_")) return;
+        // chat photos are shown in the chat itself; Moment files are told once for the whole Moment
+        if (b.purpose === "CHAT_IMAGE" || b.purpose === "MOMENT_PHOTO" || b.purpose === "MOMENT_VIDEO") return;
+        if (b.purpose === "ROOM_COVER" || b.purpose === "ROOM_BACKGROUND") {
+          const it = b.purpose === "ROOM_COVER" ? "Room cover" : "Room background";
+          if (b.type === "MEDIA_APPROVED") later(() => toast(`${it} approve ho gaya, ab sabko dikh raha hai ✓`, "gold"));
+          else if (b.type === "MEDIA_REJECTED") later(() => toast(`${it} community rules ki wajah se nahi laga`, "error"));
+          else if (b.type === "MEDIA_MANUAL_REVIEW") later(() => toast(`${it} ek baar team check karegi`));
+          return;
+        }
+        const what = b.purpose === "BANNER" ? "banner" : "profile photo";
+        if (b.type === "MEDIA_APPROVED") {
+          if (b.purpose === "AVATAR" || b.purpose === "BANNER") {
+            if (typeof b.url === "string") setImageUrl(b.purpose === "AVATAR" ? "avatar" : "banner", b.url);
+            emitSync("my-profile");
+          }
+          later(() => toast(`Aapki ${what} approve ho gayi ✓`, "gold"));
+        } else if (b.type === "MEDIA_REJECTED") later(() => toast(`Aapki nayi ${what} community rules ki wajah se nahi lagi`, "error"));
+        else if (b.type === "MEDIA_MANUAL_REVIEW") later(() => toast(`Aapki ${what} ek baar team check karegi, thoda time lagega`));
+      }),
+    [setImageUrl, toast, later],
   );
 
   const removeImage = useCallback(

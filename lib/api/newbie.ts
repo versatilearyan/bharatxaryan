@@ -43,7 +43,7 @@ export const newbieApi = {
   uploadBackground: (roomId: string, file: Blob) => {
     const form = new FormData();
     form.append("file", file, "background.jpg");
-    return api<{ roomId: number; background: string }>(`${base}/rooms/${roomId}/background`, { ...opts, method: "POST", body: form, timeoutMs: 60_000 });
+    return api<{ roomId: number; background: string; moderation?: { status?: string } }>(`${base}/rooms/${roomId}/background`, { ...opts, method: "POST", body: form, timeoutMs: 60_000 });
   },
   resetBackground: (roomId: string) => api<{ roomId: number; background: string }>(`${base}/rooms/${roomId}/background`, { ...opts, method: "DELETE" }),
   setExtraSeats: (roomId: string, enabled: boolean) => api<{ roomId: number; extraSeats: boolean }>(`${base}/rooms/${roomId}/extra-seats`, { ...opts, method: "PUT", body: { enabled } }),

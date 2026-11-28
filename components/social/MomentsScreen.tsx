@@ -197,8 +197,12 @@ export function MomentsScreen({ personId, embedded = false }: { personId?: strin
         open={composing}
         onClose={() => setComposing(false)}
         onPosted={(m) => {
-          setItems((list) => [m, ...list]);
           setComposing(false);
+          if (m.checking) {
+            toast("Moment check ho raha hai, approve hote hi sabko dikhega", "gold");
+            return;
+          }
+          setItems((list) => [m, ...list]);
           toast("Moment posted ✨", "gold");
         }}
       />

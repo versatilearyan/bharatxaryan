@@ -101,6 +101,8 @@ export type Moment = {
   liked: boolean;
   mine: boolean;
   at: number;
+  /** Just posted and still being checked (shown to everyone once approved). */
+  checking?: boolean;
 };
 export type MomentComment = { id: string; userId: string; name: string; avatarUrl?: string; replyTo?: string; replyToName?: string; body: string; at: number };
 
@@ -193,9 +195,12 @@ export const momentsApi = {
     if (body.trim()) f.append("body", body.trim());
     f.append("visibility", visibility);
     files.forEach((file) => f.append("files", file, file.name));
-    const m = readMoment(await uploadForm("/api/v1/moments", f, onProgress));
+    const raw = await uploadForm("/api/v1/moments", f, onProgress);
+    const m = readMoment(raw);
     if (!m) throw new Error("Posted, but the answer couldn't be read. Pull to refresh.");
-    return m;
+    // AI moderation: a Moment with photos / a video shows for everyone once they pass the check
+    const st = raw && typeof raw === "object" ? (raw as { moderation?: { status?: unknown } }).moderation?.status : undefined;
+    return st && st !== "APPROVED" ? { ...m, checking: true } : m;
   },
   remove: (id: string) => api<unknown>(`/api/v1/moments/${encodeURIComponent(id)}`, { ...opts, method: "DELETE" }),
   async like(id: string, on: boolean) {

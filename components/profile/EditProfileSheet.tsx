@@ -174,21 +174,27 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
     const results = await Promise.allSettled(jobs.map(([kind, media]) => me.uploadImage(media, pending[kind] as File)));
     const uploaded: string[] = [];
     const failed: string[] = [];
+    const checking: string[] = [];
     results.forEach((r, i) => {
       const [kind, , label] = jobs[i];
       if (r.status === "fulfilled") {
-        uploaded.push(label);
+        if (r.value.checking) checking.push(label);
+        else uploaded.push(label);
         setPending((p) => ({ ...p, [kind]: undefined }));
-      } else failed.push(`${label} wasn't uploaded: ${r.reason instanceof Error && r.reason.message ? r.reason.message : "Try again."}`);
+      } else failed.push(r.reason instanceof Error && r.reason.message ? r.reason.message : `${label === "Banner" ? "Banner" : "Profile photo"} abhi upload nahi hui. Phir se try karo.`);
     });
     if (failed.length) {
       setSaving(false);
       setSavingStep("");
-      setError(failed.join(" ") + (uploaded.length ? ` (${uploaded.join(" and ")} saved.)` : ""));
+      setError(failed.join(" ") + (uploaded.length ? ` (${uploaded.join(" aur ").replace("Profile picture", "Profile photo")} lag gayi.)` : ""));
       return;
     }
     setSavingStep("");
-    const imagesDone = uploaded.length ? `${uploaded.join(" and ").replace(" and Banner", " and banner")} updated` : "";
+    const imagesDone = [
+      uploaded.length ? `${uploaded.join(" aur ").replace("Profile picture", "Profile photo")} lag gayi` : "",
+      // AI check first: it shows on the profile once approved (a few seconds)
+      checking.length ? `${checking.join(" aur ").replace("Profile picture", "Profile photo")} check ho rahi hai, approve hote hi dikhegi` : "",
+    ].filter(Boolean).join(" · ");
     if (Object.keys(patch).length === 0) {
       updateProfile({ ...local, name, bio, handle: handleFor(name) });
       toast(imagesDone || "No changes to save");
@@ -240,7 +246,7 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
     try {
       file = await shrinkForUpload(picked, mediaOf(kind));
     } catch {
-      toast("Couldn't read that image. Try another JPG, PNG or WebP.", "error");
+      toast("Yeh photo khul nahi rahi. Koi aur JPG, PNG ya WebP photo chuno.", "error");
       return;
     }
     const url = URL.createObjectURL(file);
@@ -266,10 +272,10 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
     try {
       await me.removeImage(mediaOf(kind));
       setDraft((d) => ({ ...d, [kind]: undefined }));
-      toast(kind === "photo" ? "Profile picture removed" : "Banner removed");
+      toast(kind === "photo" ? "Profile photo hata di" : "Banner hata diya");
       setConfirmRemove(null);
     } catch (e) {
-      setError(`${kind === "photo" ? "Profile picture" : "Banner"} wasn't removed: ${e instanceof Error && e.message ? e.message : "Try again."}`);
+      setError(e instanceof Error && e.message ? e.message : `${kind === "photo" ? "Profile photo" : "Banner"} abhi hat nahi payi. Phir se try karo.`);
     }
     setRemoving(null);
   };

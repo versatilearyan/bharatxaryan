@@ -67,5 +67,5 @@ export const LEGAL = {
   /** Days within which a refund request must be raised, and in which approved refunds are processed. */
   refundRequestDays: 7,
   refundProcessDays: 7,
-  updated: "25 November 2026",
+  updated: "28 November 2026",
 };

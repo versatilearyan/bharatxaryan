@@ -49,7 +49,8 @@ export type Thread = {
   error: string;
 };
 
-export type Outgoing = { tempId: string; conversationId: string; kind: "text" | "image"; text?: string; previewUrl?: string; status: "sending" | "failed"; error?: string; file?: File };
+/** checking: the photo is with the AI check (mediaId) and goes into the chat once approved. */
+export type Outgoing = { tempId: string; conversationId: string; kind: "text" | "image"; text?: string; previewUrl?: string; status: "sending" | "failed" | "checking"; error?: string; file?: File; viewOnce?: boolean; mediaId?: string; review?: boolean; final?: boolean };
 
 type Load<T> = { data: T | null; loading: boolean; error: string };
 
@@ -67,7 +68,7 @@ type ChatCtx = {
   closeThread: (conversationId: string) => void;
   loadOlder: (conversationId: string) => Promise<void>;
   sendText: (conversationId: string, text: string) => Promise<boolean>;
-  sendImage: (conversationId: string, file: File) => Promise<boolean>;
+  sendImage: (conversationId: string, file: File, viewOnce?: boolean) => Promise<boolean>;
   retry: (tempId: string) => void;
   discard: (tempId: string) => void;
   /** Who is online (by backend user id), kept live from /topic/presence. */
@@ -283,14 +284,48 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const checkResults = useRef(new Map<string, string>());
+  const applyCheckResult = useCallback((id: string, type: string) => {
+    setOutgoing((list) => {
+      const x = list.find((y) => y.mediaId === id);
+      if (!x) return list;
+      if (type === "MEDIA_APPROVED") {
+        if (x.previewUrl) URL.revokeObjectURL(x.previewUrl);
+        return list.filter((y) => y !== x);
+      }
+      if (type === "MEDIA_REJECTED") return list.map((y) => (y === x ? { ...y, status: "failed", final: true, error: "Community rules ki wajah se nahi bheji gayi" } : y));
+      if (type === "MEDIA_MANUAL_REVIEW") return list.map((y) => (y === x ? { ...y, review: true } : y));
+      if (type === "MEDIA_FAILED") return list.map((y) => (y === x ? { ...y, status: "failed", final: true, error: "Nahi bheji ja saki" } : y));
+      return list;
+    });
+  }, []);
+
   const send = useCallback(
     async (o: Outgoing): Promise<boolean> => {
       const e = epoch.current;
       setOutgoing((list) => [...list.filter((x) => x.tempId !== o.tempId), { ...o, status: "sending", error: undefined }]);
       try {
-        const m = o.kind === "text" ? await sendTextMessage(o.conversationId, o.text ?? "") : await sendImageMessage(o.conversationId, o.file!, me);
+        const r = o.kind === "text" ? await sendTextMessage(o.conversationId, o.text ?? "") : await sendImageMessage(o.conversationId, o.file!, me, o.viewOnce);
         if (e !== epoch.current) return false;
-        if (m && o.kind === "image" && o.file) rememberChatPhoto(m.conversationId, m.id, o.file);
+        // Being checked: the bubble stays as "checking" until MEDIA_APPROVED (the real message then arrives) or REJECTED
+        if (r && "pending" in r) {
+          // Already decided (the same picture was checked before), or the result came before this answer did
+          const done = r.status === "APPROVED" ? "MEDIA_APPROVED" : checkResults.current.get(r.mediaId);
+          if (done === "MEDIA_APPROVED") {
+            setOutgoing((list) => {
+              const x = list.find((y) => y.tempId === o.tempId);
+              if (x?.previewUrl) URL.revokeObjectURL(x.previewUrl);
+              return list.filter((y) => y.tempId !== o.tempId);
+            });
+            void loadPage(o.conversationId, 0);
+            return true;
+          }
+          setOutgoing((list) => list.map((x) => (x.tempId === o.tempId ? { ...x, status: "checking", mediaId: r.mediaId, review: r.status === "MANUAL_REVIEW" } : x)));
+          if (done) applyCheckResult(r.mediaId, done);
+          return true;
+        }
+        const m = r;
+        if (m && o.kind === "image" && o.file && !o.viewOnce) rememberChatPhoto(m.conversationId, m.id, o.file);
         if (m) take({ ...m, senderId: m.senderId ?? me });
         else void loadPage(o.conversationId, 0);
         setOutgoing((list) => {
@@ -305,12 +340,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [take, loadPage, me],
+    [take, loadPage, me, applyCheckResult],
   );
 
   const sendText = useCallback((conversationId: string, text: string) => (typingSent.current[conversationId] = 0, send({ tempId: `tmp-${++tmp}`, conversationId, kind: "text", text, status: "sending" })), [send]);
   const sendImage = useCallback(
-    (conversationId: string, file: File) => send({ tempId: `tmp-${++tmp}`, conversationId, kind: "image", file, previewUrl: URL.createObjectURL(file), status: "sending" }),
+    (conversationId: string, file: File, viewOnce = false) => send({ tempId: `tmp-${++tmp}`, conversationId, kind: "image", file, previewUrl: URL.createObjectURL(file), status: "sending", viewOnce }),
     [send],
   );
   const retry = useCallback(
@@ -327,6 +362,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       return list.filter((y) => y.tempId !== tempId);
     });
   }, []);
+
+  // A photo's check finished: approved → it arrives as a normal message (the placeholder goes); rejected → said plainly
+  useEffect(() => {
+    if (!enabled) return;
+    return subscribe("/user/queue/notify", (body) => {
+      const b = body && typeof body === "object" ? (body as { type?: unknown; purpose?: unknown; mediaId?: unknown }) : null;
+      if (!b || b.purpose !== "CHAT_IMAGE" || typeof b.mediaId !== "string" || typeof b.type !== "string") return;
+      // kept a short while: a fast check can finish before the upload's own answer arrives
+      checkResults.current.set(b.mediaId, b.type);
+      if (checkResults.current.size > 50) checkResults.current.delete(checkResults.current.keys().next().value!);
+      applyCheckResult(b.mediaId, b.type);
+    });
+  }, [enabled, applyCheckResult]);
 
   // Live messages for you (and the echo of yours)
   const takeRef = useRef(take);

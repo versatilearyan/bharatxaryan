@@ -14,7 +14,7 @@ import { getRoomById } from "@/lib/api/voice-rooms";
 import { invitePreview, parseInvite } from "@/lib/api/invites";
 import { InviteCard } from "@/components/social/Invites";
 import { OfficialTick, SystemBubble } from "@/components/sarpanch/Sarpanch";
-import { AlertCircle, BellOff, ChevronLeft, Copy, Flag, ImagePlus, Loader2, MoreVertical, RotateCcw, Send, Smile, Trash2, Undo2, Users, X } from "lucide-react";
+import { AlertCircle, BellOff, ChevronLeft, Copy, Eye, Flag, ImagePlus, Loader2, MoreVertical, RotateCcw, Send, ShieldCheck, Smile, Trash2, Undo2, Users, X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ChatMenuSheet, GroupInfoSheet, useGroupInfo } from "./ChatGroups";
 import { useChatWallpaper } from "@/lib/app/chat-wallpaper";
@@ -22,7 +22,7 @@ import { manualTopupApi } from "@/lib/api/manual-topup";
 import { PersonAvatar } from "@/components/ui/PersonAvatar";
 import { IconButton } from "@/components/ui/kit";
 import { usePublicProfile } from "@/components/profile/usePublicProfile";
-import { acceptChatRequest, checkChatImage, declineChatRequest, getActiveNow, hideMessage, unsendMessage, loadChatPhoto, presenceText, type ActivePerson, CHAT_TEXT_MAX, type ChatConversation, type ChatMessage } from "@/lib/api/chat";
+import { acceptChatRequest, checkChatImage, declineChatRequest, getActiveNow, hideMessage, unsendMessage, loadChatPhoto, openViewOnce, presenceText, type ActivePerson, CHAT_TEXT_MAX, type ChatConversation, type ChatMessage } from "@/lib/api/chat";
 import { useChat, type Outgoing } from "@/lib/app/chat-store";
 import { usePeople } from "@/lib/app/people";
 import { SERVER_USER_PREFIX, serverRoomAppId, useServerPeople, useServerRooms } from "@/lib/app/server-rooms";
@@ -385,7 +385,76 @@ function useGoToRoom() {
 /* Conversation                                                        */
 /* ------------------------------------------------------------------ */
 
+/**
+ * A View Once photo. The recipient taps to open it full screen, once; closing it ends it for good. The sender sees
+ * whether it was opened. (Screenshots can't be blocked on every phone, so nothing here promises that.)
+ */
+function ViewOnceBubble({ m, mine }: { m: ChatMessage; mine: boolean }) {
+  const { toast } = useApp();
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(false);
+  const state = gone ? "OPENED" : m.viewOnce ?? "SENT";
+  const canOpen = !mine && state === "SENT";
+  const open = async () => {
+    if (!canOpen || busy) return;
+    setBusy(true);
+    try {
+      const blob = await openViewOnce(m.conversationId, m.id);
+      setUrl(URL.createObjectURL(blob));
+      setGone(true);
+    } catch (e) {
+      toast(e instanceof Error && e.message ? e.message : "Photo abhi nahi khuli. Phir try karo.", "error");
+      setGone(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const close = useCallback(() => {
+    setUrl((u) => {
+      if (u) URL.revokeObjectURL(u);
+      return null;
+    });
+  }, []);
+  const label = mine
+    ? state === "OPENED" ? "Khul gayi" : state === "EXPIRED" ? "Expire ho gayi" : "Bheji gayi · abhi nahi khuli"
+    : state === "OPENED" ? "Dekh li" : state === "EXPIRED" ? "Expire ho gayi" : busy ? "Khul rahi hai…" : "Kholne ke liye tap karo";
+  return (
+    <>
+      <button type="button" onClick={() => void open()} disabled={!canOpen || busy} className="flex items-center gap-2 px-2 py-1.5 text-left disabled:cursor-default">
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ring-2 ${state === "SENT" ? "ring-current" : "ring-current/30 opacity-60"}`}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
+        </span>
+        <span className="leading-tight">
+          <span className="block text-[13.5px] font-bold">View once photo</span>
+          <span className="block text-[11.5px] opacity-70">{label}</span>
+        </span>
+      </button>
+      <PhotoViewer open={Boolean(url)} onClose={close} label="View once photo">
+        {url ? (
+          <div className="relative flex h-full w-full items-center justify-center" onContextMenu={(e) => e.preventDefault()}>
+            <ViewerImage src={url} alt="View once photo" />
+            <span className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--sb,0px)+18px)] text-center text-[12px] font-semibold text-white/70">
+              Band karte hi yeh photo hamesha ke liye chali jaayegi
+            </span>
+          </div>
+        ) : null}
+      </PhotoViewer>
+    </>
+  );
+}
+
 function Bubble({ m, mine, from, onHold }: { m: ChatMessage; mine: boolean; from?: string; onHold?: (m: ChatMessage) => void }) {
+  if (m.type === "VIEW_ONCE")
+    return (
+      <div className={`flex ${mine ? "justify-end" : "justify-start"}`} data-message-id={m.id}>
+        <div className={`max-w-[78%] rounded-3xl p-1.5 shadow-sm ${mine ? "rounded-br-md bg-gradient-to-br from-[#f2cf8c] to-[#d9a84f] text-[#2a1a0c]" : "rounded-bl-md bg-[#2c2530] text-cream ring-1 ring-white/5"}`}>
+          {from ? <span className="block px-2 pt-1 text-[11.5px] font-bold text-gold">{from}</span> : null}
+          <ViewOnceBubble m={m} mine={mine} />
+          <span className={`block px-2 text-right text-[10px] ${mine ? "text-[#2a1a0c]/55" : "text-cream/40"}`}>{fmt(m.at)}</span>
+        </div>
+      </div>
+    );
   const image = m.type === "IMAGE";
   const invite = image ? null : parseInvite(m.text);
   // Hold a message (phone) or right-click it (computer) for Unsend / Delete for me / Copy
@@ -509,14 +578,20 @@ function PendingImage({ o, onRetry, onDiscard }: { o: Outgoing; onRetry: () => v
         <span className="mt-1 flex items-center justify-end gap-2 px-2 text-[11px] text-white">
           {o.status === "sending" ? (
             <>
-              <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Sending…
+              <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> {o.viewOnce ? "View once bhej rahe hain…" : "Sending…"}
+            </>
+          ) : o.status === "checking" ? (
+            <>
+              <ShieldCheck className="h-3 w-3" aria-hidden /> {o.review ? "Team check karegi, thoda time lagega" : "Check ho rahi hai…"}
             </>
           ) : (
             <>
               <span role="alert">{o.error ?? "Not sent"}</span>
-              <button type="button" onClick={onRetry} className="font-bold underline">
-                Retry
-              </button>
+              {o.final ? null : (
+                <button type="button" onClick={onRetry} className="font-bold underline">
+                  Retry
+                </button>
+              )}
               <button type="button" onClick={onDiscard} aria-label="Remove">
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -634,11 +709,28 @@ export function ServerConversationView({ personId }: { personId: string }) {
     if (ok) setDraft("");
   };
 
+  // 1-to-1 chats: a picked photo waits in a little bar (send normally, or as View Once); groups send it straight away
+  const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
+  const clearPicked = () =>
+    setPicked((p) => {
+      if (p) URL.revokeObjectURL(p.url);
+      return null;
+    });
   const pick = (f: File | undefined) => {
     if (!f || !convId) return;
     const err = checkChatImage(f);
     setPickError(err);
-    if (!err) void chat.sendImage(convId, f);
+    if (err) return;
+    if (group) void chat.sendImage(convId, f);
+    else setPicked({ file: f, url: URL.createObjectURL(f) });
+  };
+  const sendPicked = (viewOnce: boolean) => {
+    if (!picked || !convId) return;
+    void chat.sendImage(convId, picked.file, viewOnce);
+    setPicked((p) => {
+      if (p) URL.revokeObjectURL(p.url);
+      return null;
+    });
   };
 
   const live = status === "connected" ? "" : status === "connecting" || status === "reconnecting" ? "Connecting…" : status === "auth-failed" ? "Live updates off. Sign in again." : "";
@@ -822,6 +914,22 @@ export function ServerConversationView({ personId }: { personId: string }) {
                 {e}
               </button>
             ))}
+          </div>
+        ) : null}
+        {picked ? (
+          <div className="flex items-center gap-2.5 border-b border-white/5 px-3 py-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={picked.url} alt="Photo to send" className="h-12 w-12 rounded-xl object-cover" />
+            <span className="min-w-0 flex-1 text-[12px] text-cream/70">Kaise bhejna hai?</span>
+            <button type="button" onClick={() => sendPicked(true)} className="flex h-9 items-center gap-1 rounded-full bg-white/10 px-3 text-[12.5px] font-bold text-cream ring-1 ring-gold/30">
+              <Eye className="h-4 w-4" /> View once
+            </button>
+            <button type="button" onClick={() => sendPicked(false)} className="h-9 rounded-full bg-gradient-to-b from-[#f2cf8c] to-[#d9a84f] px-3.5 text-[12.5px] font-extrabold text-[#2a1a0c]">
+              Photo bhejo
+            </button>
+            <button type="button" onClick={clearPicked} aria-label="Cancel" className="grid h-9 w-9 place-items-center rounded-full text-cream/60">
+              <X className="h-4 w-4" />
+            </button>
           </div>
         ) : null}
         <div className="flex items-center gap-2 px-3 py-2.5">
