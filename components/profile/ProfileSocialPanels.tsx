@@ -12,6 +12,7 @@ import { parivarApi, type ParivarRole } from "@/lib/api/parivar";
 import { FramedPicture } from "@/components/parivar/ParivarFrames";
 import { myUserIdFromToken } from "@/lib/auth/token";
 import { ME_ID, useApp } from "@/lib/app/store";
+import { useMomentsLive } from "@/lib/app/moment-sync";
 
 function serverUid(personId: string): string | null {
   if (personId === ME_ID) return myUserIdFromToken() ?? null;
@@ -39,6 +40,9 @@ export function ProfileMomentsPanel({ personId }: { personId: string }) {
   const mine = personId === ME_ID;
   const [items, setItems] = useState<Moment[] | null>(null);
   const [more, setMore] = useState(false);
+  // Likes, new posts and comments show up here without leaving the profile
+  const [version, setVersion] = useState(0);
+  useMomentsLive(setItems, () => setVersion((v) => v + 1));
   useEffect(() => {
     if (!uid || !session) return;
     let live = true;
@@ -53,7 +57,7 @@ export function ProfileMomentsPanel({ personId }: { personId: string }) {
     return () => {
       live = false;
     };
-  }, [uid, session]);
+  }, [uid, session, version]);
   if (!uid || !session) return null;
   const open = () => push({ kind: "moments", personId: mine ? "me" : personId });
   return (

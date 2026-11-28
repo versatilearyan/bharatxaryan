@@ -6,6 +6,7 @@ import { ChevronRight, Heart, MessageCircle, Play } from "lucide-react";
 import { momentsApi, type Moment } from "@/lib/api/social";
 import { useApp } from "@/lib/app/store";
 import { MomentAuthor } from "./MomentAuthor";
+import { useMomentsLive } from "@/lib/app/moment-sync";
 
 const ago = (t: number) => {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000));
@@ -21,6 +22,9 @@ const ago = (t: number) => {
 export function DiscoverMoments() {
   const { push, session } = useApp();
   const [items, setItems] = useState<Moment[] | null>(null);
+  // Likes, new posts and comments show up here without leaving the screen
+  const [version, setVersion] = useState(0);
+  useMomentsLive(setItems, () => setVersion((v) => v + 1));
   useEffect(() => {
     if (!session) return;
     let off = false;
@@ -31,7 +35,7 @@ export function DiscoverMoments() {
     return () => {
       off = true;
     };
-  }, [session]);
+  }, [session, version]);
   if (!session) return null;
   const open = () => push({ kind: "moments" });
 

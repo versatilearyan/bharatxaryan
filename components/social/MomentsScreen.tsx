@@ -11,6 +11,7 @@ import { Toran } from "@/components/ui/Toran";
 import { useApp } from "@/lib/app/store";
 import { MomentAuthor } from "./MomentAuthor";
 import { myUserIdFromToken } from "@/lib/auth/token";
+import { useMomentsLive } from "@/lib/app/moment-sync";
 
 const ago = (t: number) => {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000));
@@ -86,6 +87,8 @@ export function MomentsScreen({ personId, embedded = false }: { personId?: strin
   }, [next, loading, load]);
 
   const patch = (id: string, p: Partial<Moment>) => setItems((list) => list.map((m) => (m.id === id ? { ...m, ...p } : m)));
+  // A like made elsewhere (or a slower answer from the server) shows here too; this screen keeps its own scroll, so it never reloads by itself
+  useMomentsLive((fn) => setItems((list) => fn(list) ?? list), () => undefined, false);
   const like = (m: Moment) => {
     const on = !m.liked;
     patch(m.id, { liked: on, likeCount: Math.max(0, m.likeCount + (on ? 1 : -1)) });

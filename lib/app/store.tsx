@@ -993,17 +993,21 @@ function useAppState() {
     },
     [adminsOf, toast],
   );
-  /** Backend rooms: saved on the server first; the app updates once it agreed. */
+  /** Backend rooms: the heart / Join button changes at once, and goes back if the server says no. */
   const serverRelation = useCallback(
     (room: Room, kind: "joined" | "followed", on: boolean) => {
       const serverId = room.server?.id;
       if (!serverId) return;
+      const apply = (v: boolean) => setRoomMeta((m) => ({ ...m, [kind]: v ? [...new Set([...m[kind], room.id])] : m[kind].filter((x) => x !== room.id) }));
+      apply(on);
       (kind === "joined" ? setRoomMembership : setRoomFollow)(serverId, on)
         .then(() => {
-          setRoomMeta((m) => ({ ...m, [kind]: on ? [...new Set([...m[kind], room.id])] : m[kind].filter((x) => x !== room.id) }));
           toast(kind === "joined" ? (on ? `You're now a member of ${room.name}` : `You left ${room.name} membership`) : on ? `Following ${room.name}` : `Unfollowed ${room.name}`);
         })
-        .catch((e) => toast(e instanceof Error && e.message ? e.message : "That didn't work. Try again.", "error"));
+        .catch((e) => {
+          apply(!on);
+          toast(e instanceof Error && e.message ? e.message : "That didn't work. Try again.", "error");
+        });
     },
     [toast],
   );

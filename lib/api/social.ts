@@ -11,6 +11,7 @@ import { api, API_BASE_URL } from "./client";
 import { authHeader, readToken } from "@/lib/auth/token";
 import type { VipProfileFields } from "./users";
 import { readRewardEffects } from "./rewards";
+import { emitMomentPatch, emitMomentsChanged } from "@/lib/app/moment-sync";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : null);
@@ -200,12 +201,20 @@ export const momentsApi = {
     if (!m) throw new Error("Posted, but the answer couldn't be read. Pull to refresh.");
     // AI moderation: a Moment with photos / a video shows for everyone once they pass the check
     const st = raw && typeof raw === "object" ? (raw as { moderation?: { status?: unknown } }).moderation?.status : undefined;
+    emitMomentsChanged();
     return st && st !== "APPROVED" ? { ...m, checking: true } : m;
   },
-  remove: (id: string) => api<unknown>(`/api/v1/moments/${encodeURIComponent(id)}`, { ...opts, method: "DELETE" }),
+  async remove(id: string) {
+    const r = await api<unknown>(`/api/v1/moments/${encodeURIComponent(id)}`, { ...opts, method: "DELETE" });
+    emitMomentsChanged();
+    return r;
+  },
   async like(id: string, on: boolean) {
     const d = obj(await api<unknown>(`/api/v1/moments/${encodeURIComponent(id)}/like`, { ...opts, method: "POST", body: { on } })) ?? {};
-    return { liked: d.liked === true, likeCount: num(d.likeCount) };
+    const r = { liked: d.liked === true, likeCount: num(d.likeCount) };
+    // Every list showing this Moment (Discover, Home, Profile) shows the new heart at once
+    emitMomentPatch(id, r);
+    return r;
   },
   async comments(id: string) {
     return arr(await api<unknown>(`/api/v1/moments/${encodeURIComponent(id)}/comments?limit=100`, opts)).flatMap((c) => comment(c) ?? []);
@@ -213,9 +222,14 @@ export const momentsApi = {
   async comment(id: string, body: string, replyTo?: string) {
     const c = comment(await api<unknown>(`/api/v1/moments/${encodeURIComponent(id)}/comments`, { ...opts, method: "POST", body: { body, replyTo: replyTo ? Number(replyTo) : undefined } }));
     if (!c) throw new Error("Couldn't post the comment.");
+    emitMomentsChanged();
     return c;
   },
-  removeComment: (id: string, commentId: string) => api<unknown>(`/api/v1/moments/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, { ...opts, method: "DELETE" }),
+  async removeComment(id: string, commentId: string) {
+    const r = await api<unknown>(`/api/v1/moments/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, { ...opts, method: "DELETE" });
+    emitMomentsChanged();
+    return r;
+  },
 };
 
 /** A photo in the voice room chat. The message arrives for everyone on the room's chat topic. */
