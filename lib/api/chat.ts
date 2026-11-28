@@ -384,9 +384,13 @@ export async function markConversationRead(conversationId: string): Promise<Read
   return { conversationId: str(d.conversationId) ?? conversationId, markedAsRead: d.markedAsRead === true, updatedCount: typeof d.updatedCount === "number" ? d.updatedCount : 0 };
 }
 
+/** How many chats have unread messages, from the last unread-count answer (null when the server didn't say). */
+export let lastUnreadChats: number | null = null;
+
 export async function getUnreadCount(): Promise<number> {
   const d = obj(await api<unknown>("/api/v1/chat/unread-count", { auth: true }));
   const n = d?.unreadCount;
+  lastUnreadChats = typeof d?.unreadChats === "number" && Number.isFinite(d.unreadChats) ? Math.max(0, Math.floor(d.unreadChats)) : null;
   if (typeof n !== "number" || !Number.isFinite(n)) throw new ApiError("The server sent the unread count in a shape the app couldn't read.", 200, "http");
   return Math.max(0, Math.floor(n));
 }

@@ -629,7 +629,19 @@ export function ParivarHome({ id }: { id: string }) {
   const chestStock = storeChests.reduce((a, r) => a + r.qty, 0);
   /** Family Treasure chests: claimed ones wait in the Treasury (unlocking, then ready to send); the rest wait to be claimed. */
   const trClaimed = (trs?.chests ?? []).filter((c) => c.status === "TREASURE");
-  const trReady = trClaimed.filter((c) => c.ready || c.secondsLeft <= 0).length;
+  // The timer keeps running on this card too: a chest turns "Unlocked" the moment its time is up, not at the next reload
+  const [trNow, setTrNow] = useState(() => Date.now());
+  const trLoadedAt = useRef(Date.now());
+  useEffect(() => {
+    trLoadedAt.current = Date.now();
+  }, [trs]);
+  useEffect(() => {
+    if (!trClaimed.some((c) => !c.ready && c.secondsLeft > 0)) return;
+    const t = window.setInterval(() => setTrNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [trClaimed]);
+  const trLeft = (c: { ready?: boolean; secondsLeft: number }) => (c.ready ? 0 : Math.max(0, c.secondsLeft - Math.floor((trNow - trLoadedAt.current) / 1000)));
+  const trReady = trClaimed.filter((c) => trLeft(c) <= 0).length;
   const trToClaim = (trs?.chests ?? []).filter((c) => c.status === "AVAILABLE").length;
   const trCount = trClaimed.length + trToClaim;
   const loadExtras = useCallback(() => {
@@ -920,7 +932,7 @@ export function ParivarHome({ id }: { id: string }) {
                 <div className="app-scroll flex min-h-[110px] flex-1 items-start gap-1 overflow-x-auto px-1 py-2" aria-label="Chests in the Treasury">
                   {(trs?.chests ?? []).map((c) => {
                     const done = c.status === "TREASURE";
-                    const ready = done && (c.ready || c.secondsLeft <= 0);
+                    const ready = done && trLeft(c) <= 0;
                     return (
                       <button key={`t${c.id}`} type="button" onClick={() => isMember && setSheet("treasure")} className="flex w-[74px] shrink-0 flex-col items-center gap-1.5" aria-label={`${c.name}: ${c.status === "AVAILABLE" ? "to claim" : ready ? "unlocked" : "unlocking"}`}>
                         <span className={ready || c.status === "AVAILABLE" ? "" : "opacity-75"}>

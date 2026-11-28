@@ -166,6 +166,18 @@ export function VipBenefits() {
         </div>
       </div>
 
+      {/* Coming next for VIPs */}
+      <section className="mx-4 mt-4 flex items-center gap-3 rounded-3xl bg-gradient-to-r from-[#3a1d2c] to-[#1a0e14] p-4 ring-1 ring-gold/25" aria-label="Only-VIP emoji pack, coming soon">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-black/30 text-[26px] ring-1 ring-gold/30" aria-hidden>
+          😎
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-[15px] font-extrabold text-cream">Only-VIP emoji pack</span>
+          <span className="block text-[12px] text-cream/65">Special animated emojis just for VIPs, in rooms and chats.</span>
+        </span>
+        <span className="shrink-0 rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-gold ring-1 ring-gold/40">Coming soon</span>
+      </section>
+
       {/* Growth rate: how VIP growth is earned, and the points for every level */}
       <section className="mx-4 mt-4 overflow-hidden rounded-3xl bg-gradient-to-b from-[#2a1620] to-[#1a0e14] p-4 ring-1 ring-gold/25" aria-labelledby="growth-rate">
         <div className="flex items-center justify-between">

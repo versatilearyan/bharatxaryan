@@ -6,6 +6,7 @@
  *  - who liked or commented on your Moments, and who replied to your comments, opening Moments
  * New ones (since you last opened the list) are highlighted; closing the list or "Mark all read" marks them seen.
  */
+import { lastUnreadChats } from "@/lib/api/chat";
 import { useEffect } from "react";
 import { motion } from "framer-motion";
 import { Bell, ChevronRight, Heart, MessageCircle, Play, Reply, UserCheck, UserPlus } from "lucide-react";
@@ -85,7 +86,10 @@ export function ServerNotificationsSheet({ open, onClose }: { open: boolean; onC
             {unreadChats ? <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-coral px-1 text-[10.5px] font-black text-white ring-2 ring-[#2a1420]">{unreadChats > 99 ? "99+" : unreadChats}</span> : null}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-display text-[15px] font-extrabold text-cream">{unreadChats ? `${unreadChats} unread message${unreadChats === 1 ? "" : "s"}` : "Messages"}</span>
+            {/* "30 naye messages · 3 chats": the number of chats too, so 30 messages in a few chats isn't read as 30 chats */}
+            <span className="block font-display text-[15px] font-extrabold text-cream">
+              {unreadChats ? `${unreadChats} naye message${unreadChats === 1 ? "" : "s"}${lastUnreadChats ? ` · ${lastUnreadChats} chat${lastUnreadChats === 1 ? "" : "s"}` : ""}` : "Messages"}
+            </span>
             <span className="block text-[12px] text-cream/60">{unreadChats ? "Tap karke Chat kholo" : "Sab padh liye ✓"}</span>
           </span>
           <ChevronRight className="h-5 w-5 text-cream/40" aria-hidden />

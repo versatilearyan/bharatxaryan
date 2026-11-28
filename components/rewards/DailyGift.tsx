@@ -3,10 +3,11 @@
 /**
  * Sarpanch's daily red packet and the locked prize.
  *  - While the app is open it tells the server once a minute (that is the "active time" the locked prize counts).
- *  - The Sarpanch chat message's button opens this card: today's red packet, and how far the locked prize is.
+ *  - Today's red packet pops up by itself on the home screen, once a day (not inside a room): tap it, it opens with an
+ *    animation and the coins fly into the wallet. (Older Sarpanch chat messages' buttons still open it.)
  */
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Lock, LockOpen, X } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { readToken } from "@/lib/auth/token";
@@ -35,18 +36,42 @@ function read(raw: unknown): State {
 }
 
 export function DailyGift() {
-  const { session, refreshCoins, toast } = useApp();
+  const { session, refreshCoins, toast, activeRoomId } = useApp();
   const [open, setOpen] = useState(false);
   const [st, setSt] = useState<State | null>(null);
   const [busy, setBusy] = useState<"daily" | "bonus" | null>(null);
   const [won, setWon] = useState<number | null>(null);
+  const [pending, setPending] = useState(false);
+  const [opening, setOpening] = useState(false);
+
+  // The pop-up on the home screen: not over a room, and only once a day on this phone
+  useEffect(() => {
+    if (!pending || activeRoomId) return;
+    const key = `panchayat-daily-popup-${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })}`;
+    try {
+      if (window.localStorage.getItem(key)) return;
+      window.localStorage.setItem(key, "1");
+    } catch {
+      /* storage blocked: still show it */
+    }
+    setPending(false);
+    setWon(null);
+    setOpen(true);
+  }, [pending, activeRoomId]);
 
   // the once-a-minute "I'm here" ping
   useEffect(() => {
     if (!session) return;
     const ping = () => {
       if (document.visibilityState !== "visible" || !readToken()) return;
-      api<unknown>("/api/v1/daily-gift/ping", { method: "POST", auth: true, body: {} }).then((r) => setSt(read(r))).catch(() => undefined);
+      api<unknown>("/api/v1/daily-gift/ping", { method: "POST", auth: true, body: {} })
+        .then((r) => {
+          const s = read(r);
+          setSt(s);
+          // Today's red packet waiting: pop it up once a day (the server keeps the real once-a-day claim)
+          if (s.dailyEnabled && s.dailyCoins > 0 && !s.dailyClaimed) setPending(true);
+        })
+        .catch(() => undefined);
     };
     const first = window.setTimeout(ping, 4000);
     const i = window.setInterval(ping, 60_000);
@@ -77,7 +102,10 @@ export function DailyGift() {
     if (busy) return;
     setBusy(which);
     try {
+      if (which === "daily") setOpening(true);
       const r = await api<{ amount: number }>(which === "daily" ? "/api/v1/daily-gift/claim" : "/api/v1/daily-gift/bonus/claim", { method: "POST", auth: true, body: {} });
+      // let the envelope finish opening before the coins burst out
+      if (which === "daily") await new Promise((res) => window.setTimeout(res, 700));
       setWon(num(r.amount));
       setSt(read(await api<unknown>("/api/v1/daily-gift", { auth: true })));
       void refreshCoins();
@@ -85,20 +113,24 @@ export function DailyGift() {
       toast(e instanceof Error && e.message ? e.message : "Nahi hua. Dobara try karo.", "error");
     } finally {
       setBusy(null);
+      setOpening(false);
     }
   };
 
   const b = st?.bonus;
   return (
+    // The red packet always animates, even in Smooth graphics or with the phone's "remove animations" on
+    <MotionConfig reducedMotion="never">
     <AnimatePresence>
       {open && st ? (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm">
-          <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="pt-safe absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-cream">
+          <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="absolute right-4 top-[calc(max(var(--st,0px),var(--sat,0px))+12px)] grid h-10 w-10 place-items-center rounded-full bg-white/10 text-cream">
             <X className="h-5 w-5" />
           </button>
           <div className="w-full max-w-[380px] space-y-3">
+            {won !== null ? <CoinBurst /> : null}
             {won !== null ? (
-              <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="rounded-3xl bg-gradient-to-b from-[#ffe9a8] to-[#e7a93a] p-5 text-center text-[#4a2600] shadow-2xl">
+              <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16 }} className="rounded-3xl bg-gradient-to-b from-[#ffe9a8] to-[#e7a93a] p-5 text-center text-[#4a2600] shadow-2xl">
                 <p className="font-display text-[15px] font-extrabold">🎉 Mubarak ho!</p>
                 <p className="mt-1 flex items-center justify-center gap-1.5 font-display text-[32px] font-black">
                   <Coin className="h-8 w-8" /> +{won.toLocaleString("en-IN")}
@@ -108,8 +140,16 @@ export function DailyGift() {
             ) : null}
 
             {st.dailyEnabled ? (
-              <section className="rounded-3xl bg-gradient-to-b from-[#ff3b3b] to-[#b3001b] p-4 text-center text-white shadow-[0_20px_50px_-12px_rgba(255,59,59,0.7)] ring-2 ring-[#ffd36e]/60">
-                <p className="font-display text-[14px] font-extrabold text-[#ffe9a8]">🙏 Sarpanch ji ka daily red packet</p>
+              <motion.section
+                // the envelope wiggles while it waits, and flips open when tapped
+                animate={opening ? { rotateY: [0, 90, 0], scale: [1, 1.08, 1] } : st.dailyClaimed ? { rotate: 0 } : { rotate: [0, -3, 3, -3, 0] }}
+                transition={opening ? { duration: 0.7 } : { duration: 0.8, repeat: st.dailyClaimed ? 0 : Infinity, repeatDelay: 1.6 }}
+                className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#ff3b3b] to-[#b3001b] p-4 text-center text-white shadow-[0_20px_50px_-12px_rgba(255,59,59,0.7)] ring-2 ring-[#ffd36e]/60"
+              >
+                {/* the envelope's flap and its gold seal */}
+                <span className="pointer-events-none absolute inset-x-0 top-0 h-16 rounded-b-[50%] bg-gradient-to-b from-[#ff5a4e] to-[#d4101f] shadow-[0_6px_10px_-4px_rgba(0,0,0,0.4)]" aria-hidden />
+                <span className="pointer-events-none absolute left-1/2 top-10 grid h-12 w-12 -translate-x-1/2 place-items-center rounded-full bg-gradient-to-b from-[#ffe9a8] to-[#e7a93a] font-display text-[14px] font-black text-[#9a1b00] shadow-lg ring-2 ring-[#fff3c4]" aria-hidden>शुभ</span>
+                <p className="relative mt-16 font-display text-[14px] font-extrabold text-[#ffe9a8]">🙏 Aaj ka daily red packet</p>
                 <p className="mt-2 flex items-center justify-center gap-1.5 font-display text-[30px] font-black">
                   <Coin className="h-7 w-7" /> {st.dailyCoins.toLocaleString("en-IN")}
                 </p>
@@ -117,7 +157,7 @@ export function DailyGift() {
                   {st.dailyClaimed ? "Aaj ka khul chuka ✓" : busy === "daily" ? "Khul raha hai…" : "Red packet kholo"}
                 </button>
                 {st.dailyClaimed ? <p className="mt-2 text-[12px] font-bold text-white/80">Kal naya red packet aayega.</p> : null}
-              </section>
+              </motion.section>
             ) : null}
 
             {b?.enabled ? (
@@ -158,9 +198,37 @@ export function DailyGift() {
             ) : null}
 
             {!st.dailyEnabled && !b?.enabled ? <p className="rounded-2xl bg-white/10 p-4 text-center text-[13px] font-bold text-white">Abhi koi reward chalu nahi hai.</p> : null}
+            {/* Easy to reach at the bottom too (the X can sit near the status bar) */}
+            <button type="button" onClick={() => setOpen(false)} className="h-11 w-full rounded-full bg-white/10 text-[14px] font-bold text-cream ring-1 ring-white/20 active:bg-white/20">
+              {won !== null || st.dailyClaimed ? "Band karo" : "Baad mein"}
+            </button>
           </div>
         </motion.div>
       ) : null}
     </AnimatePresence>
+    </MotionConfig>
+  );
+}
+
+/** Coins bursting out of the opened red packet and flying up (toward the wallet). */
+function CoinBurst() {
+  const coins = Array.from({ length: 16 }, (_, i) => {
+    const a = (i / 16) * Math.PI * 2;
+    return { x: Math.cos(a) * (90 + (i % 3) * 30), y: Math.sin(a) * (70 + (i % 4) * 20) - 40, d: (i % 5) * 0.04 };
+  });
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[96] grid place-items-center" aria-hidden>
+      {coins.map((c, i) => (
+        <motion.span
+          key={i}
+          className="absolute"
+          initial={{ x: 0, y: 0, scale: 0.3, opacity: 1 }}
+          animate={{ x: [0, c.x, c.x * 0.4], y: [0, c.y, -window.innerHeight * 0.45], scale: [0.3, 1.2, 0.6], opacity: [1, 1, 0] }}
+          transition={{ duration: 1.4, delay: c.d, ease: "easeOut", times: [0, 0.4, 1] }}
+        >
+          <Coin className="h-8 w-8 drop-shadow-[0_2px_6px_rgba(255,200,60,0.8)]" />
+        </motion.span>
+      ))}
+    </div>
   );
 }
