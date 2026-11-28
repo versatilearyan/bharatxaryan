@@ -76,7 +76,7 @@ function Panel({ title, meta, onOpen, children }: { title: string; meta?: ReactN
 }
 
 /** Banner, avatar, name, level, VIP, charm, ID and bio. */
-export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, charmPoints, backendProfile = false, banned, officialCode }: { personId: string; topLeft?: ReactNode; topRight?: ReactNode; vipFresh?: boolean; charmPoints?: number; backendProfile?: boolean; banned?: { until?: string } | null; officialCode?: string }) {
+export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, charmPoints, backendProfile = false, banned, officialCode, internal = false }: { personId: string; topLeft?: ReactNode; topRight?: ReactNode; vipFresh?: boolean; charmPoints?: number; backendProfile?: boolean; banned?: { until?: string } | null; officialCode?: string; /** A staff internal ID: no level, no charm. */ internal?: boolean }) {
   const { profile, toast, push, session } = useApp();
   const person = usePeople();
   const p = person(personId);
@@ -160,8 +160,8 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           {/* Official accounts (blue tick) show no level and no charm, like Sarpanch */}
-          {level !== null && !officialCode ? <LevelPill level={level} gender={p.gender} exact={mine} /> : null}
-          {!officialCode && (!backendProfile || charmPoints !== undefined) ? (
+          {level !== null && !officialCode && !internal ? <LevelPill level={level} gender={p.gender} exact={mine} /> : null}
+          {!officialCode && !internal && (!backendProfile || charmPoints !== undefined) ? (
             <CharmBadge personId={personId} size="md" showCount points={backendProfile ? charmPoints : undefined} />
           ) : null}
           {isNewbie ? <NewbieBadge className="!px-2 !py-0.5 !text-[10px]" /> : null}
@@ -754,6 +754,7 @@ export function UserProfileScreen({ personId }: { personId: string }) {
           backendProfile={pub.isBackendUser}
           banned={pub.data?.banned ? { until: pub.data.bannedUntil } : null}
           officialCode={pub.data?.officialCode}
+          internal={pub.data?.internal === true}
           topLeft={
             <button type="button" onClick={pop} aria-label="Back" className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-cream backdrop-blur">
               <ChevronLeft className="h-6 w-6" />

@@ -160,7 +160,7 @@ function RoomProfileCard({ s, onGift }: { s: RoomSession; onGift: (id: string) =
                 {/* An official account (blue tick): no level and no charm, like Sarpanch */}
                 {official ? (
                   <p className="mt-0.5 text-[12px] font-extrabold text-[#2d8cff]">Official Panchayat account</p>
-                ) : (
+                ) : pub.data?.internal ? null : (
                 <div className="mt-0.5 flex items-center gap-1">
                   {/* Backend users: their real level and charm from their profile (loaded when the card opens) */}
                   {p.id.startsWith("srv-user:") ? (
@@ -221,7 +221,8 @@ function RoomProfileCard({ s, onGift }: { s: RoomSession; onGift: (id: string) =
                   <Gift className="h-4 w-4" /> Gift
                 </button>
               </div>
-            ) : (
+            ) : observer ? null : (
+            // The safety team (internal ID) gets no Add friend / Chat / Gift: only Ban and Restrictions below
             <div className="mt-4 grid grid-cols-3 gap-2">
               {id.startsWith("srv-user:") ? (
                 <FriendButton userId={id.slice(9)} light />
@@ -253,7 +254,7 @@ function RoomProfileCard({ s, onGift }: { s: RoomSession; onGift: (id: string) =
               </button>
             </div>
             )}
-            {!me && id.startsWith("srv-user:") ? <CardPropose userId={id.slice(9)} name={p.name} /> : null}
+            {!me && !observer && id.startsWith("srv-user:") ? <CardPropose userId={id.slice(9)} name={p.name} /> : null}
 
             {me && onMic ? (
               <div className="mt-4 border-t border-black/[0.06] pt-3">

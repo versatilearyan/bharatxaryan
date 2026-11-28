@@ -114,6 +114,8 @@ export type PublicUserProfile = Partial<VipProfileFields> & {
   bannedUntil?: string;
   /** Official ID number ("001", "002", ...), shown with a blue tick */
   officialCode?: string;
+  /** A staff internal ID: no level and no charm are shown for it. */
+  internal?: boolean;
   /** The 7-digit ID people see and search by. */
   publicId?: string;
 };
@@ -251,6 +253,7 @@ function readPublicProfile(r: unknown): PublicUserProfile {
     banned: d.banned === true,
     bannedUntil: str(d.bannedUntil),
     officialCode: str(d.officialCode),
+    internal: d.internal === true,
     ...readLook(d),
     ...readVip(d),
   };

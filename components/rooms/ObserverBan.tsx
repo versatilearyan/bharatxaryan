@@ -66,6 +66,74 @@ export function ObserverBan({ roomId, personId, name, onDone }: { roomId: string
       <button type="button" disabled={busy} onClick={() => void ban()} className="mt-2 h-10 w-full rounded-full bg-[#a42323] text-[13.5px] font-extrabold text-white disabled:opacity-50">
         {busy ? "Banning…" : "Ban account"}
       </button>
+      <ObserverRestrictions roomId={roomId} userId={userId} name={name} days={days} reason={reason} />
+    </div>
+  );
+}
+
+const KIND_LABEL: Record<string, string> = {
+  CHAT_BAN: "Chat ban",
+  MOMENT_BAN: "Moment ban",
+  SEAT_BAN: "Seat ban",
+  EMOTE_BAN: "Emote ban",
+  GIFT_BAN: "Gifting ban",
+  COIN_FREEZE: "Coins freeze",
+  TOPUP_FREEZE: "Top-up freeze",
+};
+const KIND_ORDER = ["CHAT_BAN", "SEAT_BAN", "EMOTE_BAN", "GIFT_BAN", "MOMENT_BAN", "COIN_FREEZE", "TOPUP_FREEZE"];
+
+/**
+ * The safety team's restrictions on someone, from inside the room: tap one to put it on (for the length chosen above,
+ * with the reason above) and tap it again to lift it. Red = on now.
+ */
+function ObserverRestrictions({ roomId, userId, name, days, reason }: { roomId: string; userId: string; name: string; days: number | null; reason: string }) {
+  const { toast } = useApp();
+  const [active, setActive] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const base = `/api/v1/voice-rooms/${encodeURIComponent(roomId)}/observer`;
+  const read = (d: { active?: { kind?: string }[] } | null) => setActive((d?.active ?? []).map((r) => String(r.kind)));
+  useEffect(() => {
+    let live = true;
+    api<{ active?: { kind?: string }[] }>(`${base}/restrictions?user=${encodeURIComponent(userId)}`, { auth: true })
+      .then((d) => live && read(d))
+      .catch(() => live && setActive([]));
+    return () => {
+      live = false;
+    };
+  }, [base, userId]);
+  const toggle = async (kind: string) => {
+    const on = !(active ?? []).includes(kind);
+    setBusy(kind);
+    try {
+      read(await api<{ active?: { kind?: string }[] }>(`${base}/restrict`, { method: "POST", auth: true, body: { user: userId, kind, on, days, reason: reason.trim() } }));
+      toast(on ? `${KIND_LABEL[kind]} on ${name}` : `${KIND_LABEL[kind]} lifted`, "gold");
+    } catch (e) {
+      toast(e instanceof Error && e.message ? e.message : "Couldn't change it. Try again.", "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="mt-3 border-t border-[#f3c4c4] pt-2.5">
+      <p className="text-[12.5px] font-extrabold text-[#a42323]">Restrictions</p>
+      <p className="text-[11px] text-[#8d7070]">Tap to put on (for the length above), tap again to lift.</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {KIND_ORDER.map((k) => {
+          const on = (active ?? []).includes(k);
+          return (
+            <button
+              key={k}
+              type="button"
+              disabled={active === null || busy !== null}
+              onClick={() => void toggle(k)}
+              aria-pressed={on}
+              className={`rounded-full px-3 py-1 text-[12px] font-bold ring-1 disabled:opacity-60 ${on ? "bg-[#a42323] text-white ring-[#a42323]" : "bg-white text-[#6d6575] ring-[#e6dada]"}`}
+            >
+              {busy === k ? "…" : on ? `✓ ${KIND_LABEL[k]}` : KIND_LABEL[k]}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
