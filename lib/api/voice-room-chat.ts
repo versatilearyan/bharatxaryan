@@ -26,6 +26,8 @@ export type RoomChatMessage = {
   text: string;
   /** A photo message: a signed link to the photo. */
   imageUrl?: string;
+  /** Sent by an official account (blue tick, no level). */
+  official?: boolean;
   createdAt?: string;
   at: number;
 };
@@ -68,6 +70,7 @@ export function readRoomChat(raw: unknown): RoomChatMessage | null {
     senderName: first(d, ROOM_CHAT_FIELDS.senderName) ?? (sender ? first(sender, ["fullName", "name", "displayName"]) : undefined),
     text: text ?? "",
     imageUrl,
+    official: d.senderOfficial === true || undefined,
     createdAt,
     at: createdAt ? Date.parse(createdAt) : NaN,
   };

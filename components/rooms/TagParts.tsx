@@ -20,49 +20,22 @@ export function useTagTitle() {
 }
 
 /**
- * The tag link between two seats when tagged people sit beside each other, drawn like the reference: a glowing wave in
- * the tag's colour that touches both avatars, the relationship badge in the middle with little white wings, and a few
- * candy bubbles floating around it. It sits above the seats and reaches each avatar's rim, whatever the name widths.
+ * The tag between two seats when tagged people sit beside each other: the relationship badge (or the picture the admin
+ * uploaded for the tag type, at the size set there) with little white wings, and a few candy bubbles around it.
+ * No connecting line.
  */
 export function TagLink({ tag, gap, size, onOpen }: { tag: Tag; gap: number; size: number; onOpen?: () => void }) {
   const rel = relationshipById(tag.relation);
   const lv = tagLevel(tag.intimacy).level;
-  const col = tagColors(tag);
-  const icon = Math.round(Math.max(24, Math.min(36, gap * 1.05, size * 0.52)));
-  // How far the seat column is wider than the avatar (a long name widens it), plus a little overlap onto the rim
-  const reach = Math.max(size * 0.15, (72 - size) / 2, 0) + 7;
-  const w = gap + reach * 2;
-  const h = Math.max(icon * 1.5, size * 0.62);
-  const gid = `tl-${tag.id}`;
+  // The admin sets each tag type's size (50% to 200%); 100% is the normal badge
+  const scale = Math.max(0.5, Math.min(2, (rel.sizePct ?? 100) / 100));
+  const icon = Math.round(Math.max(24, Math.min(36, gap * 1.05, size * 0.52)) * scale);
   const lite = typeof document !== "undefined" && document.documentElement.hasAttribute("data-lite");
-  // From the avatar's rim (x 0) arching up and down into the badge (x 100)
-  const half = "M2 24 C18 4 46 4 66 16 C78 23 90 24 98 21";
   return (
     <span className="pointer-events-none relative z-20 flex shrink-0 items-center justify-center" style={{ width: gap, height: size }} aria-label={onOpen ? undefined : `${rel.label} tag, level ${lv}`} role={onOpen ? undefined : "img"}>
       {onOpen ? (
         <button type="button" onClick={(e) => (e.stopPropagation(), onOpen())} aria-label={`Open BFF space, ${rel.label} level ${lv}`} className="pointer-events-auto absolute left-1/2 top-1/2 z-[2] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ width: icon * 1.6, height: icon * 1.2 }} />
       ) : null}
-      {/* Two mirrored halves: from each avatar's rim up over the badge, so both sides always look the same */}
-      {(["left", "right"] as const).map((side) => (
-        <svg
-          key={side}
-          className="absolute top-1/2 overflow-visible"
-          style={{ width: gap / 2 + reach, height: h, [side]: -reach, transform: `translateY(-50%)${side === "right" ? " scaleX(-1)" : ""}`, filter: `drop-shadow(0 0 4px ${col.glow})` }}
-          viewBox="0 0 100 40"
-          preserveAspectRatio="none"
-          aria-hidden
-        >
-          <defs>
-            <linearGradient id={`${gid}-${side}`} x1="0" x2="1">
-              <stop offset="0" stopColor={col.from} stopOpacity="0.7" />
-              <stop offset="0.35" stopColor={col.from} />
-              <stop offset="1" stopColor="#ffffff" />
-            </linearGradient>
-          </defs>
-          <path d={half} fill="none" stroke={col.from} strokeOpacity="0.4" strokeWidth="8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          <path d={half} fill="none" stroke={`url(#${gid}-${side})`} strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-      ))}
       {/* candy bubbles around the badge */}
       {[
         { x: -0.42, y: -0.62, d: 0.22, c: ["#7fd4ff", "#3a8dff"] },

@@ -159,8 +159,9 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
           {fx.badge ? <VipBadge set={fx.badge} level={p.vip ?? (fx.badge.level || undefined)} size={22} animated /> : null}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          {level !== null ? <LevelPill level={level} gender={p.gender} exact={mine} /> : null}
-          {(!backendProfile || charmPoints !== undefined) ? (
+          {/* Official accounts (blue tick) show no level and no charm, like Sarpanch */}
+          {level !== null && !officialCode ? <LevelPill level={level} gender={p.gender} exact={mine} /> : null}
+          {!officialCode && (!backendProfile || charmPoints !== undefined) ? (
             <CharmBadge personId={personId} size="md" showCount points={backendProfile ? charmPoints : undefined} />
           ) : null}
           {isNewbie ? <NewbieBadge className="!px-2 !py-0.5 !text-[10px]" /> : null}

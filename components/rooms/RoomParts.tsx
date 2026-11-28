@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialTick } from "@/components/sarpanch/Sarpanch";
 import { NameText } from "@/components/ui/NameText";
 import { openReport } from "@/components/safety/Safety";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -759,7 +760,8 @@ function ChatLine({ m, fxFor }: { m: RoomMessage; fxFor: ReturnType<typeof useRo
               <div className="min-w-0">
                 <span className={`block text-[11px] font-bold ${m.authorId === ME_ID ? "text-pink" : "text-cream/60"}`} style={nameFace(p.nameFont)}>
                   <span className={vipName(p.vip, "room")}>{m.authorId === ME_ID ? "You" : <NameText text={p.name} />}</span>
-                  {fx.badge ? <VipBadge set={fx.badge} level={p.vip} size={16} className="ml-1" /> : null}
+                  {m.official ? <OfficialTick className="ml-1 inline h-3.5 w-3.5 align-[-2px]" /> : null}
+                  {fx.badge && !m.official ? <VipBadge set={fx.badge} level={p.vip} size={16} className="ml-1" /> : null}
                 </span>
                 <ChatPhoto src={m.imageUrl} />
               </div>
@@ -773,7 +775,8 @@ function ChatLine({ m, fxFor }: { m: RoomMessage; fxFor: ReturnType<typeof useRo
               <div className="min-w-0">
                 <span className={`block text-[11px] font-bold ${m.authorId === ME_ID ? "text-pink" : "text-cream/60"}`} style={nameFace(p.nameFont)}>
                   <span className={vipName(p.vip, "room")}>{m.authorId === ME_ID ? "You" : <NameText text={p.name} />}</span>
-                  {fx.badge ? <VipBadge set={fx.badge} level={p.vip} size={16} className="ml-1" /> : null}
+                  {m.official ? <OfficialTick className="ml-1 inline h-3.5 w-3.5 align-[-2px]" /> : null}
+                  {fx.badge && !m.official ? <VipBadge set={fx.badge} level={p.vip} size={16} className="ml-1" /> : null}
                   <ParivarTag personId={p.id} className="ml-1 !px-1 !text-[9px]" />
                 </span>
                 {/* Animated chat bubble (SVGA): the bubble fits the message (a short line gets a small bubble, a long one a
@@ -793,7 +796,8 @@ function ChatLine({ m, fxFor }: { m: RoomMessage; fxFor: ReturnType<typeof useRo
             <p className={`${base} ${fx.bubbleClass ?? "bg-black/30 text-cream"}`}>
               <span className={`mr-1.5 text-[11px] font-bold ${fx.bubbleClass ? "text-white/85" : m.authorId === ME_ID ? "text-pink" : "text-cream/60"}`} style={nameFace(p.nameFont)}>
                 <span className={vipName(p.vip, "room")}>{m.authorId === ME_ID ? "You" : <NameText text={p.name} />}</span>
-                {fx.badge ? <VipBadge set={fx.badge} level={p.vip} size={16} className="ml-1" /> : null}
+                  {m.official ? <OfficialTick className="ml-1 inline h-3.5 w-3.5 align-[-2px]" /> : null}
+                {fx.badge && !m.official ? <VipBadge set={fx.badge} level={p.vip} size={16} className="ml-1" /> : null}
                   <ParivarTag personId={p.id} className="ml-1 !px-1 !text-[9px]" />
               </span>
               <MentionText text={m.text} />

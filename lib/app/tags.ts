@@ -19,6 +19,8 @@ export type Relationship = {
   /** A picture or animation the admin uploaded; the drawn badge is used when both are empty. */
   imageUrl?: string | null;
   animationUrl?: string | null;
+  /** How big the badge shows between two seats, in % (admin panel, 50 to 200; 100 = normal). */
+  sizePct?: number;
   /** Switched-off types still draw on old tags but can't be picked for new ones. */
   active?: boolean;
 };

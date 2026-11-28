@@ -73,6 +73,11 @@ export type VoiceRoom = {
   officialPkTitle?: string;
   /** A temp room: deleted with all its data the moment the owner leaves. */
   temporary?: boolean;
+  /** NORMAL, or COUPLE: a CP couple's room (listed for all; the server lets only the two partners in). */
+  roomKind?: string;
+  coupleId?: string;
+  scene?: string;
+  partners?: string[];
 };
 
 /** What POST /voice-rooms/{id}/join returns: where and how to connect to LiveKit. */
@@ -217,7 +222,25 @@ export function readVoiceRoom(raw: unknown): VoiceRoom | null {
     officialPk: r.officialPk === true ? true : undefined,
     officialPkTitle: typeof r.officialPkTitle === "string" && r.officialPkTitle ? r.officialPkTitle : undefined,
     temporary: r.temporary === true ? true : undefined,
+    roomKind: typeof r.roomKind === "string" ? r.roomKind : undefined,
+    coupleId: r.coupleId != null ? String(r.coupleId) : undefined,
+    scene: typeof r.scene === "string" ? r.scene : undefined,
+    partners: Array.isArray(r.partners) ? r.partners.map(String) : undefined,
   };
+}
+
+/** Couple Room (server): the couple's room, made on the first call (either partner gets the same one). */
+export async function openCoupleRoom(): Promise<VoiceRoom> {
+  const r = readVoiceRoom(await api<unknown>("/api/v1/cp/me/room", { method: "POST", auth: true }));
+  if (!r) throw new ApiError("The Couple Room answer couldn't be read.", 200, "http");
+  return r;
+}
+
+/** Couple Room: either partner changes the scene; the other sees it at once. */
+export async function setCoupleScene(scene: string): Promise<VoiceRoom> {
+  const r = readVoiceRoom(await api<unknown>("/api/v1/cp/me/room/scene", { method: "PATCH", auth: true, body: { scene } }));
+  if (!r) throw new ApiError("The Couple Room answer couldn't be read.", 200, "http");
+  return r;
 }
 
 export function readParticipant(raw: unknown): VoiceRoomParticipant | null {

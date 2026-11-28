@@ -196,7 +196,7 @@ export const tagsApi = {
     return (Array.isArray(list) ? list : []).flatMap((x) => {
       const d = obj(x);
       if (!d || typeof d.id !== "string") return [];
-      return [{ id: d.id, label: String(d.label ?? d.id), one: String(d.one ?? d.label ?? d.id), emoji: String(d.emoji ?? "🏷️"), tint: String(d.tint ?? "#ffb3cf"), deep: String(d.deep ?? "#b0245a"), imageUrl: typeof d.imageUrl === "string" ? d.imageUrl : null, animationUrl: typeof d.animationUrl === "string" ? d.animationUrl : null, active: d.active !== false }];
+      return [{ id: d.id, label: String(d.label ?? d.id), one: String(d.one ?? d.label ?? d.id), emoji: String(d.emoji ?? "🏷️"), tint: String(d.tint ?? "#ffb3cf"), deep: String(d.deep ?? "#b0245a"), imageUrl: typeof d.imageUrl === "string" ? d.imageUrl : null, animationUrl: typeof d.animationUrl === "string" ? d.animationUrl : null, sizePct: typeof d.sizePct === "number" && d.sizePct >= 50 && d.sizePct <= 200 ? d.sizePct : 100, active: d.active !== false }];
     });
   },
   mine: async () => readTags(await api<unknown>("/api/v1/tags/me", opts)),

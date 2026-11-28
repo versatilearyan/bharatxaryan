@@ -17,7 +17,8 @@ import { motion } from "framer-motion";
 import { Heart, Lock, Palette, UserPlus } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cpApi, daysOf, type CpCouple } from "@/lib/api/cp";
-import { createRoom, getRoomById, roomErrorText, updateRoomSettings, type VoiceRoom } from "@/lib/api/voice-rooms";
+import { openCoupleRoom, roomErrorText, setCoupleScene } from "@/lib/api/voice-rooms";
+import { useFeature } from "@/lib/api/features";
 import { serverRoomAppId, useServerRooms } from "@/lib/app/server-rooms";
 import { useApp } from "@/lib/app/store";
 import { useLiveCounts } from "@/lib/app/live-counts";
@@ -283,6 +284,8 @@ export function CoupleStage({ s, scale = 1, onScene, onInvite }: { s: RoomSessio
 /** The owner picks the couple's scene (saved in the room settings, so both see it). */
 export function CoupleSceneSheet({ s, open, onClose }: { s: RoomSession; open: boolean; onClose: () => void }) {
   const current = coupleSceneOf(s);
+  const live = useServerRooms();
+  const { toast } = useApp();
   return (
     <BottomSheet open={open} onClose={onClose} title="Choose your scene">
       <div className="grid grid-cols-2 gap-3 px-5 pb-6">
@@ -291,7 +294,12 @@ export function CoupleSceneSheet({ s, open, onClose }: { s: RoomSession; open: b
             key={sc.id}
             type="button"
             onClick={() => {
-              s.updateSettings({ background: sc.id as unknown as RoomBackground });
+              // A server Couple Room: the scene is saved on the server (either partner) and the other sees it at once
+              if (s.room.server) {
+                void setCoupleScene(sc.id)
+                  .then((r) => live.applyRoom(r))
+                  .catch(() => toast("Scene change nahi hua. Dobara try karo.", "error"));
+              } else s.updateSettings({ background: sc.id as unknown as RoomBackground });
               onClose();
             }}
             className={`relative h-32 overflow-hidden rounded-2xl text-left ring-2 ${current === sc.id ? "ring-[#ff8fb0]" : "ring-white/10"}`}
@@ -329,8 +337,6 @@ export function CoupleIcon({ kind = "lock", size = 48 }: { kind?: "lock" | "hear
 
 /* ------------------------------------------------------------------ the way in, from the Love Home */
 
-const roomKey = (coupleId: string) => `panchayat-couple-room-${coupleId}`;
-const CLOSED = ["CLOSED", "ENDED", "INACTIVE", "DELETED"];
 
 /** The couple's room among the rooms the app knows (it's listed publicly, so both partners and everyone else find it). */
 export function useCoupleRoomOf(coupleId: string) {
@@ -341,45 +347,21 @@ export function useCoupleRoomOf(coupleId: string) {
 /**
  * For the couple: "Enter our Couple Room". Opens the couple's room, or makes it the first time: a voice room for two,
  * listed for everyone to see (marked 💞 Couple Room) but only the two partners can go in. Whichever partner taps first
- * makes it; the other finds the same room. Uses only the existing create-room and room settings calls.
+ * makes it; the other gets the same room (POST /api/v1/cp/me/room). The server lets only the two partners in.
  */
-export function CoupleRoomButton({ coupleId, a, b, names }: { coupleId: string; a: string; b: string; names: [string, string] }) {
+export function CoupleRoomButton({ coupleId, names }: { coupleId: string; a: string; b: string; names: [string, string] }) {
   const { enterRoom, pop, toast } = useApp();
   const live = useServerRooms();
   const listed = useCoupleRoomOf(coupleId);
   const [busy, setBusy] = useState(false);
+  const enabled = useFeature("coupleRooms");
 
   const open = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      let room: VoiceRoom | null = null;
-      // 1. The couple's room in the room list (made by either partner)
-      if (listed?.server) room = await getRoomById(listed.server.id).catch(() => null);
-      // 2. The one this phone made before
-      if (!room) {
-        const saved = (() => {
-          try {
-            return window.localStorage.getItem(roomKey(coupleId));
-          } catch {
-            return null;
-          }
-        })();
-        if (saved) room = await getRoomById(saved).catch(() => null);
-      }
-      if (room && room.status && CLOSED.includes(room.status)) room = null;
-      // 3. None yet: make it
-      if (!room) {
-        const name = `${COUPLE_MARK} ${names[0]} & ${names[1]}`.slice(0, 60);
-        room = await createRoom({ name, roomType: "VOICE", isPrivate: false, maxParticipants: 2, description: "Couple Room · only for the two of us" });
-        const made = room;
-        room = await updateRoomSettings(made.id, { settings: { cpRoom: true, cpCoupleId: coupleId, cpA: a, cpB: b, background: "cp-moonlit" } }).catch(() => made);
-      }
-      try {
-        window.localStorage.setItem(roomKey(coupleId), room.id);
-      } catch {
-        /* storage blocked */
-      }
+      // The server makes the couple's room the first time and gives both partners the same one after that
+      const room = await openCoupleRoom();
       live.addCreated(room);
       pop();
       enterRoom(serverRoomAppId(room.id));
@@ -390,6 +372,8 @@ export function CoupleRoomButton({ coupleId, a, b, names }: { coupleId: string; 
     }
   };
 
+  // Off in the admin panel (Settings → Features): nothing to show yet
+  if (!enabled) return null;
   return (
     <button
       type="button"
@@ -420,7 +404,8 @@ export function CoupleRoomBadge({ coupleId, names }: { coupleId: string; names: 
   const { toast } = useApp();
   const room = useCoupleRoomOf(coupleId);
   const counts = useLiveCounts();
-  if (!room) return null;
+  const enabled = useFeature("coupleRooms");
+  if (!room || !enabled) return null;
   const inside = room.server && counts ? (counts[room.server.id] ?? 0) : 0;
   return (
     <button

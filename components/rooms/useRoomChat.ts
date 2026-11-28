@@ -42,7 +42,7 @@ export function useServerRoomChat(roomId: string | null, ready: boolean, myId: s
         seen.current.add(m.key);
         const authorId = m.senderId && myId && m.senderId === myId ? ME_ID : `${SERVER_USER_PREFIX}${m.senderId ?? "unknown"}`;
         if (authorId !== ME_ID && m.senderName) names[authorId] = { name: m.senderName };
-        out.push({ id: `${SERVER_CHAT_PREFIX}${m.key}`, kind: "text", authorId, text: m.text, imageUrl: m.imageUrl });
+        out.push({ id: `${SERVER_CHAT_PREFIX}${m.key}`, kind: "text", authorId, text: m.text, imageUrl: m.imageUrl, official: m.official });
       }
       if (Object.keys(names).length) remember.current(names);
       return out;

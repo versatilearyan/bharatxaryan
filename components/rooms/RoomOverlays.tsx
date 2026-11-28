@@ -18,6 +18,7 @@ import { GiftPanel } from "@/components/gifts/LazyGiftPanel";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { PersonAvatar } from "@/components/ui/PersonAvatar";
 import { CharmBadge } from "@/components/ui/CharmBadge";
+import { OfficialTick } from "@/components/sarpanch/Sarpanch";
 import { Button, formatCount } from "@/components/ui/kit";
 import { usePeople } from "@/lib/app/people";
 import { ROOM_LEVEL_TABLE, roomExpLevel, vipName } from "@/lib/app/levels";
@@ -63,6 +64,7 @@ function RoomProfileCard({ s, onGift }: { s: RoomSession; onGift: (id: string) =
   // and its VIP fields win; until then (or if it fails) their participants record is used
   // (only an answer from this open counts: a kept one from an earlier open could show a cosmetic they've since taken off)
   const pub = usePublicProfile(id && id !== ME_ID ? id : "");
+  const official = Boolean(pub.data?.officialCode);
   // Their CP and BFF tags from the server (for the CP pill, tag title and BFF strip)
   useRoomSocial(id);
   const roomFx = useRoomFx(s).fxFor(id ?? "", p?.vip);
@@ -151,8 +153,12 @@ function RoomProfileCard({ s, onGift }: { s: RoomSession; onGift: (id: string) =
               </button>
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 truncate text-[19px] font-extrabold text-[#1c1820]">
-                  <span className={`${vipName(p.vip)} truncate`} style={nameFace(p.nameFont)}><NameText text={p.name} /></span> {cardFx.badge ? <VipBadge set={cardFx.badge} level={p.vip ?? (cardFx.badge.level || undefined)} size={18} animated /> : null} {role ? <RoleBadge role={role} /> : null}
+                  <span className={`${vipName(p.vip)} truncate`} style={nameFace(p.nameFont)}><NameText text={p.name} /></span> {official ? <OfficialTick className="h-5 w-5 shrink-0" /> : null} {cardFx.badge ? <VipBadge set={cardFx.badge} level={p.vip ?? (cardFx.badge.level || undefined)} size={18} animated /> : null} {role ? <RoleBadge role={role} /> : null}
                 </p>
+                {/* An official account (blue tick): no level and no charm, like Sarpanch */}
+                {official ? (
+                  <p className="mt-0.5 text-[12px] font-extrabold text-[#2d8cff]">Official Panchayat account</p>
+                ) : (
                 <div className="mt-0.5 flex items-center gap-1">
                   {/* Backend users: their real level and charm from their profile (loaded when the card opens) */}
                   {p.id.startsWith("srv-user:") ? (
@@ -166,19 +172,20 @@ function RoomProfileCard({ s, onGift }: { s: RoomSession; onGift: (id: string) =
                     <CharmBadge personId={id} light showCount />
                   )}
                 </div>
+                )}
               </div>
             </div>
             <div className="mt-2 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  const uid = pub.data?.publicId ?? p.uid;
+                  const uid = pub.data?.officialCode ?? pub.data?.publicId ?? p.uid;
                   navigator.clipboard?.writeText(uid).catch(() => {});
                   toast(`ID ${uid} copied`);
                 }}
                 className="flex items-center gap-1 text-[13px] font-bold text-[#8d8796]"
               >
-                ID: {pub.data?.publicId ?? p.uid} <Copy className="h-3.5 w-3.5" aria-hidden />
+                ID: {pub.data?.officialCode ?? pub.data?.publicId ?? p.uid} <Copy className="h-3.5 w-3.5" aria-hidden />
               </button>
               {/* Their family (Parivar) badge, instead of Member / Fan */}
               <ParivarNameChip personId={id} onBeforeOpen={() => (close(), minimizeRoom())} />

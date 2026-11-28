@@ -148,7 +148,10 @@ export function toAppRoom(v: VoiceRoom, myId: string | undefined, prefs: ServerR
     official: v.official || undefined,
     officialPk: v.officialPk || undefined,
     officialPkTitle: v.officialPkTitle,
-    settings: v.settings as Partial<RoomSettings>,
+    // A server Couple Room: the couple, partners and scene in the same keys the Couple Room screens read
+    settings: (v.roomKind === "COUPLE"
+      ? { ...(v.settings ?? {}), cpRoom: true, cpCoupleId: v.coupleId, cpA: v.partners?.[0], cpB: v.partners?.[1], background: v.scene ?? "cp-moonlit" }
+      : v.settings) as Partial<RoomSettings>,
     server: { id: v.id, ownerId: v.ownerId, mine, status: v.status, description: v.description, maxParticipants: v.maxParticipants },
   };
 }

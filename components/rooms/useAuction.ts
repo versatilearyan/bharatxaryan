@@ -6,6 +6,7 @@ import { auctionApi, readAuction, roomAuctionTopic, type ServerAuction } from "@
 import { subscribe } from "@/lib/realtime/stomp";
 import { GIFTS, giftById } from "@/lib/app/data";
 import { usePeople } from "@/lib/app/people";
+import { getPublicProfile } from "@/lib/api/users";
 import { ME_ID, useApp } from "@/lib/app/store";
 import { DECLARATIONS, DECLARATION_MAX, ORDINARY_OFFERS, RELATIONSHIPS, relationshipById, tokenFor, type RelationshipId, type TokenId } from "@/lib/app/tags";
 import type { GiftId } from "@/lib/app/types";
@@ -79,6 +80,32 @@ export function useAuction(s: RoomSession) {
   const offset = useRef(0);
   const pid = useCallback((u: string) => (u === myId ? ME_ID : `${SERVER_USER_PREFIX}${u}`), [myId]);
   const nm = useCallback((id: string) => (id === ME_ID ? "You" : person(id).name), [person]);
+  const { rememberPeople } = useServerRooms();
+  /**
+   * A system line with real names: anyone still shown as "User 1234" (profile not loaded yet) is looked up first,
+   * so the chat says "Rocky declared: Besties", never "User 8450 declared".
+   */
+  const named = useCallback(
+    (ids: (string | null | undefined)[], line: (n: (id: string) => string) => string) => {
+      const got = new Map<string, string>();
+      const n = (id: string) => got.get(id) ?? nm(id);
+      const missing = ids.filter((id): id is string => Boolean(id && id.startsWith(SERVER_USER_PREFIX) && /^User \d+$/.test(nm(id))));
+      if (!missing.length) return sRef.current.addSystem(line(n));
+      void Promise.all(
+        missing.map((id) =>
+          getPublicProfile(id.slice(SERVER_USER_PREFIX.length))
+            .then((r) => {
+              if (r.fullName) {
+                got.set(id, r.fullName);
+                rememberPeople({ [id]: { name: r.fullName, avatarUrl: r.avatarUrl } });
+              }
+            })
+            .catch(() => undefined),
+        ),
+      ).then(() => sRef.current.addSystem(line(n)));
+    },
+    [nm, rememberPeople],
+  );
   const applySrv = useCallback(
     (m: ServerAuction, broadcast: boolean) => {
       offset.current = m.serverTime - Date.now();
@@ -96,23 +123,23 @@ export function useAuction(s: RoomSession) {
       const prizeText = m.mode === "bff" ? rel.label : m.offer;
       switch (m.event.type) {
         case "SAT":
-          if (item) ss.addSystem(`${nm(item)} sat on the auction seat`);
+          if (item) named([item], (nm) => `${nm(item)} sat on the auction seat`);
           break;
         case "DECLARED":
-          if (item) ss.addSystem(`${nm(item)} declared: ${rel.label}${m.declaration ? `. “${m.declaration}”` : ""}`);
+          if (item) named([item], (nm) => `${nm(item)} declared: ${rel.label}${m.declaration ? `. “${m.declaration}”` : ""}`);
           break;
         case "STARTED":
           if (item && m.startGiftId) {
             const g = giftById(m.startGiftId as GiftId);
-            ss.addSystem(`🔨 Kharidari started (${m.mode === "bff" ? "BFF" : "Ordinary bidding"}): ${item === ME_ID ? "you" : person(item).name} for ${prizeText}. Starting price: ${g.name} (${m.startPrice})`);
+            named([item], (nm) => `🔨 Kharidari started (${m.mode === "bff" ? "BFF" : "Ordinary bidding"}): ${item === ME_ID ? "you" : nm(item)} for ${prizeText}. Starting price: ${g.name} (${m.startPrice})`);
           }
           break;
         case "INVITED":
           // actor = the invited person; they answer in the prompt
-          if (actor) ss.addSystem(`${nm(actor)} was invited to the auction seat`);
+          if (actor) named([actor], (nm) => `${nm(actor)} was invited to the auction seat`);
           break;
         case "INVITE_DECLINED":
-          if (actor) ss.addSystem(`${nm(actor)} refused the auction seat invite`);
+          if (actor) named([actor], (nm) => `${nm(actor)} refused the auction seat invite`);
           break;
         case "INVITE_EXPIRED":
         case "INVITE_CANCELLED":
@@ -120,23 +147,23 @@ export function useAuction(s: RoomSession) {
         case "REMOVED":
           // actor = the person who was taken off the seat
           if (actor) {
-            ss.addSystem(`${nm(actor)} was removed from the auction seat`);
+            named([actor], (nm) => `${nm(actor)} was removed from the auction seat`);
             if (actor === ME_ID) toast("The owner or an admin took you off the auction seat", "error");
           }
           break;
         case "NO_SALE":
-          if (actor) ss.addSystem(`No bids reached the starting price for ${nm(actor)}. Kharidari closed.`);
+          if (actor) named([actor], (nm) => `No bids reached the starting price for ${nm(actor)}. Kharidari closed.`);
           break;
         case "SOLD": {
           if (!m.winner || !item) break;
           const winner = pid(m.winner.userId);
           const volume = m.winner.total.toLocaleString("en-IN");
-          const itemName = item === ME_ID ? "you" : person(item).name;
+          const itemName = item === ME_ID ? "you" : nm(item);
           if (m.mode === "bff" && m.tagResult) {
             const kind = m.tagResult.kind;
-            if (kind === "new") ss.addSystem(`🎉 ${nm(winner)} won ${itemName} with ${volume} of gifts. New tag: ${rel.label}!`);
-            else if (kind === "existing") ss.addSystem(`🎉 ${nm(winner)} won ${itemName} again. Their ${volume} of gifts went into their tag's intimacy.`);
-            else ss.addSystem(`🎉 ${nm(winner)} won ${itemName} with ${volume} of gifts, but an intimate space is full, so no new tag.`);
+            if (kind === "new") named([winner, item], (nm) => `🎉 ${nm(winner)} won ${item === ME_ID ? "you" : nm(item)} with ${volume} of gifts. New tag: ${rel.label}!`);
+            else if (kind === "existing") named([winner, item], (nm) => `🎉 ${nm(winner)} won ${item === ME_ID ? "you" : nm(item)} again. Their ${volume} of gifts went into their tag's intimacy.`);
+            else named([winner, item], (nm) => `🎉 ${nm(winner)} won ${item === ME_ID ? "you" : nm(item)} with ${volume} of gifts, but an intimate space is full, so no new tag.`);
             if (winner === ME_ID || item === ME_ID) {
               const other = nm(winner === ME_ID ? item : winner);
               toast(
@@ -146,7 +173,7 @@ export function useAuction(s: RoomSession) {
               void loadServerTags("me");
             }
           } else {
-            ss.addSystem(`🎉 ${nm(winner)} won “${m.offer}” from ${itemName} with ${volume} of gifts`);
+            named([winner, item], (nm) => `🎉 ${nm(winner)} won “${m.offer}” from ${item === ME_ID ? "you" : nm(item)} with ${volume} of gifts`);
             if (winner === ME_ID) toast(`You won “${m.offer}” from ${person(item).name}`, "gold");
             else if (item === ME_ID) toast(`${person(winner).name} won “${m.offer}” from you!`, "gold");
           }
