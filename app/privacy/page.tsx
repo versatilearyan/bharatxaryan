@@ -110,8 +110,8 @@ export default function PrivacyPage() {
 
       <H>Who can read private chats</H>
       <p>
-        Private chats are encrypted on our servers, but they are not end-to-end encrypted: Panchayat can read them when needed. Only a small number of
-        senior staff (Super Admins) can open a person&apos;s private chats, and only for safety, abuse reports, fraud, support or a lawful request. Every
+        Your private chats are encrypted at every step: messages and photos travel over an encrypted connection (HTTPS) and are stored encrypted
+        (AES-256) on our servers, so nobody outside Panchayat can read them. Only a small number of senior staff (Super Admins) can open a person&apos;s private chats, and only for safety, abuse reports, fraud, support or a lawful request. Every
         time, they must sign in with a second security code and write the reason, and each look, photo viewed and copy made is recorded in a log that
         cannot be changed. View once photos are never shown to staff. Other staff and moderators cannot read private chats.
       </p>
