@@ -31,15 +31,22 @@ export function BackNavigation() {
   useBackClose(confirmLeaveGame, () => setConfirmLeaveGame(false));
 
   useEffect(() => {
-    const keep = () => {
+    // Chrome skips history entries that were added without a tap or key press, so a Back press would leave the page.
+    // So the entry is added again on the next tap after it was added without one.
+    const byGesture = { current: false };
+    const keep = (gesture = false) => {
       try {
         // Keep the state Next.js put there (it reloads the page on a Back to a state it doesn't know)
         window.history.pushState({ ...(window.history.state ?? {}), pvBack: true }, "", window.location.href);
+        byGesture.current = gesture;
       } catch {
         /* history is not available */
       }
     };
     keep();
+    const onGesture = () => {
+      if (!byGesture.current) keep(true);
+    };
 
     /** True when it did something. */
     const handle = (): boolean => {
@@ -72,18 +79,22 @@ export function BackNavigation() {
       return false;
     };
 
-    const onPop = () => {
+    /** One back step. From the app's back button (native) or the browser's Back (popstate). */
+    const back = (fromHistory: boolean) => {
+      const rearm = () => {
+        if (fromHistory) keep();
+      };
       if (handle()) {
         armedUntil.current = 0;
-        keep();
+        rearm();
         return;
       }
       // On Home: never close the app or leave the website
       armedUntil.current = 0;
       if (isNativeApp()) {
-        // The app goes to the phone's home screen and keeps running (open it again: same place)
+        // The app goes to the phone's home screen and keeps running (open it again: same place), like Instagram
         nativeEmit("minimizeApp");
-        keep();
+        rearm();
         return;
       }
       // Website: stay here and go back to the top of the page
@@ -91,10 +102,23 @@ export function BackNavigation() {
         if (el.scrollTop > 0) el.scrollTo({ top: 0, behavior: "smooth" });
       });
       if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "smooth" });
-      keep();
+      rearm();
+    };
+    const onPop = () => back(true);
+    // The Android app sends its back button and back gesture here, so it never depends on the web view's own history
+    (window as unknown as { __panchayatBack?: () => boolean }).__panchayatBack = () => {
+      back(false);
+      return true;
     };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    window.addEventListener("pointerdown", onGesture, true);
+    window.addEventListener("keydown", onGesture, true);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("pointerdown", onGesture, true);
+      window.removeEventListener("keydown", onGesture, true);
+      delete (window as unknown as { __panchayatBack?: () => boolean }).__panchayatBack;
+    };
   }, []);
 
   return (

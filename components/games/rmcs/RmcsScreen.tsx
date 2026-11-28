@@ -15,6 +15,7 @@ import { ROLE_INFO, isTableKey, readChatLine, rmcsApi, rmcsTables, rmcsTopic, ta
 import { sfx, wakeSound } from "@/lib/games/gaddarSound";
 import { SoundToggle } from "@/components/games/gaddar/GaddarExtras";
 import { ChatInviteSheet } from "@/components/social/Invites";
+import { useBackClose } from "@/lib/app/back";
 
 const BG = "bg-[radial-gradient(120%_70%_at_50%_0%,#4b1d6b_0%,#241038_50%,#120a1e_100%)]";
 const COLORS = ["#ff5f7e", "#ffb02e", "#3ddc97", "#4da3ff", "#b57cff"];
@@ -586,6 +587,7 @@ function Table({ roomId }: { roomId: string }) {
 }
 
 function Guide({ onClose }: { onClose: () => void }) {
+  useBackClose(true, onClose);
   return (
     <div className="absolute inset-0 z-40 flex items-end bg-black/60 sm:items-center sm:justify-center" role="dialog" aria-label="Kaise khelte hain">
       <div className="app-scroll max-h-[88%] w-full max-w-[460px] overflow-y-auto rounded-t-3xl bg-gradient-to-b from-[#2b1650] to-[#150a26] p-5 ring-1 ring-white/15 sm:rounded-3xl">

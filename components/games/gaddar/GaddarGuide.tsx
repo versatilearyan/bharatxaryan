@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { X } from "lucide-react";
+import { useBackClose } from "@/lib/app/back";
 
 const TABS = ["Basics", "Roles", "Controls", "Maps", "Tips"] as const;
 type Tab = (typeof TABS)[number];
@@ -41,6 +42,7 @@ function Key({ icon, name, children }: { icon: string; name: string; children: R
 
 export function GaddarGuide({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>("Basics");
+  useBackClose(true, onClose);
   return (
     <div className="fixed inset-0 z-[90] flex flex-col bg-gradient-to-b from-[#3a2412] to-[#120d0a]" role="dialog" aria-label="Kaise khelte hain">
       <div className="pt-safe flex items-center gap-2 px-4 pb-1 pt-3">

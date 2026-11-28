@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { SvgaAnim } from "@/components/effects/SvgaAnim";
 import { useFestival } from "./FestivalProvider";
+import { useBackClose } from "@/lib/app/back";
 
 const KEY = "panchayat-festival-popup-seen";
 
@@ -33,6 +34,7 @@ export function FestivalPopup({ onCta, open }: { onCta?: () => void; open?: bool
       /* the pop-up may show again */
     }
   };
+  useBackClose(Boolean(config && visible), close);
   if (!config) return null;
   const p = config.popup;
   return (

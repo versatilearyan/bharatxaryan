@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronLeft, EyeOff, Loader2, Mail, UserPlus, X } from "lucide-react";
 import { MOCK_APPLE_ID, MOCK_GOOGLE_ACCOUNTS, cleanEmail, emailError } from "@/lib/auth/mock-auth";
 import { AppleIcon, AuthButton, GoogleIcon } from "./parts";
+import { useBackClose } from "@/lib/app/back";
 
 /* TEMPORARY MOCK UI: these dialogs stand in for the real Google and Apple
    sign-in windows. Replace them with the providers' own buttons and popups. */
@@ -19,6 +20,9 @@ function Dialog({ open, onClose, busy, label, children, tone = "dark" }: { open:
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, busy, onClose]);
+  useBackClose(open, () => {
+    if (!busy) onClose();
+  });
   return (
     <AnimatePresence>
       {open ? (

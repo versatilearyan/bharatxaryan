@@ -13,6 +13,7 @@ import { api } from "@/lib/api/client";
 import { readToken } from "@/lib/auth/token";
 import { useApp } from "@/lib/app/store";
 import { Coin } from "@/components/ui/kit";
+import { useBackClose } from "@/lib/app/back";
 
 export const DAILY_GIFT_EVENT = "panchayat:daily-gift";
 
@@ -38,6 +39,7 @@ function read(raw: unknown): State {
 export function DailyGift() {
   const { session, refreshCoins, toast, activeRoomId } = useApp();
   const [open, setOpen] = useState(false);
+  useBackClose(open, () => setOpen(false));
   const [st, setSt] = useState<State | null>(null);
   const [busy, setBusy] = useState<"daily" | "bonus" | null>(null);
   const [won, setWon] = useState<number | null>(null);

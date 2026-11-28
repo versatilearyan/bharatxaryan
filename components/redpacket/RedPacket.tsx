@@ -16,6 +16,7 @@ import type { RoomSession } from "@/components/rooms/useRoomSession";
 import { walletImageSrc, type RedPacketInventory, type WalletRedPacket } from "@/lib/api/wallet";
 import { useWalletCatalog, type Loaded } from "@/lib/app/use-wallet";
 import { lazySheet } from "@/components/ui/lazySheet";
+import { useBackClose } from "@/lib/app/back";
 
 const TONES = {
   red: { body: ["#ff5a4e", "#d81f2a"], flap: "#b3121f", trim: "#f6d899" },
@@ -431,6 +432,7 @@ function RainLayer({ d, now }: { d: Drop; now: number }) {
   const over = !counting && !raining;
   const [falling, setFalling] = useState<Falling[]>([]);
   const [closed, setClosed] = useState(false);
+  useBackClose(over && !closed, () => setClosed(true));
   const seq = useRef(0);
   const box = useRef<HTMLDivElement>(null);
 

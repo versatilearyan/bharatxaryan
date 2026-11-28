@@ -15,6 +15,7 @@ import { subscribe } from "@/lib/realtime/stomp";
 import { clearRewards, refreshRewards, useGiftCatalogLoader } from "@/lib/app/rewards-store";
 import { useApp } from "@/lib/app/store";
 import type { GiftId } from "@/lib/app/types";
+import { useBackClose } from "@/lib/app/back";
 
 const TYPE_TEXT: Record<string, string> = { GIFT: "Gift", CHAT_BUBBLE: "Chat bubble", ENTRY_EFFECT: "Entry effect", PROFILE_EFFECT: "Profile effect" };
 export const rewardTypeText = (t: string) => TYPE_TEXT[t] ?? t.charAt(0) + t.slice(1).toLowerCase().replace(/_/g, " ");
@@ -40,6 +41,7 @@ export function RewardWon() {
 
   const r = won[0];
   const close = () => setWon((w) => w.slice(1));
+  useBackClose(Boolean(r), close);
   return (
     <AnimatePresence>
       {r ? (

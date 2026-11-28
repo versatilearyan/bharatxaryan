@@ -34,6 +34,7 @@ import { notify } from "@/lib/app/notify";
 import { LevelPill } from "@/components/profile/IdTags";
 import { FriendButton, ProposeButton, useCanPropose } from "@/components/social/FriendButton";
 import { ServerProposeSheet } from "@/components/market/ServerCp";
+import { useBackClose } from "@/lib/app/back";
 
 /** Sheets and cards shared by every room mode: profile card, seat menu, room info, people. */
 export function RoomOverlays({ s }: { s: RoomSession }) {
@@ -71,6 +72,7 @@ function RoomProfileCard({ s, onGift }: { s: RoomSession; onGift: (id: string) =
   const theirVip = useServerPeople()[id ?? ""]?.vip;
   const cardFx = (id && id !== ME_ID && pub.loadedFor === id && profileEffects(theirVip)) || roomFx;
   const close = () => s.openCard(null);
+  useBackClose(Boolean(p && id), close);
   const observer = useIsObserver();
 
   useEffect(() => {
@@ -473,6 +475,11 @@ export function SeatInvitePrompt({ s }: { s: RoomSession }) {
   const open = Boolean(inv) && left > 0;
   const by = inv ? (inv.by === ME_ID ? profile.name : person(inv.by).name) : "";
   const moving = s.mySeat >= 0;
+  // Back answers "not now" (the same as the decline button)
+  useBackClose(open && !busy, () => {
+    setBusy(true);
+    void s.declineSeatInvite().finally(() => setBusy(false));
+  });
 
   return (
     <AnimatePresence>

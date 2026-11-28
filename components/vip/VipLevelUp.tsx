@@ -8,6 +8,7 @@ import { notify } from "@/lib/app/notify";
 import { useMe } from "@/lib/app/me-store";
 import { useApp } from "@/lib/app/store";
 import { subscribe } from "@/lib/realtime/stomp";
+import { useBackClose } from "@/lib/app/back";
 
 type Reward = { id: string; type: string; format?: string; url?: string; level: number };
 type LevelUp = { from: number; level: number; rewards: Reward[] };
@@ -41,6 +42,7 @@ export function VipLevelUpPrompt() {
   );
   useEffect(() => (session ? subscribe("/user/queue/notify", onNotice) : undefined), [session, onNotice]);
 
+  useBackClose(Boolean(up), () => setUp(null));
   const wear = () => {
     setUp(null);
     push({ kind: "bag" });

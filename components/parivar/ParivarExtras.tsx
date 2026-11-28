@@ -17,6 +17,7 @@ import { Medal } from "lucide-react";
 import { getRoomById } from "@/lib/api/voice-rooms";
 import { serverRoomAppId, useServerRooms, userPersonId } from "@/lib/app/server-rooms";
 import { useApp } from "@/lib/app/store";
+import { useBackClose } from "@/lib/app/back";
 
 const n = (v: number) => v.toLocaleString("en-IN");
 const CHAT_ROLE: Record<string, string> = { LEADER: "from-[#ff6b8a] to-[#ff8fa8]", DEPUTY: "from-[#3a8dff] to-[#5fb7ff]", ADMIN: "from-[#2fbf86] to-[#58d6a2]" };
@@ -514,6 +515,7 @@ export function GachaSheet({ p, open, onClose, onChanged, onGo }: Props & { onGo
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose, won]);
+  useBackClose(open, () => (won ? setWon(null) : onClose()));
 
   const roll = async (times: 1 | 10) => {
     if (!m || busy) return;
@@ -1133,6 +1135,7 @@ const dayLabel = (iso: string) => {
 type Pending = { tmp: string; text: string; at: string };
 
 export function ChatSheet({ p, open, onClose, onHome, onGift }: Omit<Props, "onChanged"> & { onHome?: () => void; onGift?: (to?: string) => void }) {
+  useBackClose(open, onClose);
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [prefs, setPrefs] = useState<ChatPrefs>({ muted: false, foldGifts: false, giftSound: true, background: "default" });
   const [me, setMe] = useState<string | null>(null);

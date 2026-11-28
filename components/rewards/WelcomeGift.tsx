@@ -12,6 +12,7 @@ import { api } from "@/lib/api/client";
 import { readToken } from "@/lib/auth/token";
 import { useApp } from "@/lib/app/store";
 import { Coin } from "@/components/ui/kit";
+import { useBackClose } from "@/lib/app/back";
 
 export const WELCOME_GIFT_EVENT = "panchayat:welcome-gift";
 const SEEN = "panchayat-welcome-gift-shown";
@@ -19,6 +20,7 @@ const SEEN = "panchayat-welcome-gift-shown";
 export function WelcomeGift() {
   const { session, refreshCoins, toast } = useApp();
   const [open, setOpen] = useState(false);
+  useBackClose(open, () => setOpen(false));
   const [amount, setAmount] = useState(50_000);
   const [stage, setStage] = useState<"closed" | "opening" | "opened">("closed");
 

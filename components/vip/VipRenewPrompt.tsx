@@ -7,6 +7,7 @@ import { notify } from "@/lib/app/notify";
 import { useMe } from "@/lib/app/me-store";
 import { useApp } from "@/lib/app/store";
 import { subscribe } from "@/lib/realtime/stomp";
+import { useBackClose } from "@/lib/app/back";
 
 const SEEN = "panchayat-vip-renew-seen-v1";
 
@@ -65,6 +66,7 @@ export function VipRenewPrompt() {
     if (endsAt) remember(endsAt);
     setOpen(false);
   };
+  useBackClose(open, close);
   const renew = () => {
     close();
     push({ kind: "vip-benefits" });

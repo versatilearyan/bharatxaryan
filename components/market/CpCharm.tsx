@@ -7,6 +7,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Coin } from "@/components/ui/kit";
 import { cpApi, type CpCharmEntry, type CpCouple } from "@/lib/api/cp";
 import { CP_BADGES, badgeOf, cpProgress } from "@/lib/app/cp-badges";
+import { useBackClose } from "@/lib/app/back";
 
 const n = (v: number) => v.toLocaleString("en-IN");
 const dateOf = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -189,6 +190,7 @@ export function CpCharmHistory({ open, onClose, c, myId }: { open: boolean; onCl
 /** Full-screen celebration when the couple reaches a new level: hearts, the new badge, its name and the Charm. */
 export function CpLevelUp({ level, charm, onClose }: { level: number | null; charm: number; onClose: () => void }) {
   const b = level ? badgeOf(level) : null;
+  useBackClose(Boolean(b), onClose);
   return (
     <AnimatePresence>
       {b ? (

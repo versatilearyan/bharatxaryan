@@ -9,6 +9,7 @@ import { fetchEvents, type SpecialEvent } from "@/lib/api/events";
 import { searchServer } from "@/lib/api/search";
 import { serverRoomAppId, useServerRooms } from "@/lib/app/server-rooms";
 import { useApp } from "@/lib/app/store";
+import { useBackClose } from "@/lib/app/back";
 
 /**
  * Event Center: every live event the admins set up, in their sections (Bonus, Recommend, ...), two banners to a row,
@@ -20,6 +21,7 @@ export function EventCenterScreen() {
   const [events, setEvents] = useState<SpecialEvent[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<SpecialEvent | null>(null);
+  useBackClose(Boolean(open), () => setOpen(null));
 
   useEffect(() => {
     let live = true;

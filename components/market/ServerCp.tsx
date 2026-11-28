@@ -17,6 +17,7 @@ import { useApp } from "@/lib/app/store";
 import { myUserIdFromToken } from "@/lib/auth/token";
 import { subscribe } from "@/lib/realtime/stomp";
 import { friendsApi } from "@/lib/api/social";
+import { useBackClose } from "@/lib/app/back";
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 const ago = (t: number) => {
@@ -682,6 +683,7 @@ export function CpProposalPrompt() {
       })
       .finally(() => setBusy(false));
   };
+  useBackClose(Boolean(p) && !yay, () => setP(null));
   return (
     <AnimatePresence>
       {yay ? (

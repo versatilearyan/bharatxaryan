@@ -24,6 +24,7 @@ import { RoomLevelBadge, RoomLevelSheet } from "./RoomLevel";
 import { MODE_LABEL, type RoomMode } from "./roomMode";
 import type { RoomSession } from "./useRoomSession";
 import { useKeepMounted } from "@/components/ui/lazySheet";
+import { useBackClose } from "@/lib/app/back";
 
 /** What each role can do. Shown in the room profile sheet. */
 const PERMISSIONS: [string, boolean, boolean][] = [
@@ -310,6 +311,7 @@ export function RoomSettingsScreen({ s }: { s: RoomSession }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, picker, s]);
+  useBackClose(open, () => s.setPanel("info"));
 
   const pick = (p: Picker) => {
     if (locked) return;
@@ -674,6 +676,7 @@ function LightSheet({ open, onClose, label, children, tall = false, top }: { ope
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+  useBackClose(open, onClose);
   return (
     <AnimatePresence>
       {open ? (

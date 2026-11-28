@@ -10,6 +10,7 @@ import { useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import type { GaddarTaskKind } from "@/lib/api/gaddar";
+import { useBackClose } from "@/lib/app/back";
 
 const WIRE_COLORS = ["#e5484d", "#3e8ef7", "#f5c542", "#2ea44f"];
 
@@ -23,6 +24,7 @@ const shuffle = <T,>(a: T[]) => {
 };
 
 export function TaskGame({ kind, name, onDone, onCancel }: { kind: Exclude<GaddarTaskKind, "hold"> | "fuse"; name: string; onDone: () => void; onCancel: () => void }) {
+  useBackClose(true, onCancel);
   return (
     <div className="absolute inset-0 z-40 grid place-items-center bg-black/70 px-4" role="dialog" aria-label={name}>
       <div className="relative w-full max-w-[430px] rounded-3xl bg-gradient-to-b from-[#4a3220] to-[#241812] p-4 ring-1 ring-gold/35">
