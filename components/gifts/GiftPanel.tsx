@@ -24,7 +24,7 @@ import { lazySheet } from "@/components/ui/lazySheet";
 const QTY = [1, 5, 10, 99];
 
 /** Gift store bottom sheet. All coins and costs are demo values. While GIFTS_LIVE is off, gifts can be browsed but not sent. */
-type LuckyInfo = { enabled: boolean; chancePercent: number; min: number; max: number; bigWinPercent: number; minGiftCoins: number };
+type LuckyInfo = { enabled: boolean; chancePercent: number; min: number; max: number; bigWinPercent: number; minGiftCoins: number; mode?: string; payee?: string; returnTiers?: { name: string; minPct: number; maxPct: number; chance: number }[] };
 
 /** Lucky coins are a chance-based extra, so people are told how it works before they send (a Play Store rule). */
 function LuckyNote({ open }: { open: boolean }) {
@@ -34,6 +34,18 @@ function LuckyNote({ open }: { open: boolean }) {
     api<LuckyInfo>("/api/v1/gifts/lucky-info", { auth: true }).then(setInfo).catch(() => undefined);
   }, [open]);
   if (!info || !info.enabled) return null;
+  if (info.mode !== "RANGE" && info.returnTiers?.length) {
+    const t = info.returnTiers;
+    const lo = Math.min(...t.map((x) => x.minPct));
+    const hi = Math.max(...t.map((x) => x.maxPct));
+    const top = t.reduce((a, x) => (x.maxPct > a.maxPct ? x : a), t[0]);
+    return (
+      <p className="mx-5 mb-2 rounded-xl bg-gold/10 px-3 py-2 text-[11px] leading-snug text-cream/80 ring-1 ring-gold/25">
+        <span className="font-bold text-gold">Lucky coins:</span> every gift gives {info.payee === "SENDER" ? "you" : "the person who gets it"} {lo}% to {hi}% of the gift&apos;s price back, by luck.
+        Most gifts give a small part; {top.name} ({top.minPct}%–{top.maxPct}%) has about a {top.chance}% chance. It is a chance, not a promise.
+      </p>
+    );
+  }
   return (
     <p className="mx-5 mb-2 rounded-xl bg-gold/10 px-3 py-2 text-[11px] leading-snug text-cream/80 ring-1 ring-gold/25">
       <span className="font-bold text-gold">Lucky coins:</span> a gift can give the person who gets it random extra coins ({info.min.toLocaleString("en-IN")} to {info.max.toLocaleString("en-IN")}).
