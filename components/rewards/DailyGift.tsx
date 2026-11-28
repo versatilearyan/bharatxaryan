@@ -131,35 +131,43 @@ export function DailyGift() {
           </button>
           <div className="w-full max-w-[380px] space-y-3">
             {won !== null ? <CoinBurst /> : null}
-            {won !== null ? (
-              <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 16 }} className="rounded-3xl bg-gradient-to-b from-[#ffe9a8] to-[#e7a93a] p-5 text-center text-[#4a2600] shadow-2xl">
-                <p className="font-display text-[15px] font-extrabold">🎉 Mubarak ho!</p>
-                <p className="mt-1 flex items-center justify-center gap-1.5 font-display text-[32px] font-black">
-                  <Coin className="h-8 w-8" /> +{won.toLocaleString("en-IN")}
-                </p>
-                <p className="text-[12.5px] font-bold">Coins aapke wallet me aa gaye.</p>
-              </motion.div>
-            ) : null}
 
             {st.dailyEnabled ? (
-              <motion.section
-                // the envelope wiggles while it waits, and flips open when tapped
-                animate={opening ? { rotateY: [0, 90, 0], scale: [1, 1.08, 1] } : st.dailyClaimed ? { rotate: 0 } : { rotate: [0, -3, 3, -3, 0] }}
-                transition={opening ? { duration: 0.7 } : { duration: 0.8, repeat: st.dailyClaimed ? 0 : Infinity, repeatDelay: 1.6 }}
-                className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#ff3b3b] to-[#b3001b] p-4 text-center text-white shadow-[0_20px_50px_-12px_rgba(255,59,59,0.7)] ring-2 ring-[#ffd36e]/60"
-              >
-                {/* the envelope's flap and its gold seal */}
-                <span className="pointer-events-none absolute inset-x-0 top-0 h-16 rounded-b-[50%] bg-gradient-to-b from-[#ff5a4e] to-[#d4101f] shadow-[0_6px_10px_-4px_rgba(0,0,0,0.4)]" aria-hidden />
-                <span className="pointer-events-none absolute left-1/2 top-10 grid h-12 w-12 -translate-x-1/2 place-items-center rounded-full bg-gradient-to-b from-[#ffe9a8] to-[#e7a93a] font-display text-[14px] font-black text-[#9a1b00] shadow-lg ring-2 ring-[#fff3c4]" aria-hidden>शुभ</span>
-                <p className="relative mt-16 font-display text-[14px] font-extrabold text-[#ffe9a8]">🙏 Aaj ka daily red packet</p>
-                <p className="mt-2 flex items-center justify-center gap-1.5 font-display text-[30px] font-black">
-                  <Coin className="h-7 w-7" /> {st.dailyCoins.toLocaleString("en-IN")}
-                </p>
-                <button type="button" disabled={st.dailyClaimed || busy !== null} onClick={() => void claim("daily")} className="mt-3 h-12 w-full rounded-full bg-gradient-to-b from-[#ffe9a8] to-[#e7a93a] font-display text-[15px] font-black uppercase text-[#7a1500] shadow-[0_4px_0_#9a5a00] disabled:opacity-60">
-                  {st.dailyClaimed ? "Aaj ka khul chuka ✓" : busy === "daily" ? "Khul raha hai…" : "Red packet kholo"}
-                </button>
-                {st.dailyClaimed ? <p className="mt-2 text-[12px] font-bold text-white/80">Kal naya red packet aayega.</p> : null}
-              </motion.section>
+              // Today's red packet, the same big envelope as the new-member Welcome gift: tap it, it shakes open, coins fly out
+              <div className="flex flex-col items-center text-center">
+                <p className="font-display text-[14px] font-bold text-gold">🙏 Sarpanch ne aaj ka red packet bheja</p>
+                <motion.button
+                  type="button"
+                  onClick={() => void claim("daily")}
+                  disabled={st.dailyClaimed || busy !== null}
+                  initial={{ scale: 0.6, y: 40 }}
+                  animate={opening ? { scale: [1, 1.08, 0.9, 1.15], rotate: [0, -6, 6, 0] } : won !== null || st.dailyClaimed ? { scale: 0.85, y: -10 } : { scale: [1, 1.04, 1], y: 0 }}
+                  transition={!opening && won === null && !st.dailyClaimed ? { duration: 1.4, repeat: Infinity } : { duration: 0.7 }}
+                  className="relative mt-4 h-[260px] w-[200px] overflow-hidden rounded-[28px] bg-gradient-to-b from-[#ff3b3b] to-[#b3001b] shadow-[0_20px_60px_-10px_rgba(255,59,59,0.7)] ring-2 ring-[#ffd36e]/60 disabled:cursor-default"
+                  aria-label={st.dailyClaimed ? "Today's red packet, already opened" : "Open today's red packet"}
+                >
+                  <span className="absolute inset-x-0 top-0 h-[42%] rounded-b-[50%] bg-gradient-to-b from-[#ff5252] to-[#d1001f] shadow-[0_6px_14px_rgba(0,0,0,0.35)]" aria-hidden />
+                  <span className="absolute left-1/2 top-[34%] grid h-16 w-16 -translate-x-1/2 place-items-center rounded-full bg-gradient-to-b from-[#ffe9a8] to-[#e7a93a] font-display text-[26px] font-extrabold text-[#9a1a00] ring-4 ring-[#b3001b]" aria-hidden>
+                    {won !== null || st.dailyClaimed ? "✓" : "P"}
+                  </span>
+                  <span className="absolute inset-x-0 bottom-6 text-center">
+                    <span className="block font-display text-[13px] font-bold text-[#ffe9a8]">Daily gift</span>
+                    <span className="mt-0.5 flex items-center justify-center gap-1 font-display text-[22px] font-extrabold text-white">
+                      <Coin className="h-5 w-5" /> {st.dailyCoins.toLocaleString("en-IN")}
+                    </span>
+                  </span>
+                </motion.button>
+                {won !== null ? (
+                  <>
+                    <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-5 font-display text-[24px] font-extrabold text-gold">
+                      +{won.toLocaleString("en-IN")} coins!
+                    </motion.p>
+                    <p className="mt-1 text-[13px] text-cream/80">Coins aapke wallet me aa gaye 🎉</p>
+                  </>
+                ) : (
+                  <p className="mt-5 text-[13px] text-cream/80">{st.dailyClaimed ? "Aaj ka khul chuka. Kal naya red packet aayega." : busy === "daily" ? "Khul raha hai…" : "Red packet pe tap karke kholo"}</p>
+                )}
+              </div>
             ) : null}
 
             {b?.enabled ? (
@@ -201,9 +209,15 @@ export function DailyGift() {
 
             {!st.dailyEnabled && !b?.enabled ? <p className="rounded-2xl bg-white/10 p-4 text-center text-[13px] font-bold text-white">Abhi koi reward chalu nahi hai.</p> : null}
             {/* Easy to reach at the bottom too (the X can sit near the status bar) */}
-            <button type="button" onClick={() => setOpen(false)} className="h-11 w-full rounded-full bg-white/10 text-[14px] font-bold text-cream ring-1 ring-white/20 active:bg-white/20">
-              {won !== null || st.dailyClaimed ? "Band karo" : "Baad mein"}
-            </button>
+            {won !== null ? (
+              <button type="button" onClick={() => setOpen(false)} className="h-11 w-full rounded-full bg-gradient-to-r from-coral to-gold text-[14px] font-extrabold text-white">
+                Let&apos;s go
+              </button>
+            ) : (
+              <button type="button" onClick={() => setOpen(false)} className="h-11 w-full rounded-full bg-white/10 text-[14px] font-bold text-cream ring-1 ring-white/20 active:bg-white/20">
+                {st.dailyClaimed ? "Band karo" : "Baad mein"}
+              </button>
+            )}
           </div>
         </motion.div>
       ) : null}
