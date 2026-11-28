@@ -434,7 +434,7 @@ function ViewOnceBubble({ m, mine }: { m: ChatMessage; mine: boolean }) {
         {url ? (
           <div className="relative flex h-full w-full items-center justify-center" onContextMenu={(e) => e.preventDefault()}>
             <ViewerImage src={url} alt="View once photo" />
-            <span className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--sb,0px)+18px)] text-center text-[12px] font-semibold text-white/70">
+            <span className="pointer-events-none absolute inset-x-0 z-10 bottom-[calc(max(var(--sb,0px),var(--sab,0px))+84px)] text-center text-[12px] font-semibold text-white/80">
               Band karte hi yeh photo hamesha ke liye chali jaayegi
             </span>
           </div>
