@@ -23,7 +23,7 @@ export function announceSarpanch(n: SarpanchNotice) {
   window.dispatchEvent(new CustomEvent<SarpanchNotice>(SARPANCH_EVENT, { detail: n }));
   try {
     if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
-      new Notification(n.title ? `Sarpanch · ${n.title}` : "Sarpanch", { body: n.text ?? "", icon: "/icon.svg", tag: `sarpanch-${n.id}` });
+      new Notification(n.title ?? "Panchayat", { body: n.text ?? "", icon: "/icon.svg", tag: `sarpanch-${n.id}` });
     }
   } catch {
     /* notifications not available */
@@ -41,6 +41,7 @@ export function SarpanchBanner() {
   // Another official account (Munshi ji, Daroga): its own name, not "Sarpanch"
   const otherId = n?.fromId && /^\d+$/.test(n.fromId) && n.fromId !== sarpanch?.userId ? n.fromId : undefined;
   const otherName = otherId ? people[`${SERVER_USER_PREFIX}${otherId}`]?.name : undefined;
+  const otherFace = otherId ? people[`${SERVER_USER_PREFIX}${otherId}`]?.avatarUrl : undefined;
   useEffect(() => {
     if (otherId) lookup([`${SERVER_USER_PREFIX}${otherId}`]);
   }, [otherId, lookup]);
@@ -93,7 +94,10 @@ export function SarpanchBanner() {
         >
           <div className="pointer-events-auto mt-2 w-full max-w-[440px] overflow-hidden rounded-3xl bg-gradient-to-r from-[#4a1626] via-[#2c1622] to-[#1c1824] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.9)] ring-1 ring-gold/40">
             <button type="button" onClick={open} className="flex w-full items-start gap-3 p-3 text-left">
-              {otherId ? (
+              {otherId && otherFace ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={otherFace} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-gold" />
+              ) : otherId ? (
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold/20 font-display text-lg font-bold text-gold ring-2 ring-gold">{(otherName ?? "M").charAt(0)}</span>
               ) : face ? (
                 // eslint-disable-next-line @next/next/no-img-element
