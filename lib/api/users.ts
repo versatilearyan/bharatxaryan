@@ -14,7 +14,7 @@
  * talks to Cloudinary.
  */
 import { readRewardEffects, type RewardEffects } from "./rewards";
-import { api } from "./client";
+import { api, ApiError } from "./client";
 import type { GameId } from "@/lib/app/types";
 
 /* ---------- Enums ---------- */
@@ -340,10 +340,23 @@ const UPLOAD_TIMEOUT_MS = 60_000;
 
 /** "" if the file can be uploaded, otherwise a message to show. */
 export function mediaFileError(file: File, kind: MediaKind) {
-  if (!MEDIA_TYPES.includes(file.type)) return "Choose a JPG, PNG or WebP image.";
+  if (!MEDIA_TYPES.includes(file.type)) return "Sirf JPG, PNG ya WebP photo chalegi.";
   const max = MEDIA_MAX_MB[kind];
-  if (file.size > max * 1024 * 1024) return `That image is over ${max} MB. Choose a smaller one.`;
+  if (file.size > max * 1024 * 1024) return `Yeh photo ${max} MB se badi hai. Chhoti photo chuno.`;
   return "";
+}
+
+/** A plain, friendly line for a failed photo upload / removal (never a code or a technical message). */
+function photoError(e: unknown, kind: MediaKind, removing = false): Error {
+  const what = kind === "avatar" ? "Profile photo" : "Banner";
+  if (e instanceof ApiError) {
+    if (e.status === 413) return new Error(`Yeh photo bahut badi hai. ${MEDIA_MAX_MB[kind]} MB se chhoti photo chuno.`);
+    if (e.status === 415) return new Error("Sirf JPG, PNG ya WebP photo chalegi.");
+    if (e.status === 429) return new Error("Thodi der ruk ke phir try karo.");
+    if (e.status === 401) return new Error("Dobara login karke try karo.");
+    if (e.status === 0) return new Error("Internet slow lag raha hai. Phir se try karo.");
+  }
+  return new Error(removing ? `${what} abhi hat nahi payi. Thodi der baad try karo.` : `${what} abhi upload nahi hui. Thodi der baad try karo.`);
 }
 
 /**
@@ -372,9 +385,14 @@ export type UploadResult = { url?: string; checking: boolean };
 export async function uploadProfileImage(kind: MediaKind, file: Blob, name = "image"): Promise<UploadResult> {
   const form = new FormData();
   form.append("file", file, file instanceof File ? file.name : name);
-  const r = await api<unknown>(`/api/v1/users/me/${kind}`, { method: "POST", auth: true, body: form, forbiddenIsAccess: true, timeoutMs: UPLOAD_TIMEOUT_MS });
+  let r: unknown;
+  try {
+    r = await api<unknown>(`/api/v1/users/me/${kind}`, { method: "POST", auth: true, body: form, forbiddenIsAccess: true, timeoutMs: UPLOAD_TIMEOUT_MS });
+  } catch (e) {
+    throw photoError(e, kind);
+  }
   const d = obj(r);
-  if (d.success === false) throw new Error(str(d.message) || "The upload didn't go through. Try again.");
+  if (d.success === false) throw photoError(null, kind);
   const status = str(obj(d.moderation).status);
   if (status === "REJECTED") throw new Error("Yeh photo community rules ke khilaaf lagti hai, isliye nahi lag sakti.");
   if (status && status !== "APPROVED") return { checking: true };
@@ -383,6 +401,11 @@ export async function uploadProfileImage(kind: MediaKind, file: Blob, name = "im
 
 /** DELETE /users/me/{avatar|banner}. */
 export async function deleteProfileImage(kind: MediaKind): Promise<void> {
-  const r = await api<unknown>(`/api/v1/users/me/${kind}`, { method: "DELETE", auth: true, forbiddenIsAccess: true });
-  if (obj(r).success === false) throw new Error(str(obj(r).message) || "Couldn't remove it. Try again.");
+  let r: unknown;
+  try {
+    r = await api<unknown>(`/api/v1/users/me/${kind}`, { method: "DELETE", auth: true, forbiddenIsAccess: true });
+  } catch (e) {
+    throw photoError(e, kind, true);
+  }
+  if (obj(r).success === false) throw photoError(null, kind, true);
 }
