@@ -175,6 +175,17 @@ export function ProfileScreen() {
           right={<Toggle checked={alerts.vibrate} onChange={(v) => { setNotifyPrefs({ vibrate: v }); if (v) ping("alert"); toast(v ? "Vibration on" : "Vibration off"); }} label="Vibration" />}
         />
         <GraphicsRow />
+        {/* Safe content only: there is no "mature" setting on Panchayat (and photos are checked before they show) */}
+        <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-cream/[0.07] text-cream/85">
+            <Shield className="h-4.5 w-4.5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-medium text-cream">Content: Safe Mode</span>
+            <span className="block text-[11.5px] text-muted">Hamesha on. Galat photos aur videos dikhne se pehle hi rok di jaati hain.</span>
+          </span>
+          <span className="rounded-full bg-[#3ddc97]/15 px-2.5 py-1 text-[11px] font-bold text-[#3ddc97]">On</span>
+        </div>
         <Row
           icon={<Gift className="h-4.5 w-4.5" />}
           label="Server gift notifications"

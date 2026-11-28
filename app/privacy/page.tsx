@@ -93,6 +93,29 @@ export default function PrivacyPage() {
         perfectly secure, so please keep your sign-in safe and tell us at once about any suspected misuse.
       </p>
 
+      <H>Photo and video checks</H>
+      <p>
+        To keep Panchayat safe for everyone, new profile photos, banners, room covers and backgrounds, chat photos and Moments are checked automatically
+        before others can see them. The check runs on our own servers (no outside company sees your pictures). A picture that may break our rules is not
+        shown and may be looked at by a member of our safety team. Pictures that are rejected are kept privately for up to 180 days and then deleted, unless
+        the law requires us to keep them longer. Panchayat shows Safe content only; sexual content is not allowed.
+      </p>
+
+      <H>View once photos</H>
+      <p>
+        A &quot;View once&quot; photo in a 1-to-1 chat can be opened one time by the person it was sent to. After it is opened, or after 24 hours if it is
+        not opened, it is deleted from our servers and nobody (including our staff) can open it again. We cannot stop the other person from taking a
+        screenshot or a photo of their screen.
+      </p>
+
+      <H>Who can read private chats</H>
+      <p>
+        Private chats are encrypted on our servers, but they are not end-to-end encrypted: Panchayat can read them when needed. Only a small number of
+        senior staff (Super Admins) can open a person&apos;s private chats, and only for safety, abuse reports, fraud, support or a lawful request. Every
+        time, they must sign in with a second security code and write the reason, and each look, photo viewed and copy made is recorded in a log that
+        cannot be changed. View once photos are never shown to staff. Other staff and moderators cannot read private chats.
+      </p>
+
       <H>7. Your rights</H>
       <p>Under Indian law you can:</p>
       <ul className="list-disc space-y-1.5 pl-6">

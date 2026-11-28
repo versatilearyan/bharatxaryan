@@ -1039,7 +1039,11 @@ export function useRoomSession(room: Room) {
         const picture = patch.coverImage?.startsWith("data:") ? patch.coverImage : null;
         const save = async () => {
           let latest = Object.keys(body).length ? await updateRoomSettings(serverId, body) : null;
-          if (picture) latest = await uploadRoomCover(serverId, await (await fetch(picture)).blob());
+          if (picture) {
+            const up = await uploadRoomCover(serverId, await (await fetch(picture)).blob());
+            latest = up;
+            if (up.checking) toast("Cover photo check ho rahi hai, approve hote hi sabko dikhegi", "gold");
+          }
           if (latest) applyRoom(latest);
         };
         save().catch((e) => toast(e instanceof Error && e.message ? e.message : "Couldn't save that. Try again.", "error"));

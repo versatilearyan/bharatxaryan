@@ -204,7 +204,19 @@ export function MeProvider({ children }: { children: ReactNode }) {
     () =>
       subscribe("/user/queue/notify", (body) => {
         const b = body && typeof body === "object" ? (body as { type?: unknown; purpose?: unknown; url?: unknown }) : null;
-        if (!b || typeof b.type !== "string" || !b.type.startsWith("MEDIA_")) return;
+        if (!b || typeof b.type !== "string") return;
+        if (b.type === "MOMENT_APPROVED") return later(() => toast("Aapka Moment ab sabko dikh raha hai ✨", "gold"));
+        if (b.type === "MOMENT_REJECTED") return later(() => toast("Aapka Moment community rules ki wajah se post nahi hua", "error"));
+        if (!b.type.startsWith("MEDIA_")) return;
+        // chat photos are shown in the chat itself; Moment files are told once for the whole Moment
+        if (b.purpose === "CHAT_IMAGE" || b.purpose === "MOMENT_PHOTO" || b.purpose === "MOMENT_VIDEO") return;
+        if (b.purpose === "ROOM_COVER" || b.purpose === "ROOM_BACKGROUND") {
+          const it = b.purpose === "ROOM_COVER" ? "Room cover" : "Room background";
+          if (b.type === "MEDIA_APPROVED") later(() => toast(`${it} approve ho gaya, ab sabko dikh raha hai ✓`, "gold"));
+          else if (b.type === "MEDIA_REJECTED") later(() => toast(`${it} community rules ki wajah se nahi laga`, "error"));
+          else if (b.type === "MEDIA_MANUAL_REVIEW") later(() => toast(`${it} ek baar team check karegi`));
+          return;
+        }
         const what = b.purpose === "BANNER" ? "banner" : "profile photo";
         if (b.type === "MEDIA_APPROVED") {
           if (b.purpose === "AVATAR" || b.purpose === "BANNER") {

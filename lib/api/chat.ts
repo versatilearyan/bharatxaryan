@@ -43,6 +43,8 @@ export type ChatMessage = {
   actionUrl?: string;
   category?: string;
   official?: boolean;
+  /** View Once photos: SENT (not opened yet), OPENED or EXPIRED. Never a picture link. */
+  viewOnce?: "SENT" | "OPENED" | "EXPIRED";
 };
 
 export type ChatConversation = {
@@ -135,6 +137,7 @@ export function readMessage(raw: unknown, fallbackConversationId?: string): Chat
     actionUrl: str(d.actionUrl),
     category: str(d.category),
     official: d.official === true || type === "SYSTEM",
+    viewOnce: d.viewOnce === "SENT" || d.viewOnce === "OPENED" || d.viewOnce === "EXPIRED" ? d.viewOnce : undefined,
   };
 }
 
@@ -300,12 +303,37 @@ export function checkChatImage(file: File): string {
   return "";
 }
 
-export async function sendImageMessage(conversationId: string, file: File, myId?: string): Promise<ChatMessage | null> {
+/** A photo being checked before it's sent (AI moderation): it arrives in the chat once approved. */
+export type PendingPhoto = { pending: true; mediaId: string; status: string };
+
+export async function sendImageMessage(conversationId: string, file: File, myId?: string, viewOnce = false): Promise<ChatMessage | PendingPhoto | null> {
   const form = new FormData();
   form.append("file", file);
-  const body = obj(await api<unknown>(`${conv(conversationId)}/messages/image`, { method: "POST", auth: true, body: form, timeoutMs: 60_000 }));
+  const body = obj(await api<unknown>(`${conv(conversationId)}/messages/image${viewOnce ? "?viewOnce=true" : ""}`, { method: "POST", auth: true, body: form, timeoutMs: 60_000 }));
+  const mod = obj(body?.moderation);
+  if (mod && typeof mod.mediaId === "string") {
+    if (mod.status === "REJECTED") throw new ApiError("Yeh photo community rules ke khilaaf lagti hai, isliye nahi bheji gayi.", 422, "http");
+    return { pending: true, mediaId: mod.mediaId, status: String(mod.status) };
+  }
   const m = readMessage(body, conversationId);
   return m ? { ...m, type: m.type || "IMAGE", senderId: m.senderId ?? myId } : null;
+}
+
+/**
+ * Opens a View Once photo (the recipient, once). The server deletes it once it has been delivered;
+ * returns a local picture to show, or throws with a plain reason (already opened, expired ...).
+ */
+export async function openViewOnce(conversationId: string, messageId: string): Promise<Blob> {
+  const t = readToken();
+  if (!t) throw new ApiError("Dobara login karo.", 401, "unauthorized");
+  const res = await fetch(`${API_BASE_URL}${conv(conversationId)}/messages/${encodeURIComponent(messageId)}/view-once`, {
+    method: "POST",
+    headers: { ...authHeader(t), "ngrok-skip-browser-warning": "true" },
+    cache: "no-store",
+  });
+  if (!res.ok)
+    throw new ApiError(res.status === 410 ? "Yeh photo pehle hi khul chuki hai ya expire ho gayi." : res.status === 403 ? "Yeh photo sirf jisko bheji gayi woh khol sakta hai." : res.status === 409 ? "Photo khul rahi hai…" : "Photo abhi nahi khuli. Phir try karo.", res.status, "http");
+  return res.blob();
 }
 
 /** The image's bytes through the protected endpoint. */

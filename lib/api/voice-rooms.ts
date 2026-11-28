@@ -407,18 +407,30 @@ async function roomAnswer(p: Promise<unknown>): Promise<VoiceRoom> {
 export const updateRoomSettings = (roomId: string, patch: RoomSettingsPatch) =>
   roomAnswer(api<unknown>(`${path(roomId)}/settings`, { method: "PATCH", auth: true, forbiddenIsAccess: true, body: patch }));
 
-/** Owner and admins: upload a cover picture (JPG, PNG or WebP, up to 5 MB). */
-export function uploadRoomCover(roomId: string, file: Blob): Promise<VoiceRoom> {
+/** A room picture upload: the room as it is now, and whether the new picture is still being checked (AI moderation). */
+export type RoomUpload = VoiceRoom & { checking?: boolean };
+
+async function roomUploadAnswer(p: Promise<unknown>): Promise<RoomUpload> {
+  const raw = await p;
+  const st = raw && typeof raw === "object" ? (raw as { moderation?: { status?: unknown } }).moderation?.status : undefined;
+  if (st === "REJECTED") throw new ApiError("Yeh photo community rules ke khilaaf lagti hai, isliye nahi lagi.", 422, "http");
+  const r = readVoiceRoom(raw);
+  if (!r) throw new ApiError("The room's answer couldn't be read.", 200, "http");
+  return st && st !== "APPROVED" ? { ...r, checking: true } : r;
+}
+
+/** Owner and admins: upload a cover picture (JPG, PNG or WebP, up to 5 MB). With moderation it shows once approved. */
+export function uploadRoomCover(roomId: string, file: Blob): Promise<RoomUpload> {
   const form = new FormData();
   form.append("file", file, "cover.jpg");
-  return roomAnswer(api<unknown>(`${path(roomId)}/cover`, { method: "POST", auth: true, forbiddenIsAccess: true, body: form, timeoutMs: 60_000 }));
+  return roomUploadAnswer(api<unknown>(`${path(roomId)}/cover`, { method: "POST", auth: true, forbiddenIsAccess: true, body: form, timeoutMs: 60_000 }));
 }
 
 /** Owner and admins (level 5+, or an Official PK host): the room's background, a picture, GIF, WEBP or MP4 up to 100 MB. */
-export function uploadRoomBackground(roomId: string, file: File): Promise<VoiceRoom> {
+export function uploadRoomBackground(roomId: string, file: File): Promise<RoomUpload> {
   const form = new FormData();
   form.append("file", file, file.name);
-  return roomAnswer(api<unknown>(`${path(roomId)}/background`, { method: "POST", auth: true, forbiddenIsAccess: true, body: form, timeoutMs: 600_000 }));
+  return roomUploadAnswer(api<unknown>(`${path(roomId)}/background`, { method: "POST", auth: true, forbiddenIsAccess: true, body: form, timeoutMs: 600_000 }));
 }
 
 export function clearRoomBackground(roomId: string): Promise<VoiceRoom> {
