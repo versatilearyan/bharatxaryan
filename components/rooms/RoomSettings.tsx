@@ -600,9 +600,11 @@ function ExtraSeatsGroup({ s, locked }: { s: RoomSession; locked: boolean }) {
     try {
       const data = await cropImage(file, 768, 1376, 0.85);
       const blob = await (await fetch(data)).blob();
-      await newbieApi.uploadBackground(id, blob);
+      const r = await newbieApi.uploadBackground(id, blob);
+      const st = r?.moderation?.status;
+      if (st === "REJECTED") throw new Error("Yeh photo community rules ke khilaaf lagti hai, isliye nahi lagi.");
       applyRoom(await getRoomById(id));
-      toast("Room background changed", "gold");
+      toast(st && st !== "APPROVED" ? "Background check ho raha hai, approve hote hi sabko dikhega" : "Room background changed", "gold");
     } catch (e) {
       toast(e instanceof Error && e.message ? e.message : "Couldn't change the background.", "error");
     } finally {
