@@ -7,6 +7,7 @@ import { Armchair, Power, Swords, Trophy, Users, Zap } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { PersonAvatar } from "@/components/ui/PersonAvatar";
 import { usePeople } from "@/lib/app/people";
+import { useApp } from "@/lib/app/store";
 import { PK_MINUTES, usePkState, type Pk, type PkMode, type PkRule, type PkSide } from "./usePk";
 import type { RoomSession } from "./useRoomSession";
 import { lazySheet } from "@/components/ui/lazySheet";
@@ -196,12 +197,15 @@ export function PkSeatTag({ side }: { side: PkSide }) {
 export const CreatePkSheet = lazySheet(CreatePkSheetImpl);
 
 /**
- * The moment a PK starts: a full-screen "RED VS BLUE" splash. The two sides sweep in from the left and right, VS slams
- * down in the middle with a flash and lightning, then "PK START!" and it all clears (about 2.6 s). Shown to everyone
- * when the PK goes live, and also to someone who arrives in the first few seconds; never again mid-fight.
+ * The moment a PK starts: a "RED VS BLUE" splash over the room screen only (not over Home when the room is minimized).
+ * The two sides sweep in, VS slams down, a 3 · 2 · 1 countdown runs, then "PK START!" and it clears by itself (about 5 s).
+ * Shown when the PK goes live, and to someone who arrives in its first few seconds; never again mid-fight.
+ * The timer that clears it runs on its own, so PK updates from the server can never leave it stuck on screen.
  */
 export function PkStartSplash({ pk }: { pk: Pk }) {
+  const { roomOpen } = useApp();
   const [show, setShow] = useState(false);
+  const [count, setCount] = useState(3);
   // Drawn inside the app frame (#main), like the bottom sheets, so on a computer it covers the app's phone screen only
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.getElementById("main")), []);
@@ -214,13 +218,27 @@ export function PkStartSplash({ pk }: { pk: Pk }) {
     const startedAt = pk.endsAt - pk.minutes * 60_000;
     if (was === null && Date.now() - startedAt > 3000) return;
     setShow(true);
-    const t = window.setTimeout(() => setShow(false), 2700);
-    return () => window.clearTimeout(t);
   }, [pk.phase, pk.endsAt, pk.minutes]);
+  // 3 · 2 · 1 · PK START!, then gone
+  useEffect(() => {
+    if (!show) return;
+    setCount(3);
+    const ts = [
+      window.setTimeout(() => setCount(2), 1900),
+      window.setTimeout(() => setCount(1), 2900),
+      window.setTimeout(() => setCount(0), 3900),
+      window.setTimeout(() => setShow(false), 4900),
+    ];
+    return () => ts.forEach((t) => window.clearTimeout(t));
+  }, [show]);
+  // Leaving the PK (or the room) clears it at once
+  useEffect(() => {
+    if (pk.phase !== "live") setShow(false);
+  }, [pk.phase]);
   const sideText = "font-display text-[44px] font-black italic tracking-tight text-white drop-shadow-[0_4px_0_rgba(0,0,0,0.35)]";
   const splash = (
     <AnimatePresence>
-      {show ? (
+      {show && roomOpen ? (
         <motion.div key="pk-start" className={`pointer-events-none ${host ? "absolute" : "fixed"} inset-0 z-[80] overflow-hidden`} initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} aria-live="polite" aria-label="PK started: Red versus Blue">
           {/* dim the room */}
           <motion.div className="absolute inset-0 bg-black/55" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} />
@@ -265,10 +283,27 @@ export function PkStartSplash({ pk }: { pk: Pk }) {
               <motion.span key={i} className="absolute top-1/2 left-1/2 h-1.5 w-6 rounded-full bg-[#ffe9a8]" style={{ rotate: `${(a * 180) / Math.PI}deg` }} initial={{ opacity: 0, x: 0, y: 0 }} animate={{ opacity: [0, 1, 0], x: Math.cos(a) * 170, y: Math.sin(a) * 170 }} transition={{ delay: 0.55, duration: 0.6, ease: "easeOut" }} />
             );
           })}
-          {/* PK START! */}
-          <motion.div className="absolute inset-x-0 top-[72%] text-center" initial={{ opacity: 0, y: 20, scale: 0.6 }} animate={{ opacity: [0, 1, 1], y: 0, scale: [0.6, 1.15, 1] }} transition={{ delay: 1.05, duration: 0.45 }}>
-            <span className="inline-block rounded-full bg-gradient-to-b from-[#fff3c4] to-[#f0b43a] px-6 py-2 font-display text-[22px] font-black tracking-wide text-[#5a1a00] shadow-[0_6px_24px_rgba(255,190,60,0.6)]">PK START!</span>
-          </motion.div>
+          {/* 3 · 2 · 1, then PK START! */}
+          <div className="absolute inset-x-0 top-[72%] grid place-items-center">
+            <AnimatePresence mode="wait">
+              {count > 0 ? (
+                <motion.span
+                  key={count}
+                  className="grid h-16 w-16 place-items-center rounded-full bg-black/45 font-display text-[40px] font-black text-white ring-2 ring-[#ffd36e] [text-shadow:0_0_12px_rgba(255,211,110,0.9)]"
+                  initial={{ opacity: 0, scale: 1.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.5 }}
+                  transition={{ delay: count === 3 ? 0.9 : 0, duration: 0.3 }}
+                >
+                  {count}
+                </motion.span>
+              ) : (
+                <motion.span key="go" className="inline-block rounded-full bg-gradient-to-b from-[#fff3c4] to-[#f0b43a] px-6 py-2 font-display text-[22px] font-black tracking-wide text-[#5a1a00] shadow-[0_6px_24px_rgba(255,190,60,0.6)]" initial={{ opacity: 0, y: 20, scale: 0.6 }} animate={{ opacity: 1, y: 0, scale: [0.6, 1.15, 1] }} transition={{ duration: 0.4 }}>
+                  PK START!
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </div>
         </motion.div>
       ) : null}
     </AnimatePresence>
