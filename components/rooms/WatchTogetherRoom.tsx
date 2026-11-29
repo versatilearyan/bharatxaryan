@@ -18,11 +18,11 @@ export function WatchTogetherRoom({ s }: { s: RoomSession }) {
   const seatScale = useSeatScale();
   const { toast } = useApp();
   const [sheet, setSheetState] = useState<null | "gift" | "emoji" | "menu" | "invite" | "add">(null);
-  // Anyone on the mic can pick a video; the owner and admins can always change it
-  const canPickVideo = s.canModerate || s.seated;
+  // Only the owner, co-owners and admins add or change the video
+  const canPickVideo = s.canModerate;
   const setSheet = (v: typeof sheet) => {
     if (v === "add" && !canPickVideo) {
-      toast("Take a seat to add a video. The owner and admins can always change it.");
+      toast("Sirf owner, co-owner aur admin video laga sakte hain.");
       return;
     }
     setSheetState(v);
@@ -46,9 +46,11 @@ export function WatchTogetherRoom({ s }: { s: RoomSession }) {
             <div className="mt-2 flex items-center gap-2">
               <YouTubeMark className="h-4 w-6 shrink-0" />
               <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-cream">{s.video.title}</p>
-              <button type="button" onClick={() => setSheet("add")} className="flex items-center gap-1 rounded-full bg-cream/[0.07] px-2.5 py-1 text-[11px] font-bold text-cream">
-                <RefreshCw className="h-3 w-3" aria-hidden /> Change
-              </button>
+              {canPickVideo ? (
+                <button type="button" onClick={() => setSheet("add")} className="flex items-center gap-1 rounded-full bg-cream/[0.07] px-2.5 py-1 text-[11px] font-bold text-cream">
+                  <RefreshCw className="h-3 w-3" aria-hidden /> Change
+                </button>
+              ) : null}
             </div>
           </>
         ) : (
@@ -57,7 +59,8 @@ export function WatchTogetherRoom({ s }: { s: RoomSession }) {
               <YouTubeMark className="h-7 w-10" />
               <span className="font-display text-[22px] font-bold tracking-[-0.03em] text-cream">YouTube</span>
             </div>
-            <p className="mt-4 max-w-[260px] text-[14px] leading-snug text-cream/75">Choose a YouTube video to watch and chat with friends in the room</p>
+            <p className="mt-4 max-w-[260px] text-[14px] leading-snug text-cream/75">{canPickVideo ? "Choose a YouTube video to watch and chat with friends in the room" : "Owner, co-owner ya admin video lagayenge. Tab tak room mein chat karo."}</p>
+            {canPickVideo ? (
             <motion.button
               type="button"
               whileTap={{ scale: 0.95 }}
@@ -66,6 +69,7 @@ export function WatchTogetherRoom({ s }: { s: RoomSession }) {
             >
               Add a video
             </motion.button>
+            ) : null}
           </div>
         )}
       </div>
@@ -129,7 +133,7 @@ export function WatchTogetherRoom({ s }: { s: RoomSession }) {
         s={s}
         extra={
           <>
-            <MenuTile icon={<Plus className="h-5 w-5" />} label={s.video ? "Change video" : "Add video"} onClick={() => setSheet("add")} />
+            {canPickVideo ? <MenuTile icon={<Plus className="h-5 w-5" />} label={s.video ? "Change video" : "Add video"} onClick={() => setSheet("add")} /> : null}
             {s.video && s.canModerate ? (
               <MenuTile
                 icon={<Trash2 className="h-5 w-5" />}
