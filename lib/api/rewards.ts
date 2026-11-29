@@ -11,6 +11,7 @@
  * turns those paths into links the app can load (through the /backend proxy).
  */
 import { api, API_BASE_URL } from "./client";
+import { readCpFit, type CpRewardFit } from "./cp-room-sub";
 
 export type RewardSlot = "FRAME" | "BUBBLE" | "ENTRY" | "PROFILE" | "BADGE";
 
@@ -44,7 +45,7 @@ export type RewardGoal = { ruleId: string; name: string; kind: "RANDOM" | "GUARA
 /** A name frame: a frame with a plate that shows the wearer's account name. */
 export type NameFrameFx = { name: string; font?: string; scale: number; size?: number; y: number; plateX: number; plateY: number; plateW: number; plateH: number; color: string; stroke: string };
 /** avatar (entries from the Shop): OVERLAY, SLOT, SLOT:<key> or NONE: how the wearer's picture shows. */
-export type WornEffect = { url: string; format: string | null; soundUrl: string | null; name: string | null; nameFrame?: NameFrameFx; avatar?: string; layoutLevel: number };
+export type WornEffect = { url: string; format: string | null; soundUrl: string | null; name: string | null; nameFrame?: NameFrameFx; avatar?: string; layoutLevel: number; /** CP Room Pass rewards: their own fit (frame scale, bubble box, entry text, page ratio). */ fit?: CpRewardFit };
 export type RewardEffects = Partial<Record<RewardSlot, WornEffect>>;
 
 export type ServerGift = {
@@ -102,6 +103,7 @@ export function readRewardEffects(raw: unknown): RewardEffects {
         ...(str(e.avatar) ? { avatar: str(e.avatar)! } : {}),
         nameFrame: nf ? { name: str(nf.name) ?? "", font: str(nf.font) ?? undefined, scale: n(nf.scale, 1.4), size: n(nf.size, 1.45), y: n(nf.y, 0.56), plateX: n(nf.plateX, 21), plateY: n(nf.plateY, 74), plateW: n(nf.plateW, 58), plateH: n(nf.plateH, 17), color: str(nf.color) ?? "#ffe9a8", stroke: str(nf.stroke) ?? "#0a2a80" } : undefined,
         layoutLevel: Math.min(Math.max(n(e.layoutLevel, 1), 1), 11),
+        ...(e.fit && typeof e.fit === "object" ? { fit: readCpFit(e.fit) } : {}),
       };
     }
   }

@@ -77,7 +77,8 @@ export type Sheet =
   | { kind: "tasks" }
   | { kind: "friends"; tab?: "friends" | "requests" | "find" | "following" | "followers" }
   | { kind: "coins" }
-  | { kind: "topup"; packId?: string; requestId?: string; royal?: boolean; vipPlanId?: number }
+  | { kind: "topup"; packId?: string; requestId?: string; royal?: boolean; vipPlanId?: number; cpPlanId?: number }
+  | { kind: "cp-room-pass" }
   | { kind: "ticket"; ticketId?: string }
   | { kind: "game"; gameId: GameId }
   | { kind: "edit-profile" }

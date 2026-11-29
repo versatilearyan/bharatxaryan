@@ -548,6 +548,7 @@ export function roomErrorText(e: unknown, action: "load" | "join" | "create" | "
     if (e.code === "network" || e.code === "timeout" || e.code === "ngrok_interstitial" || e.code === "config" || e.code === "unauthorized") return e.message;
     if (e.status === 404) return "This room doesn't exist any more.";
     if (e.status === 423) return "This room needs the right password.";
+    if (e.status === 402) return "Couple Room ke liye CP Room Pass chahiye. CP page se lo.";
     if (e.status === 409) return action === "close" ? "This room is already closed." : e.message;
     if (e.status === 403 || e.code === "forbidden")
       return action === "close"

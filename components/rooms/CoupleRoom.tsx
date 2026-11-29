@@ -19,6 +19,8 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cpApi, daysOf, type CpCouple } from "@/lib/api/cp";
 import { openCoupleRoom, roomErrorText, setCoupleScene } from "@/lib/api/voice-rooms";
 import { useFeature } from "@/lib/api/features";
+import { CpPassChip, useCpPass } from "@/components/cp/CpRoomPass";
+import { ApiError } from "@/lib/api/client";
 import { serverRoomAppId, useServerRooms } from "@/lib/app/server-rooms";
 import { useApp } from "@/lib/app/store";
 import { useLiveCounts } from "@/lib/app/live-counts";
@@ -246,6 +248,8 @@ export function CoupleStage({ s, scale = 1, onScene, onInvite }: { s: RoomSessio
   }, []);
   const size = Math.round(96 * scale);
   const partnerHere = s.seatedIds.length > 1 || s.onlineIds.length > 1;
+  // The partners see how long their CP Room Pass lasts, with Extend / Renew
+  const pass = useCpPass(Boolean(s.room.server));
   return (
     <div className="relative px-4 pt-2">
       <div className="flex items-center justify-center gap-2">
@@ -254,6 +258,11 @@ export function CoupleStage({ s, scale = 1, onScene, onInvite }: { s: RoomSessio
           {couple ? <span className="text-cream/80">· Lv{couple.level} · {daysOf(couple.since)} days</span> : null}
         </span>
       </div>
+      {pass?.active ? (
+        <div className="mt-2 flex justify-center">
+          <CpPassChip pass={pass} />
+        </div>
+      ) : null}
       <div className="mt-5 flex items-start justify-center">
         <div className="relative z-10">
           <Seat s={s} index={0} size={size} gold />
@@ -350,14 +359,21 @@ export function useCoupleRoomOf(coupleId: string) {
  * makes it; the other gets the same room (POST /api/v1/cp/me/room). The server lets only the two partners in.
  */
 export function CoupleRoomButton({ coupleId, names }: { coupleId: string; a: string; b: string; names: [string, string] }) {
-  const { enterRoom, pop, toast } = useApp();
+  const { enterRoom, pop, toast, setSheet } = useApp();
   const live = useServerRooms();
   const listed = useCoupleRoomOf(coupleId);
   const [busy, setBusy] = useState(false);
   const enabled = useFeature("coupleRooms");
+  // The Couple Room comes with the CP Room Pass
+  const pass = useCpPass(enabled);
+  const locked = pass !== null && !pass.active;
 
   const open = async () => {
     if (busy) return;
+    if (locked) {
+      setSheet({ kind: "cp-room-pass" });
+      return;
+    }
     setBusy(true);
     try {
       // The server makes the couple's room the first time and gives both partners the same one after that
@@ -366,7 +382,9 @@ export function CoupleRoomButton({ coupleId, names }: { coupleId: string; a: str
       pop();
       enterRoom(serverRoomAppId(room.id));
     } catch (e) {
-      toast(roomErrorText(e, "create"), "error");
+      // No active pass: the plans open instead of an error
+      if (e instanceof ApiError && e.status === 402) setSheet({ kind: "cp-room-pass" });
+      else toast(roomErrorText(e, "create"), "error");
     } finally {
       setBusy(false);
     }
@@ -374,7 +392,9 @@ export function CoupleRoomButton({ coupleId, names }: { coupleId: string; a: str
 
   // Off in the admin panel (Settings → Features): nothing to show yet
   if (!enabled) return null;
+  const pending = pass?.pendingRequest?.status === "SUBMITTED";
   return (
+    <>
     <button
       type="button"
       onClick={() => void open()}
@@ -389,10 +409,27 @@ export function CoupleRoomButton({ coupleId, names }: { coupleId: string; a: str
         <CoupleIcon kind="heart" />
       </span>
       <span className="relative min-w-0 flex-1">
-        <span className="block font-display text-[16px] font-extrabold text-white">{busy ? "Opening…" : "Enter our Couple Room"}</span>
-        <span className="block text-[11.5px] text-white/75">{listed ? "Your room is open · only you two can go in" : "A room just for you two: romantic scenes, CP gifts and quality time"}</span>
+        <span className="block font-display text-[16px] font-extrabold text-white">{busy ? "Opening…" : locked ? (pass?.rewards.length || pass?.planName ? "Renew CP Room Pass" : "Get CP Room Pass") : "Enter our Couple Room"}</span>
+        <span className="block text-[11.5px] text-white/75">
+          {locked
+            ? pending
+              ? "Munshi ji aapka payment check kar rahe hain…"
+              : "🔒 Couple Room + 4 rewards dono ke liye · 15 din se"
+            : listed
+              ? "Your room is open · only you two can go in"
+              : "A room just for you two: romantic scenes, CP gifts and quality time"}
+        </span>
       </span>
     </button>
+    {pass?.active ? (
+      <div className="mx-4 mt-2 flex justify-center">
+        <CpPassChip pass={pass} />
+      </div>
+    ) : null}
+    {pass?.active && (pass.daysLeft ?? 99) <= 3 ? (
+      <p className="mx-4 mt-2 rounded-xl bg-coral/15 px-3 py-2 text-center text-[12px] font-semibold text-coral">CP Room Pass {pass.daysLeft} din mein khatam ho raha hai. Renew karo taaki Couple Room khula rahe.</p>
+    ) : null}
+    </>
   );
 }
 

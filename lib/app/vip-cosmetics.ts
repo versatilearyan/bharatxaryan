@@ -10,6 +10,7 @@
  */
 import type { VipProfileFields } from "@/lib/api/users";
 import type { RewardEffects } from "@/lib/api/rewards";
+import type { CpRewardFit } from "@/lib/api/cp-room-sub";
 import { VIP_SETS, giftSetById, isGiftSetId, type EffectSet, type GiftSet, type VipSet } from "./effects";
 import type { GiftId, GiftSetId } from "./types";
 import type { Effects } from "./market-store";
@@ -103,19 +104,34 @@ export function rewardFx(r: RewardEffects | undefined): Effects {
     const base = layoutFor(level);
     return { ...base, frame: "", bubble: "", entry: "", ...patch };
   };
+  // A CP Room Pass reward brings its own fit (set in the admin panel), over the VIP layout it would use
+  const fitOf = (w?: { fit?: CpRewardFit }): Partial<EffectSet> => {
+    const f = w?.fit;
+    if (!f) return {};
+    const out: Partial<EffectSet> = {};
+    if (f.frameScale) out.frameScale = f.frameScale;
+    if (f.frameY !== undefined) out.frameY = f.frameY;
+    if (f.frameSize) out.frameSize = f.frameSize;
+    if (f.bubbleBox) out.bubbleBox = f.bubbleBox;
+    if (f.entryRatio) out.entryRatio = f.entryRatio;
+    if (f.entryText) out.entryText = f.entryText;
+    if (f.entryAvatarAt) out.entryAvatarAt = f.entryAvatarAt;
+    return out;
+  };
   if (r.FRAME) {
     const nf = r.FRAME.nameFrame;
     // A name frame brings its own fit and a plate for the wearer's name
     fx.frame = nf
       ? as(r.FRAME.layoutLevel, { frame: r.FRAME.url, frameScale: nf.scale, frameY: nf.y, frameSize: nf.size, plate: { name: nf.name, font: nf.font, x: nf.plateX, y: nf.plateY, w: nf.plateW, h: nf.plateH, color: nf.color, stroke: nf.stroke } })
-      : as(r.FRAME.layoutLevel, { frame: r.FRAME.url });
+      : as(r.FRAME.layoutLevel, { ...fitOf(r.FRAME), frame: r.FRAME.url });
   }
-  if (r.BUBBLE) fx.bubble = as(r.BUBBLE.layoutLevel, { bubble: r.BUBBLE.url });
+  if (r.BUBBLE) fx.bubble = as(r.BUBBLE.layoutLevel, { ...fitOf(r.BUBBLE), bubble: r.BUBBLE.url });
   if (r.ENTRY) {
     // The Shop's setting: the picture inside the animation (its avatar slot), over it, or none
     const a = (r.ENTRY.avatar ?? "").trim();
     const up = a.toUpperCase();
     fx.entry = as(r.ENTRY.layoutLevel, {
+      ...fitOf(r.ENTRY),
       entry: r.ENTRY.url,
       ...(up === "NONE" ? { entryNoAvatar: true } : {}),
       ...(up === "SLOT" ? { entrySlot: "" } : up.startsWith("SLOT:") ? { entrySlot: a.slice(5) } : {}),
@@ -130,8 +146,8 @@ export function rewardFx(r: RewardEffects | undefined): Effects {
       name: r.PROFILE.name ?? "Profile effect",
       giftId: "storm-guardian" as GiftId,
       page: r.PROFILE.url,
-      // A phone-shaped effect, like the bundled one
-      pageRatio: "1080 / 2340",
+      // A phone-shaped effect, like the bundled one (a CP Room Pass effect can say its own shape)
+      pageRatio: r.PROFILE.fit?.pageRatio ?? "1080 / 2340",
     };
     fx.page = page;
   }

@@ -43,6 +43,7 @@ import { FriendButton } from "@/components/social/FriendButton";
 import { looksLikeGameCode } from "@/lib/api/invites";
 import { lazySheet } from "@/components/ui/lazySheet";
 import { ManualTopupSheet } from "@/components/market/ManualTopupSheet";
+import { CpRoomPassListener, CpRoomPassSheet } from "@/components/cp/CpRoomPass";
 import { TicketSheet } from "@/components/market/TicketSheet";
 import { manualTopupApi, type RoyalInfo } from "@/lib/api/manual-topup";
 import { RoyalPackCard } from "@/components/market/RoyalPack";
@@ -59,7 +60,9 @@ export function GlobalSheets() {
       <FriendsSheet open={sheet?.kind === "friends"} onClose={close} tab={sheet?.kind === "friends" ? sheet.tab : undefined} />
       <CoinsSheet open={sheet?.kind === "coins"} onClose={close} />
       <Tickets open={sheet?.kind === "ticket"} onClose={close} ticketId={sheet?.kind === "ticket" ? sheet.ticketId : undefined} />
-      <ManualTopup open={sheet?.kind === "topup"} onClose={close} packId={sheet?.kind === "topup" ? sheet.packId : undefined} requestId={sheet?.kind === "topup" ? sheet.requestId : undefined} royal={sheet?.kind === "topup" ? sheet.royal : undefined} vipPlanId={sheet?.kind === "topup" ? sheet.vipPlanId : undefined} />
+      <ManualTopup open={sheet?.kind === "topup"} onClose={close} packId={sheet?.kind === "topup" ? sheet.packId : undefined} requestId={sheet?.kind === "topup" ? sheet.requestId : undefined} royal={sheet?.kind === "topup" ? sheet.royal : undefined} vipPlanId={sheet?.kind === "topup" ? sheet.vipPlanId : undefined} cpPlanId={sheet?.kind === "topup" ? sheet.cpPlanId : undefined} />
+      <CpRoomPass open={sheet?.kind === "cp-room-pass"} onClose={close} />
+      <CpRoomPassListener />
       <GameSheet gameId={sheet?.kind === "game" ? sheet.gameId : null} onClose={close} />
       <EditProfileSheet open={sheet?.kind === "edit-profile"} onClose={close} />
       <FindUserSheet open={sheet?.kind === "find-user"} onClose={close} />
@@ -794,6 +797,7 @@ const TasksSheet = lazySheet(TasksSheetImpl);
 const FriendsSheet = lazySheet(FriendsSheetImpl);
 const JoinRoomSheet = lazySheet(JoinRoomSheetImpl);
 const ManualTopup = lazySheet(ManualTopupSheet);
+const CpRoomPass = lazySheet(CpRoomPassSheet);
 const Tickets = lazySheet(TicketSheet);
 
 /** Friends as a full screen that slides in; the phone's Back button closes it. */

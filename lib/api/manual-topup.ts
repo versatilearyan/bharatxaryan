@@ -18,7 +18,7 @@ export type TopupStatus = "REQUESTED" | "SUBMITTED" | "APPROVED" | "REJECTED" | 
 /** name: what the admin calls the person who checks payments (Mukhiya ji, Munshi ji, ...). */
 /** gatewayClosed: the admin closed online payment (PayU) for now: every purchase goes through Munshi ji. */
 export type TopupInfo = { enabled: boolean; name: string; upiId?: string; payeeName?: string; qrUrl?: string; note?: string; gatewayClosed?: boolean };
-export type TopupRequest = { id: string; reference: string; status: TopupStatus; kind: "COIN_PACK" | "ROYAL" | "VIP"; plateName?: string; plateFont?: string; packName: string; amountInr: number; coins: number; utr?: string; rejectReason?: string; upiLink?: string };
+export type TopupRequest = { id: string; reference: string; status: TopupStatus; kind: "COIN_PACK" | "ROYAL" | "VIP" | "CP_ROOM"; plateName?: string; plateFont?: string; packName: string; amountInr: number; coins: number; utr?: string; rejectReason?: string; upiLink?: string };
 
 /** A profile title as the Royal Pack shows it. */
 export type RoyalTitle = { id: string; name: string; iconUrl?: string; colorFrom: string; colorTo: string; textColor: string };
@@ -117,6 +117,12 @@ export const manualTopupApi = {
   /** VIP through Munshi ji: approved = the plan's days of VIP, given by themselves. */
   requestVip: async (planId: number) => {
     const r = readRequest(await api<unknown>("/api/v1/manual-topup/vip", { ...opts, method: "POST", body: { planId } }));
+    if (!r) throw new Error("The request was made, but the answer couldn't be read.");
+    return r;
+  },
+  /** CP Room Pass through Munshi ji: approved = the plan's days for the couple, rewards for both partners. */
+  requestCpRoom: async (planId: number) => {
+    const r = readRequest(await api<unknown>("/api/v1/manual-topup/cp-room", { ...opts, method: "POST", body: { planId } }));
     if (!r) throw new Error("The request was made, but the answer couldn't be read.");
     return r;
   },
