@@ -41,6 +41,7 @@ import { MentionPicker, MentionText, mentions, useMentionAlerts } from "./Mentio
 import { CpLink, useCpLevelBetween } from "./RoomSocial";
 import { ChatInviteSheet } from "@/components/social/Invites";
 import { lazySheet } from "@/components/ui/lazySheet";
+import { openRoomTool } from "./RoomTools";
 
 /* ------------------------------------------------------------------ */
 /* Top bar                                                             */
@@ -1214,6 +1215,13 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
                 push({ kind: "jackaroo", roomId: s.room.server!.id });
               }}
             />
+          ) : null}
+          {s.room.server && s.canModerate ? (
+            <>
+              <Item icon={<span className="text-[19px] leading-none">✏️</span>} label="Drawing" onClick={() => (onClose(), openRoomTool("drawing"))} />
+              <Item icon={<span className="text-[19px] leading-none">🎰</span>} label="Lottery" onClick={() => (onClose(), openRoomTool("lottery"))} />
+              <Item icon={<span className="text-[19px] leading-none">🏆</span>} label="Scoreboard" onClick={() => (onClose(), openRoomTool("scoreboard"))} />
+            </>
           ) : null}
           {onInvite ? <Item icon={<UserPlus className="h-5 w-5" />} label="Invite" onClick={onInvite} /> : null}
           {!s.isOwner ? (

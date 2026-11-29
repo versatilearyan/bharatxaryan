@@ -20,6 +20,7 @@ import { NewbieSeatLayout, NewbieWelcome } from "@/components/newbie/NewbieUi";
 import type { RoomSession } from "./useRoomSession";
 import { CoupleBackdrop, CoupleSceneSheet, CoupleStage, coupleSceneOf, isCoupleRoom } from "./CoupleRoom";
 import { giftCategories, giftCategoryKind } from "@/lib/app/data";
+import { RoomTools } from "./RoomTools";
 
 export function VoiceRoom({ s }: { s: RoomSession }) {
   const [sheet, setSheet] = useState<null | "gift" | "emoji" | "menu" | "invite" | "pk" | "music" | "scene">(null);
@@ -124,6 +125,7 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
       </div>
 
       <NewbieWelcome s={s} />
+      {s.room.server ? <RoomTools s={s} /> : null}
       <GiftPanel open={sheet === "gift"} onClose={close} s={s} initialCategory={cpCategory} />
       {couple ? <CoupleSceneSheet s={s} open={sheet === "scene"} onClose={close} /> : null}
       <CreatePkSheet open={sheet === "pk"} onClose={close} />
