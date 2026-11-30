@@ -245,6 +245,9 @@ export function setServerGifts(list: ServerGift[]) {
     }
     // The admin's "Server notification" switch decides the banner and the message box (not the bundled list)
     if (sg.announce !== undefined) g.news = sg.announce || undefined;
+    g.vipLevel = sg.vipLevel ?? undefined;
+    g.charm = sg.charm ?? undefined;
+    g.luckyMax = sg.luckyMax ?? undefined;
     if (sg.offSale) {
       rewardOnlyGifts.set(sg.id, g);
       continue;

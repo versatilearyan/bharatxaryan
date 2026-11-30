@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api/client";
 import { motion } from "framer-motion";
-import { Megaphone, Sparkles } from "lucide-react";
+import { Lock, Megaphone, Sparkles } from "lucide-react";
 import { GiftArt } from "@/components/art/GiftArt";
 import { preloadSvga } from "@/components/effects/SvgaAnim";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -16,6 +16,7 @@ import { ComingSoonBadge, SoonTag } from "@/components/ui/ComingSoonBadge";
 import { GIFT_MESSAGE_MAX, useGiftNews } from "@/lib/app/gift-news-store";
 import { useMarket } from "@/lib/app/market-store";
 import { usePeople } from "@/lib/app/people";
+import { useMe } from "@/lib/app/me-store";
 import { ME_ID, useApp } from "@/lib/app/store";
 import type { GiftCategory, GiftId } from "@/lib/app/types";
 import type { RoomSession } from "@/components/rooms/useRoomSession";
@@ -103,6 +104,11 @@ function GiftPanelImpl({ open, onClose, s, initialTo, initialCategory }: { open:
   const owned = (Object.keys(pkg) as GiftId[]).filter((id) => (pkg[id] ?? 0) > 0);
   const list = isPkg ? owned.map(giftById) : GIFTS.filter((g) => !g.packageOnly && g.categories.includes(cat)).sort((a, b) => a.cost - b.cost);
   const selected = giftById(gift);
+  // VIP gifts unlock level by level: my VIP level from the server (0 when not VIP)
+  const meData = useMe().profile.data;
+  const myVip = meData?.vipActive ? (meData.vipLevel ?? 0) : 0;
+  const lockedFor = (g: { vipLevel?: number }) => Boolean(g.vipLevel && myVip < g.vipLevel);
+  const selectedLocked = !isPkg && lockedFor(selected);
   // Big SVGA gifts start downloading as soon as they're picked, so they play straight away when sent
   const svgaSrc = selected.svga?.src;
   useEffect(() => {
@@ -129,6 +135,7 @@ function GiftPanelImpl({ open, onClose, s, initialTo, initialCategory }: { open:
       s.sendGift(gift, to, qty, true, 1, message);
       return sent();
     }
+    if (selectedLocked) return toast(`${selected.name} VIP${selected.vipLevel} se unlock hota hai${myVip ? `. Aap abhi VIP${myVip} ho.` : ". VIP lo aur level badhao."}`, "error");
     if (s.sendGift(gift, to, qty, false, 1, message)) sent();
   };
 
@@ -166,13 +173,22 @@ function GiftPanelImpl({ open, onClose, s, initialTo, initialCategory }: { open:
         ))}
       </div>
 
-      {giftCategoryKind(cat) === "VIP" ? <p className="px-5 pt-2 text-[11.5px] text-gold">👑 VIP gifts: only VIP members can send these.</p> : null}
+      {giftCategoryKind(cat) === "VIP" ? <p className="px-5 pt-2 text-[11.5px] text-gold">👑 VIP gifts level ke saath unlock hote hain{myVip ? ` · aap VIP${myVip} ho` : " · VIP lo aur unlock karo"}.</p> : null}
+      {!isPkg && (selected.charm || selected.luckyMax || selected.vipLevel) ? (
+        <p className="px-5 pt-2 text-[11.5px] text-cream/70" aria-live="polite">
+          <b className="text-cream">{selected.name}</b>
+          {selected.charm ? <> · Charm +{selected.charm.toLocaleString("en-IN")}</> : null}
+          {selected.luckyMax ? <> · Gain up to <b className="text-gold">{selected.luckyMax.toLocaleString("en-IN")}</b> Gold Coins</> : null}
+          {selected.vipLevel ? <span className={selectedLocked ? "text-coral" : "text-gold"}> · VIP{selected.vipLevel}{selectedLocked ? " se unlock" : " ✓"}</span> : null}
+        </p>
+      ) : null}
       {giftCategoryKind(cat) === "CP" ? <p className="px-5 pt-2 text-[11.5px] text-pink">💞 CP gifts: send these to your CP partner.</p> : null}
 
       {/* Grid */}
       <ul className="grid grid-cols-4 gap-2 px-4 py-3">
         {list.map((g) => {
           const on = g.id === gift;
+          const locked = !isPkg && lockedFor(g);
           return (
             <li key={g.id}>
               <motion.button
@@ -183,13 +199,21 @@ function GiftPanelImpl({ open, onClose, s, initialTo, initialCategory }: { open:
                 className={`relative flex w-full flex-col items-center rounded-2xl px-1 pb-2 pt-2.5 ring-1 transition-colors ${on ? "bg-gold/10 ring-gold/60" : "ring-transparent hover:bg-cream/[0.04]"}`}
               >
                 {!GIFTS_LIVE ? <SoonTag className="absolute left-1 top-1" /> : null}
+                {g.vipLevel && !isPkg ? (
+                  <span className={`absolute right-0.5 top-0.5 z-[1] rounded-full px-1.5 py-[1px] text-[9px] font-black ${locked ? "bg-cream/15 text-cream/70" : "bg-gradient-to-r from-[#f6d899] to-[#e7bc72] text-[#2a1a0c]"}`}>VIP{g.vipLevel}</span>
+                ) : null}
                 {g.tier === "legendary" ? (
                   <span className="absolute right-1.5 top-1.5 text-gold" title="Legendary">
                     <Sparkles className="h-3 w-3" aria-label="Legendary" />
                   </span>
                 ) : null}
-                <motion.span className="h-11 w-11" animate={on ? { scale: [1, 1.12, 1] } : { scale: 1 }} transition={{ duration: 0.8, repeat: on ? Infinity : 0 }}>
+                <motion.span className={`relative h-11 w-11 ${locked ? "opacity-45 grayscale" : ""}`} animate={on ? { scale: [1, 1.12, 1] } : { scale: 1 }} transition={{ duration: 0.8, repeat: on ? Infinity : 0 }}>
                   <GiftArt id={g.id} />
+                  {locked ? (
+                    <span className="absolute inset-0 grid place-items-center">
+                      <Lock className="h-4 w-4 text-cream drop-shadow" aria-label={`Unlocks at VIP${g.vipLevel}`} />
+                    </span>
+                  ) : null}
                 </motion.span>
                 <span className="mt-1.5 line-clamp-1 text-center text-[11px] font-semibold text-cream">{g.name}</span>
                 {isPkg ? (
@@ -248,11 +272,11 @@ function GiftPanelImpl({ open, onClose, s, initialTo, initialCategory }: { open:
           whileTap={{ scale: 0.97 }}
           onClick={send}
           className={`mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold ${
-            canAfford ? (selected.tier === "legendary" ? "bg-gradient-to-r from-[#f6d899] via-[#e7bc72] to-[#c9954a] text-[#2a1a0c]" : "bg-coral text-white") : "bg-cream/10 text-muted"
+            canAfford && !selectedLocked ? (selected.tier === "legendary" ? "bg-gradient-to-r from-[#f6d899] via-[#e7bc72] to-[#c9954a] text-[#2a1a0c]" : "bg-coral text-white") : "bg-cream/10 text-muted"
           }`}
         >
-          Send {selected.name}
-          {qty > 1 ? ` ×${qty}` : ""} to {to === ME_ID ? "myself" : person(to).name}
+          {selectedLocked ? `🔒 VIP${selected.vipLevel} se unlock` : `Send ${selected.name}`}
+          {selectedLocked ? null : <>{qty > 1 ? ` ×${qty}` : ""} to {to === ME_ID ? "myself" : person(to).name}</>}
           {isPkg ? (
             <span className="rounded-full bg-black/15 px-2 py-0.5 text-[12px]">Free</span>
           ) : (

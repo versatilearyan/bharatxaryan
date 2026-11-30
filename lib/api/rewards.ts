@@ -63,6 +63,11 @@ export type ServerGift = {
   offSale?: boolean;
   /** "Server notification" switched on in the admin panel: everyone sees a banner, with the sender's message. */
   announce?: boolean;
+  /** The VIP level needed to send it (unlocks level by level), or none. */
+  vipLevel?: number | null;
+  /** Charm one gift gives the receiver, and the most lucky coins it can bring (null when lucky coins are off). */
+  charm?: number | null;
+  luckyMax?: number | null;
 };
 
 const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
@@ -202,6 +207,9 @@ export async function getGiftCatalog(): Promise<ServerGift[]> {
         soundUrl: mediaSrc(o.soundUrl),
         offSale: o.offSale === true,
         ...(typeof o.announce === "boolean" ? { announce: o.announce } : {}),
+        vipLevel: typeof o.vipLevel === "number" && o.vipLevel >= 1 ? o.vipLevel : null,
+        charm: typeof o.charm === "number" ? o.charm : null,
+        luckyMax: typeof o.luckyMax === "number" ? o.luckyMax : null,
       },
     ];
   });

@@ -206,6 +206,11 @@ export type Gift = {
   reward?: GiftSetId;
   /** Picture uploaded in the admin panel (server catalog); replaces the bundled art. */
   image?: string;
+  /** VIP level needed to send it (VIP 3, VIP 5 ...): locked below that level. */
+  vipLevel?: number;
+  /** Charm one gift gives, and the most lucky coins it can bring (from the server). */
+  charm?: number;
+  luckyMax?: number;
 };
 
 export type RoomMessage =
