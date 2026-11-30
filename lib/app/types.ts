@@ -211,6 +211,10 @@ export type Gift = {
   /** Charm one gift gives, and the most lucky coins it can bring (from the server). */
   charm?: number;
   luckyMax?: number;
+  /** The sender gets an Avatar Frame for this many days per gift. */
+  frameDays?: number;
+  /** An extra perk line set in the admin panel, e.g. "VR Bullet Screen". */
+  perk?: string;
 };
 
 export type RoomMessage =

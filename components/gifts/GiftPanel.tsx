@@ -174,10 +174,12 @@ function GiftPanelImpl({ open, onClose, s, initialTo, initialCategory }: { open:
       </div>
 
       {giftCategoryKind(cat) === "VIP" ? <p className="px-5 pt-2 text-[11.5px] text-gold">👑 VIP gifts level ke saath unlock hote hain{myVip ? ` · aap VIP${myVip} ho` : " · VIP lo aur unlock karo"}.</p> : null}
-      {!isPkg && (selected.charm || selected.luckyMax || selected.vipLevel) ? (
+      {!isPkg && (selected.charm || selected.luckyMax || selected.vipLevel || selected.perk || selected.frameDays) ? (
         <p className="px-5 pt-2 text-[11.5px] text-cream/70" aria-live="polite">
           <b className="text-cream">{selected.name}</b>
           {selected.charm ? <> · Charm +{selected.charm.toLocaleString("en-IN")}</> : null}
+          {selected.perk ? <> · <span className="text-cream">{selected.perk}</span></> : null}
+          {selected.frameDays ? <> · <span className="text-cream">Avatar Frame ({selected.frameDays} din)</span></> : null}
           {selected.luckyMax ? <> · Gain up to <b className="text-gold">{selected.luckyMax.toLocaleString("en-IN")}</b> Gold Coins</> : null}
           {selected.vipLevel ? <span className={selectedLocked ? "text-coral" : "text-gold"}> · VIP{selected.vipLevel}{selectedLocked ? " se unlock" : " ✓"}</span> : null}
         </p>

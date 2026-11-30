@@ -68,6 +68,9 @@ export type ServerGift = {
   /** Charm one gift gives the receiver, and the most lucky coins it can bring (null when lucky coins are off). */
   charm?: number | null;
   luckyMax?: number | null;
+  /** Days of the Avatar Frame the sender gets (null = no frame), and an extra perk line like "VR Bullet Screen". */
+  frameDays?: number | null;
+  perk?: string | null;
 };
 
 const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
@@ -210,6 +213,8 @@ export async function getGiftCatalog(): Promise<ServerGift[]> {
         vipLevel: typeof o.vipLevel === "number" && o.vipLevel >= 1 ? o.vipLevel : null,
         charm: typeof o.charm === "number" ? o.charm : null,
         luckyMax: typeof o.luckyMax === "number" ? o.luckyMax : null,
+        frameDays: typeof o.frameDays === "number" ? o.frameDays : null,
+        perk: typeof o.perk === "string" && o.perk ? o.perk : null,
       },
     ];
   });

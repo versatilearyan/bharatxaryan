@@ -248,6 +248,8 @@ export function setServerGifts(list: ServerGift[]) {
     g.vipLevel = sg.vipLevel ?? undefined;
     g.charm = sg.charm ?? undefined;
     g.luckyMax = sg.luckyMax ?? undefined;
+    g.frameDays = sg.frameDays ?? undefined;
+    g.perk = sg.perk ?? undefined;
     if (sg.offSale) {
       rewardOnlyGifts.set(sg.id, g);
       continue;
