@@ -1380,7 +1380,8 @@ export function useRoomSession(room: Room) {
       key: `${media.version}:${v.updatedAt}:${v.playing}`,
       playing: v.playing,
       positionNow: () => (v.playing ? v.position + (Date.now() + clockOffset.current - v.updatedAt) / 1000 : v.position),
-      canControl: canModerate || seated,
+      // Only the owner, co-owners and admins play / pause / jump for the room; anyone else follows the room
+      canControl: canModerate,
       onControl: (action, position) =>
         void roomMediaApi
           .control(serverId, action, position)
