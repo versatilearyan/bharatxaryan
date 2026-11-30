@@ -93,7 +93,9 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
   /** Which saved image is waiting for "Remove?" confirmation, and which one is being removed. */
   const [confirmRemove, setConfirmRemove] = useState<"photo" | "banner" | null>(null);
   const [removing, setRemoving] = useState<"photo" | "banner" | null>(null);
-  const [savingStep, setSavingStep] = useState("");
+  /** Autosave state shown at the top: waiting to save, saving, saved, or failed. */
+  const [status, setStatus] = useState<"idle" | "pending" | "saving" | "saved" | "error">("idle");
+  const [uploading, setUploading] = useState<"photo" | "banner" | null>(null);
   const previews = useRef<string[]>([]);
   const dropPreviews = () => {
     for (const u of previews.current) URL.revokeObjectURL(u);
@@ -110,6 +112,7 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
       setConfirmRemove(null);
       setError("");
       setFieldErrors({});
+      setStatus("idle");
     }
     if (!open && wasOpen.current) dropPreviews();
     wasOpen.current = open;
@@ -129,13 +132,8 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
   const dobError = !dob ? "" : !/^\d{4}-\d{2}-\d{2}$/.test(dob) || Number.isNaN(ageOn(dob)) || dob < "1920-01-01" ? "Check the date" : dob > iso(new Date()) ? "That date is in the future" : ageOn(dob) < MIN_AGE ? `You need to be ${MIN_AGE} or older` : "";
   const valid = draft.name.trim().length >= 2 && draft.bio.length <= BIO_MAX && !dobError;
 
-  /**
-   * Save: the picture and banner go to this device (IndexedDB, per user), and
-   * the profile fields the backend supports go to PATCH /users/me, only the
-   * ones that changed. Images are never sent to the backend.
-   */
-  const save = async () => {
-    if (saving || !valid) return;
+  /** What changed in the form compared to what the server has, as a PATCH /users/me body. */
+  const buildPatch = (): UpdateProfileRequest => {
     const name = draft.name.trim();
     const bio = draft.bio.trim();
     const server = me.profile.data;
@@ -150,73 +148,104 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
     if (draft.look.skin !== profile.look.skin) patch.avatarSkinTone = draft.look.skin;
     if (draft.look.outfit !== profile.look.outfit) patch.avatarOutfit = draft.look.outfit;
     if (draft.look.hairStyle !== profile.look.hairStyle) patch.avatarHair = String(draft.look.hairStyle);
-    // Same rules as the backend's UpdateProfileRequest, checked before anything is sent
+    return patch;
+  };
+
+  /**
+   * Autosave: the fields go to PATCH /users/me a moment after you stop changing them (only what changed).
+   * Fields the backend owns are applied from its answer (me.save); the rest stays on this device as before.
+   */
+  const saveFields = async () => {
+    if (!valid) {
+      setStatus("idle");
+      return;
+    }
+    const patch = buildPatch();
     const invalid = validateProfileUpdate(patch);
     if (Object.keys(invalid).length) {
       setFieldErrors(invalid);
-      setError(Object.values(invalid)[0]);
+      setStatus("error");
       return;
     }
-    const imagesChanged = pending.photo !== undefined || pending.banner !== undefined;
-
+    const name = draft.name.trim();
+    const { photo: _p, banner: _b, name: _n, bio: _bio, gender: _g, dob: _d, nameFont: _f, favoriteGames: _fg, look: _l, ...localOnly } = draft;
+    void [_p, _b, _n, _bio, _g, _d, _f, _fg, _l];
+    if (Object.keys(patch).length === 0) {
+      updateProfile(localOnly);
+      setStatus((st) => (st === "pending" ? "idle" : st));
+      return;
+    }
     setSaving(true);
+    setStatus("saving");
     setError("");
     setFieldErrors({});
-    // Everything else in the form (and the handle) stays local, as before; images go to their own endpoints
-    const { photo: _p, banner: _b, ...local } = draft;
-    void _p;
-    void _b;
-    // 1. Upload the new picture and banner (POST /users/me/avatar, /users/me/banner).
-    // Each one is shown only once the backend has saved it; a failed one stays picked so Save can retry it.
-    // Picture and banner upload at the same time
-    const jobs = ([["photo", "avatar", "Profile picture"], ["banner", "banner", "Banner"]] as const).filter(([kind]) => pending[kind]);
-    if (jobs.length) setSavingStep(jobs.length === 2 ? "Uploading pictures…" : `Uploading ${jobs[0][2].toLowerCase()}…`);
-    const results = await Promise.allSettled(jobs.map(([kind, media]) => me.uploadImage(media, pending[kind] as File)));
-    const uploaded: string[] = [];
-    const failed: string[] = [];
-    const checking: string[] = [];
-    results.forEach((r, i) => {
-      const [kind, , label] = jobs[i];
-      if (r.status === "fulfilled") {
-        if (r.value.checking) checking.push(label);
-        else uploaded.push(label);
-        setPending((p) => ({ ...p, [kind]: undefined }));
-      } else failed.push(r.reason instanceof Error && r.reason.message ? r.reason.message : `${label === "Banner" ? "Banner" : "Profile photo"} abhi upload nahi hui. Phir se try karo.`);
-    });
-    if (failed.length) {
-      setSaving(false);
-      setSavingStep("");
-      setError(failed.join(" ") + (uploaded.length ? ` (${uploaded.join(" aur ").replace("Profile picture", "Profile photo")} lag gayi.)` : ""));
-      return;
-    }
-    setSavingStep("");
-    const imagesDone = [
-      uploaded.length ? `${uploaded.join(" aur ").replace("Profile picture", "Profile photo")} lag gayi` : "",
-      // AI check first: it shows on the profile once approved (a few seconds)
-      checking.length ? `${checking.join(" aur ").replace("Profile picture", "Profile photo")} check ho rahi hai, approve hote hi dikhegi` : "",
-    ].filter(Boolean).join(" · ");
-    if (Object.keys(patch).length === 0) {
-      updateProfile({ ...local, name, bio, handle: handleFor(name) });
-      toast(imagesDone || "No changes to save");
-      setSaving(false);
-      onClose();
-      return;
-    }
     try {
-      // Fields the backend owns are only applied from its answer (me.save); the rest is local
-      const { name: _n, bio: _bio, gender: _g, dob: _d, nameFont: _f, favoriteGames: _fg, look: _l, ...localOnly } = local;
-      void [_n, _bio, _g, _d, _f, _fg, _l];
       updateProfile(localOnly);
       const saved = await me.save(patch);
       updateProfile({ handle: handleFor(saved.fullName ?? name) });
-      toast(imagesDone ? `Profile saved · ${imagesDone}` : "Profile saved");
-      setSaving(false);
-      onClose();
+      setStatus("saved");
     } catch (e) {
-      setSaving(false);
       if (e instanceof ApiError) setFieldErrors(e.fields);
-      const why = e instanceof Error && e.message ? e.message : "Couldn't save your profile. Try again.";
-      setError(imagesDone ? `${imagesDone}, but the other changes weren't saved: ${why}` : why);
+      setError(e instanceof Error && e.message ? e.message : "Couldn't save your profile. Try again.");
+      setStatus("error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // A change saves itself ~1 second after the last edit (typing a name or bio waits until you pause)
+  const firstRun = useRef(true);
+  const saveRef = useRef(saveFields);
+  saveRef.current = saveFields;
+  const dirtyTimer = useRef<number | null>(null);
+  const { photo: _dp, banner: _db, ...fields } = draft;
+  void [_dp, _db];
+  const fieldsKey = JSON.stringify(fields) + (gender ?? "");
+  useEffect(() => {
+    if (!open) {
+      firstRun.current = true;
+      return;
+    }
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    if (dirtyTimer.current) window.clearTimeout(dirtyTimer.current);
+    setStatus("pending");
+    dirtyTimer.current = window.setTimeout(() => {
+      dirtyTimer.current = null;
+      void saveRef.current();
+    }, 1000);
+    return () => {
+      if (dirtyTimer.current) window.clearTimeout(dirtyTimer.current);
+    };
+  }, [fieldsKey, open]);
+
+  /** Closing saves anything still waiting. */
+  const close = () => {
+    if (dirtyTimer.current) {
+      window.clearTimeout(dirtyTimer.current);
+      dirtyTimer.current = null;
+      void saveRef.current();
+    }
+    onClose();
+  };
+
+  /** A picture / banner uploads as soon as it is cropped; it shows once the server has it (or after its AI check). */
+  const uploadNow = async (kind: "photo" | "banner", file: File) => {
+    const label = kind === "photo" ? "Profile photo" : "Banner";
+    setUploading(kind);
+    setError("");
+    try {
+      const r = await me.uploadImage(mediaOf(kind), file);
+      setPending((p) => ({ ...p, [kind]: undefined }));
+      toast(r.checking ? `${label} check ho rahi hai, approve hote hi dikhegi` : `${label} lag gayi ✓`, "gold");
+    } catch (e) {
+      setPending((p) => ({ ...p, [kind]: undefined }));
+      setDraft((d) => ({ ...d, [kind]: savedUrl(kind) }));
+      setError(e instanceof Error && e.message ? e.message : `${label} abhi upload nahi hui. Phir se try karo.`);
+    } finally {
+      setUploading(null);
     }
   };
   const photoInput = useRef<HTMLInputElement>(null);
@@ -254,6 +283,7 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
     setConfirmRemove(null);
     setDraft((d) => ({ ...d, [kind]: url }));
     setPending((p) => ({ ...p, [kind]: file }));
+    void uploadNow(kind, file);
   };
 
   /** An unsaved pick is just dropped; a saved image needs confirmation, then DELETE. */
@@ -279,22 +309,52 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
     }
     setRemoving(null);
   };
-  const busy = saving || removing !== null;
+  const busy = uploading !== null || removing !== null;
 
   return (
-    <BottomSheet open={open} onClose={onClose} title="Edit profile" tall>
+    <BottomSheet
+      open={open}
+      onClose={close}
+      title="Edit profile"
+      tall
+      headerRight={
+        <span className="text-[11.5px] font-semibold" aria-live="polite">
+          {status === "saving" || status === "pending" || uploading ? (
+            <span className="flex items-center gap-1 text-cream/60">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> {uploading ? "Uploading…" : "Saving…"}
+            </span>
+          ) : status === "saved" ? (
+            <span className="flex items-center gap-1 text-[#7dff9a]">
+              <Check className="h-3.5 w-3.5" aria-hidden /> Saved
+            </span>
+          ) : status === "error" ? (
+            <span className="text-[#ff8a8f]">Not saved</span>
+          ) : null}
+        </span>
+      }
+    >
       <div className="space-y-5 px-5 pb-6">
         {/* Banner + profile picture */}
         <div>
           <div className="relative">
             <button type="button" disabled={busy} onClick={() => bannerInput.current?.click()} className="group relative block aspect-[3/1] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-wine to-surface-2 ring-1 ring-line" aria-label={draft.banner ? "Change banner" : "Add banner"}>
               {draft.banner ? <img src={draft.banner} alt="" className="h-full w-full object-cover" /> : null}
+              {uploading === "banner" ? (
+                <span className="absolute inset-0 grid place-items-center bg-black/45">
+                  <Loader2 className="h-6 w-6 animate-spin text-white" aria-label="Uploading banner" />
+                </span>
+              ) : null}
               <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-cream backdrop-blur">
                 <ImagePlus className="h-3.5 w-3.5" aria-hidden /> {draft.banner ? "Change banner" : "Add banner"}
               </span>
             </button>
             <button type="button" disabled={busy} onClick={() => photoInput.current?.click()} className="absolute -bottom-10 left-4 rounded-full ring-4 ring-ink-2" aria-label={draft.photo ? "Change profile picture" : "Add profile picture"}>
               <PersonAvatar person={{ id: "me", look: draft.look, frame: draft.frame, photo: draft.photo }} size={84} />
+              {uploading === "photo" ? (
+                <span className="absolute inset-0 grid place-items-center rounded-full bg-black/50">
+                  <Loader2 className="h-6 w-6 animate-spin text-white" aria-label="Uploading photo" />
+                </span>
+              ) : null}
               <span className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full bg-coral text-white ring-2 ring-ink-2">
                 <Camera className="h-3.5 w-3.5" aria-hidden />
               </span>
@@ -303,12 +363,12 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
           <div className="mt-2 flex min-h-8 justify-end gap-2 pl-28">
             {draft.photo ? (
               <button type="button" disabled={busy} onClick={() => askRemove("photo")} className="flex items-center gap-1 rounded-full bg-cream/[0.07] px-2.5 py-1 text-[11px] font-semibold text-cream/80 disabled:opacity-50">
-                <Trash2 className="h-3 w-3" aria-hidden /> {pending.photo ? "Undo new photo" : "Remove photo"}
+                <Trash2 className="h-3 w-3" aria-hidden /> Remove photo
               </button>
             ) : null}
             {draft.banner ? (
               <button type="button" disabled={busy} onClick={() => askRemove("banner")} className="flex items-center gap-1 rounded-full bg-cream/[0.07] px-2.5 py-1 text-[11px] font-semibold text-cream/80 disabled:opacity-50">
-                <Trash2 className="h-3 w-3" aria-hidden /> {pending.banner ? "Undo new banner" : "Remove banner"}
+                <Trash2 className="h-3 w-3" aria-hidden /> Remove banner
               </button>
             ) : null}
           </div>
@@ -331,7 +391,7 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
               </div>
             </div>
           ) : null}
-          <p className="mt-2 text-[11px] text-muted">Tap the picture or banner to choose an image. JPG, PNG or WebP: picture up to {MEDIA_MAX_MB.avatar} MB, banner up to {MEDIA_MAX_MB.banner} MB. They upload when you tap Save.</p>
+          <p className="mt-2 text-[11px] text-muted">Tap the picture or banner to choose an image. JPG, PNG or WebP: picture up to {MEDIA_MAX_MB.avatar} MB, banner up to {MEDIA_MAX_MB.banner} MB. Chunte hi apne aap lag jaati hai, aur baaki sab badlav bhi apne aap save hote hain.</p>
           <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Upload profile picture" data-testid="photo-input" onChange={(e) => { void pickImage(e.target.files?.[0], "photo"); e.target.value = ""; }} />
           <input ref={bannerInput} type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Upload banner" data-testid="banner-input" onChange={(e) => { void pickImage(e.target.files?.[0], "banner"); e.target.value = ""; }} />
           <ImageCropper
@@ -451,15 +511,18 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
             {error}
           </p>
         ) : null}
-        <Button size="lg" className="w-full" disabled={!valid || busy} aria-busy={saving || undefined} onClick={() => void save()}>
-          {saving ? (
+        <Button size="lg" className="w-full" disabled={uploading !== null} onClick={close}>
+          {uploading ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {savingStep || "Saving…"}
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Uploading…
             </>
+          ) : status === "saving" ? (
+            "Saving…"
           ) : (
-            "Save changes"
+            "Done"
           )}
         </Button>
+        <p className="-mt-3 text-center text-[11px] text-muted">Sab badlav apne aap save ho jaate hain.</p>
       </div>
     </BottomSheet>
   );
