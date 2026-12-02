@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ActiveLevelCard, CharmCard } from "@/components/profile/StatsCards";
+import { ActiveLevelCard } from "@/components/profile/StatsCards";
 import { useGiftsReceived } from "@/components/profile/useGiftsReceived";
 import { usePublicProfile } from "@/components/profile/usePublicProfile";
 import { useServerGuard } from "@/components/profile/useServerGuard";
@@ -82,7 +82,6 @@ export function StatsScreen({ personId }: { personId: string }) {
         ))}
       </div>
       {mine ? <ActiveLevelCard /> : null}
-      {!real || charmPoints !== undefined ? <CharmCard personId={personId} points={real ? (charmPoints ?? undefined) : undefined} /> : null}
     </div>
   );
 }

@@ -6,7 +6,8 @@
  *  - Family: the Parivar they belong to, with their role, the Parivar's level and members, opening it
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronRight, Play, UsersRound } from "lucide-react";
+import { Camera, ChevronRight, Home, Play, UsersRound } from "lucide-react";
+import { ProfileCard } from "@/components/profile/ProfileCard";
 import { momentsApi, type Moment } from "@/lib/api/social";
 import { parivarApi, type ParivarRole } from "@/lib/api/parivar";
 import { FramedPicture } from "@/components/parivar/ParivarFrames";
@@ -19,17 +20,8 @@ function serverUid(personId: string): string | null {
   return personId.startsWith("srv-user:") ? personId.slice(9) : null;
 }
 
-function Shell({ title, meta, onOpen, children }: { title: string; meta?: ReactNode; onOpen: () => void; children: ReactNode }) {
-  return (
-    <section className="mx-4 mt-3 rounded-2xl bg-gradient-to-br from-[#2c1622]/95 to-[#1b1622]/95 ring-1 ring-gold/15">
-      <button type="button" onClick={onOpen} className="flex w-full items-center gap-2 px-4 pt-3.5 text-left">
-        <h2 className="font-display text-[16px] font-bold text-cream">{title}</h2>
-        {meta ? <span className="text-[12px] font-semibold text-muted">{meta}</span> : null}
-        <ChevronRight className="ml-auto h-4 w-4 text-muted" aria-hidden />
-      </button>
-      <div className="px-4 pb-4 pt-2.5">{children}</div>
-    </section>
-  );
+function Shell(props: { title: string; meta?: ReactNode; onOpen: () => void; children: ReactNode; icon?: ReactNode; tone?: string }) {
+  return <ProfileCard {...props} />;
 }
 
 const SHOW = 6;
@@ -61,7 +53,7 @@ export function ProfileMomentsPanel({ personId }: { personId: string }) {
   if (!uid || !session) return null;
   const open = () => push({ kind: "moments", personId: mine ? "me" : personId });
   return (
-    <Shell title="Moments" meta={items?.length ? `${items.length}${more ? "+" : ""}` : undefined} onOpen={open}>
+    <Shell title="Moments" icon={<Camera className="h-4 w-4" />} tone="#5fb0ff" meta={items?.length ? `${items.length}${more ? "+" : ""}` : undefined} onOpen={open}>
       {items === null ? (
         <div className="flex gap-2">
           {[0, 1, 2].map((k) => (
@@ -136,7 +128,7 @@ export function ProfileFamilyPanel({ personId }: { personId: string }) {
   if (!uid || !session) return null;
   const open = () => push(f ? { kind: "parivar", id: f.id } : { kind: "parivar-list" });
   return (
-    <Shell title="Family" meta={f?.level ? `Lv ${f.level}` : undefined} onOpen={open}>
+    <Shell title="Family" icon={<Home className="h-4 w-4" />} tone="#6ee7a0" meta={f?.level ? `Lv ${f.level}` : undefined} onOpen={open}>
       {f === undefined ? (
         <div className="h-14 animate-pulse rounded-xl bg-cream/[0.06]" />
       ) : f ? (

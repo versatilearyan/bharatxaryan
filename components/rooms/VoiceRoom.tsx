@@ -13,7 +13,7 @@ import { useSongRequests } from "./useSongRequests";
 import { useMusic } from "@/lib/app/music-store";
 import { IconButton } from "@/components/ui/kit";
 import { GiftPanel } from "@/components/gifts/LazyGiftPanel";
-import { ChatInput, ClosedRoomCard, EmojiButton, EmojiSheet, GiftButton, InviteSheet, RoomChat, RoomMenuSheet, MicOrderBar, RoomTopBar, SeatLayout, PkArena } from "./RoomParts";
+import { ChatInput, ClosedRoomCard, EmojiButton, EmojiSheet, GiftButton, InviteSheet, RoomChat, RoomMenuSheet, MenuTile, MicOrderBar, RoomTopBar, SeatLayout, PkArena } from "./RoomParts";
 import { LiveVoiceBar } from "./LiveVoiceBar";
 import { BACKGROUNDS } from "./RoomSettings";
 import { NewbieSeatLayout, NewbieWelcome } from "@/components/newbie/NewbieUi";
@@ -139,11 +139,11 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
         onInvite={() => setSheet("invite")}
         extra={
           s.canModerate && !pkOn ? (
-            <button type="button" onClick={() => setSheet("pk")} className="flex flex-col items-center gap-1.5 rounded-2xl py-2 hover:bg-cream/[0.04]">
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-[#ff4f7b] to-[#3d9bff] text-white">
-                <Swords className="h-5 w-5" />
-              </span>
-              <span className="text-[11.5px] text-cream/80">Start PK</span>
+            <button type="button" onClick={() => setSheet("pk")} className="flex flex-col items-center gap-1.5 rounded-2xl py-2 hover:bg-cream/[0.04] active:scale-95">
+              <MenuTile tone="pk">
+                <Swords className="h-6 w-6" strokeWidth={2.4} />
+              </MenuTile>
+              <span className="text-[11.5px] font-semibold text-cream/85">Start PK</span>
             </button>
           ) : null
         }

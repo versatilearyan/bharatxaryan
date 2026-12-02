@@ -1,5 +1,6 @@
 "use client";
 
+import { RoomLevelBadge } from "@/components/rooms/RoomLevel";
 import { OfficialBadge, OfficialPkBadge } from "@/components/rooms/OfficialBadge";
 import { usePublicProfile } from "@/components/profile/usePublicProfile";
 import { onMicIn, useLiveCounts } from "@/lib/app/live-counts";
@@ -116,7 +117,7 @@ export function RoomRow({ room }: { room: Room }) {
           {/* "Live" is only the default category of a new room: it says nothing, so it isn't shown */}
           {room.category && room.category !== "Live" ? <span className="rounded-md bg-[#3a2f6e]/70 px-1.5 py-0.5 font-semibold text-[#c9b8ff]">{room.category}</span> : null}
           {room.permanent ? (
-            <span className="rounded-md bg-gold/15 px-1.5 py-0.5 font-bold text-gold">Lv.{roomLevelOf(room).level}</span>
+            <RoomLevelBadge level={roomLevelOf(room).level} size={22} />
           ) : (
             <span className="rounded-md bg-cream/10 px-1.5 py-0.5 font-bold text-cream/70">Temp</span>
           )}

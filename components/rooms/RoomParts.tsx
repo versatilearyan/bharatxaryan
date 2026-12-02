@@ -9,7 +9,8 @@ import { useLiveCounts } from "@/lib/app/live-counts";
 import { NewbieBadge } from "@/components/newbie/NewbieBadge";
 import { useIsNewbie } from "@/lib/app/newbie";
 import { AnimatePresence, motion } from "framer-motion";
-import { Armchair, AudioLines, Bell, Check, ChevronDown, Copy, Gavel, Gift, Hand, Heart, ImagePlus, ListOrdered, Lock, LogOut, Megaphone, MicOff, MonitorPlay, MoreHorizontal, Music2, Plus, Power, Send, Share2, Smile, UserPlus, UsersRound, Volume2, X } from "lucide-react";
+import { Armchair, AudioLines, Bell, Check, ChevronDown, Copy, Gavel, Gift, Hand, Heart, ImagePlus, ListOrdered, Lock, LogOut, Megaphone, MicOff, MonitorPlay, MoreHorizontal, Music2, Plus, Power, Send, Share2, Smile, Ticket, Trophy, UserPlus, UsersRound, Volume2, X } from "lucide-react";
+import { GameArt } from "@/components/art/GameArt";
 import { GiftArt } from "@/components/art/GiftArt";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { RoomCover } from "./RoomCover";
@@ -27,9 +28,9 @@ import { PEOPLE, REACTIONS, giftById } from "@/lib/app/data";
 import { usePeople } from "@/lib/app/people";
 import { ME_ID, useApp } from "@/lib/app/store";
 import { useServerRooms } from "@/lib/app/server-rooms";
-import type { RoomMessage } from "@/lib/app/types";
+import type { GameId, RoomMessage } from "@/lib/app/types";
 import { MODE_LABEL, type RoomMode } from "./roomMode";
-import { RoomLevelCard } from "./RoomLevel";
+import { RoomLevelBadge, RoomLevelCard } from "./RoomLevel";
 import { relationshipById, tagLevel } from "@/lib/app/tags";
 import { TagLink } from "./TagParts";
 import type { RoomSession } from "./useRoomSession";
@@ -78,14 +79,12 @@ export function RoomTopBar({ s, onMenu, onLeave }: { s: RoomSession; onMenu: () 
           <span className="h-[30px] w-[30px] shrink-0 overflow-hidden rounded-full ring-1 ring-white/15">
             <RoomCover room={s.room} />
           </span>
+          {/* The room level badge, between the cover and the name, as tall as the pill */}
+          {s.room.permanent ? <span className="-mx-1 flex shrink-0"><RoomLevelBadge level={lvl.level} size={34} /></span> : null}
           <span className="min-w-0 flex-1 overflow-hidden">
             <span className={`block truncate text-[13.5px] font-bold leading-tight ${s.room.vip ? "gold-shine" : "text-cream"}`} style={nameFace(s.settings.nameFont)}>{s.room.name}</span>
             <span className="flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-[10.5px] text-cream/60">
-              {s.room.permanent ? (
-                <span className="rounded bg-gold/20 px-1 text-[9.5px] font-extrabold text-gold">Lv.{lvl.level}</span>
-              ) : (
-                <span className="rounded bg-cream/15 px-1 text-[9.5px] font-bold text-cream/80">Temp</span>
-              )}
+              {s.room.permanent ? null : <span className="rounded bg-cream/15 px-1 text-[9.5px] font-bold text-cream/80">Temp</span>}
               <span
                 role="button"
                 tabIndex={0}
@@ -1072,10 +1071,12 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
   useEffect(() => {
     if (!open) setConfirmClose(false);
   }, [open]);
-  const Item = ({ icon, label, onClick, danger }: { icon: ReactNode; label: string; onClick: () => void; danger?: boolean }) => (
-    <button type="button" onClick={onClick} className="flex flex-col items-center gap-1.5 rounded-2xl py-2 hover:bg-cream/[0.04]">
-      <span className={`grid h-12 w-12 place-items-center rounded-2xl ${danger ? "bg-[#3a1418] text-[#ff8a8f]" : "bg-cream/[0.07] text-cream"}`}>{icon}</span>
-      <span className={`text-[11.5px] ${danger ? "text-[#ff8a8f]" : "text-cream/80"}`}>{label}</span>
+  const Item = ({ icon, label, onClick, danger, tone, art }: { icon?: ReactNode; label: string; onClick: () => void; danger?: boolean; tone?: keyof typeof MENU_TONES; art?: GameId }) => (
+    <button type="button" onClick={onClick} className="flex flex-col items-center gap-1.5 rounded-2xl py-2 hover:bg-cream/[0.04] active:scale-95">
+      <MenuTile tone={danger ? "danger" : (tone ?? "plain")} art={art}>
+        {icon}
+      </MenuTile>
+      <span className={`text-[11.5px] font-semibold ${danger ? "text-[#ff8a8f]" : "text-cream/85"}`}>{label}</span>
     </button>
   );
   return (
@@ -1168,7 +1169,7 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
           {extra}
           {s.room.server ? (
             <Item
-              icon={<span className="text-[19px] leading-none">🎲</span>}
+              art="ludo"
               label="Ludo"
               onClick={() => {
                 onClose();
@@ -1178,7 +1179,7 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
           ) : null}
           {s.room.server ? (
             <Item
-              icon={<span className="text-[19px] leading-none">🛖</span>}
+              art="gaddar"
               label="Gaddaar"
               onClick={() => {
                 onClose();
@@ -1188,7 +1189,7 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
           ) : null}
           {s.room.server ? (
             <Item
-              icon={<span className="text-[19px] leading-none">👑</span>}
+              art="rmcs"
               label="Raja Mantri"
               onClick={() => {
                 onClose();
@@ -1198,7 +1199,7 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
           ) : null}
           {s.room.server ? (
             <Item
-              icon={<span className="text-[19px] leading-none">💞</span>}
+              art="coop"
               label="Duo Dash"
               onClick={() => {
                 onClose();
@@ -1208,7 +1209,7 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
           ) : null}
           {s.room.server ? (
             <Item
-              icon={<span className="text-[19px] leading-none">🃏</span>}
+              art="jackaroo"
               label="Jackaroo"
               onClick={() => {
                 onClose();
@@ -1218,15 +1219,15 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
           ) : null}
           {s.room.server && s.canModerate ? (
             <>
-              <Item icon={<span className="text-[19px] leading-none">✏️</span>} label="Drawing" onClick={() => (onClose(), openRoomTool("drawing"))} />
-              <Item icon={<span className="text-[19px] leading-none">🎰</span>} label="Lottery" onClick={() => (onClose(), openRoomTool("lottery"))} />
-              <Item icon={<span className="text-[19px] leading-none">🏆</span>} label="Scoreboard" onClick={() => (onClose(), openRoomTool("scoreboard"))} />
+              <Item art="draw" label="Drawing" onClick={() => (onClose(), openRoomTool("drawing"))} />
+              <Item icon={<Ticket className="h-6 w-6" strokeWidth={2.4} />} tone="ruby" label="Lottery" onClick={() => (onClose(), openRoomTool("lottery"))} />
+              <Item icon={<Trophy className="h-6 w-6" strokeWidth={2.4} />} tone="amber" label="Scoreboard" onClick={() => (onClose(), openRoomTool("scoreboard"))} />
             </>
           ) : null}
-          {onInvite ? <Item icon={<UserPlus className="h-5 w-5" />} label="Invite" onClick={onInvite} /> : null}
+          {onInvite ? <Item icon={<UserPlus className="h-6 w-6" strokeWidth={2.2} />} label="Invite" onClick={onInvite} /> : null}
           {!s.isOwner ? (
             <Item
-              icon={<Hand className="h-5 w-5" />}
+              icon={<Hand className="h-6 w-6" strokeWidth={2.2} />}
               label={s.handRaised ? "Lower hand" : "Raise hand"}
               onClick={() => {
                 s.toggleHand();
@@ -1245,7 +1246,7 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
             />
           ) : null}
           <Item
-            icon={<Megaphone className="h-5 w-5" />}
+            icon={<Megaphone className="h-6 w-6" strokeWidth={2.2} />}
             label="Report"
             onClick={() => {
               // A real report about this room: the team reads it in the admin panel
@@ -1255,7 +1256,7 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
             }}
           />
           <Item
-            icon={<LogOut className="h-5 w-5" />}
+            icon={<LogOut className="h-6 w-6" strokeWidth={2.2} />}
             label="Leave room"
             danger
             onClick={() => {
@@ -1407,3 +1408,49 @@ export function MicQueueSheet({ s }: { s: RoomSession }) {
 export const EmojiSheet = lazySheet(EmojiSheetImpl);
 export const RoomMenuSheet = lazySheet(RoomMenuSheetImpl);
 export const InviteSheet = lazySheet(InviteSheetImpl);
+
+/** Tile colours for the room menu: rich jewel tones on a gold rim, in the Panchayat palette. */
+export const MENU_TONES = {
+  plain: ["#4a2436", "#22111b", "#f6d899"],
+  emerald: ["#34d399", "#065f46", "#ffffff"],
+  violet: ["#a78bfa", "#4c1d95", "#ffffff"],
+  gold: ["#fde68a", "#b7791f", "#3b1d05"],
+  rose: ["#fb7185", "#9f1239", "#ffffff"],
+  sapphire: ["#60a5fa", "#1e3a8a", "#ffffff"],
+  saffron: ["#fdba74", "#c2410c", "#ffffff"],
+  ruby: ["#f472b6", "#831843", "#ffffff"],
+  amber: ["#fcd34d", "#b45309", "#3b1d05"],
+  pk: ["#ff4f7b", "#3d5bff", "#ffffff"],
+  danger: ["#7a1f2a", "#3a0d14", "#ff9aa0"],
+} as const satisfies Record<string, readonly [string, string, string]>;
+
+/** One square tile of the room menu: a gold-rimmed glossy tile, with the game's own artwork (art) or an icon on a jewel-tone gradient. */
+export function MenuTile({ tone = "plain", art, children }: { tone?: keyof typeof MENU_TONES; art?: GameId; children?: ReactNode }) {
+  const [a, b, fg] = MENU_TONES[tone];
+  const quiet = !art && (tone === "plain" || tone === "danger");
+  return (
+    <span
+      className="relative block h-[52px] w-[52px] rounded-[18px] p-[1.5px]"
+      style={{
+        background: quiet ? "linear-gradient(160deg, rgb(246 216 153 / 0.55), rgb(120 80 40 / 0.35))" : "linear-gradient(160deg, #fff4cf, #e2a93b 45%, #8a5a12 100%)",
+        boxShadow: `0 8px 18px -8px ${art ? "#000" : b}, 0 0 0 1px rgb(0 0 0 / 0.35)`,
+      }}
+    >
+      <span
+        className="relative grid h-full w-full place-items-center overflow-hidden rounded-[16.5px] [&>svg.lucide]:drop-shadow-[0_2px_2px_rgb(0_0_0/0.45)]"
+        style={{ background: art ? "#1b0f16" : `radial-gradient(120% 90% at 30% 15%, ${a} 0%, ${b} 75%)`, color: fg }}
+      >
+        {art ? (
+          <span className="absolute inset-0">
+            <GameArt id={art} />
+          </span>
+        ) : (
+          children
+        )}
+        {/* gloss and a soft inner edge */}
+        <span className="pointer-events-none absolute inset-x-0 top-0 h-[45%] rounded-t-[16.5px] bg-gradient-to-b from-white/30 to-transparent" aria-hidden />
+        <span className="pointer-events-none absolute inset-0 rounded-[16.5px] shadow-[inset_0_-6px_10px_rgb(0_0_0/0.25)]" aria-hidden />
+      </span>
+    </span>
+  );
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { RoomLevelBadge } from "@/components/rooms/RoomLevel";
 import { NewbieRooms } from "@/components/newbie/NewbieUi";
 import { OfficialPkRooms, OfficialRooms } from "@/components/rooms/OfficialRoomsUi";
 import { isGameTable, useLiveCounts } from "@/lib/app/live-counts";
@@ -178,7 +179,7 @@ function MyRoomTab({ onFind }: { onFind: () => void }) {
             <span className="block truncate font-display text-[17px] font-bold text-cream">{mine.name}</span>
             <span className="mt-1 flex items-center gap-1.5 text-[11.5px]">
               <span className="font-bold text-coral">{mine.type === "watch" ? "YouTube" : mine.type === "kharidari" ? "Kharidari" : "Voice"}</span>
-              {mine.permanent ? <span className="rounded-md bg-gold/15 px-1.5 py-0.5 font-bold text-gold">Lv.{roomLevelOf(mine).level}</span> : null}
+              {mine.permanent ? <RoomLevelBadge level={roomLevelOf(mine).level} size={22} /> : null}
               <span className="truncate text-muted">ID {mine.code}</span>
             </span>
           </span>

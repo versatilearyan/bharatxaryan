@@ -94,21 +94,59 @@ function BadgeWithText({ art, height, text, label }: { art: CharmBadgeArt; heigh
  * Used on profiles only. Badges with art put the count where the level
  * number was; the others show the icon and the count in a pill.
  */
+/** The colours of each level's badge art (light top, deep bottom), so the count pill matches the emblem. */
+const LEVEL_TONE: Record<number, [string, string]> = {
+  1: ["#d9e2ff", "#7f8fd8"],
+  2: ["#6fe79a", "#12924a"],
+  3: ["#7fd2ff", "#1f6fd6"],
+  4: ["#5cb8ff", "#1643b5"],
+  5: ["#c99bff", "#6526cc"],
+  6: ["#b1a6ff", "#5544d6"],
+  7: ["#ffe07a", "#d3920a"],
+  8: ["#ffad55", "#e0461a"],
+  9: ["#ff86b0", "#cc1758"],
+  10: ["#ff7a68", "#b0131c"],
+  11: ["#dc96ff", "#7a1fc4"],
+  12: ["#ffdc7a", "#a8700f"],
+};
+
 function CharmCountBadge({ tier, points, title, height = 30 }: { tier: CharmTier; points: number; title: string; height?: number }) {
-  const art = CHARM_BADGE_ART[tier.rank];
   // Up to 6 digits as is (577667); from a million it's shortened so it fits (1.35M)
   const count = points >= 1_000_000 ? `${(points / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M` : String(points);
-  if (art)
+  const art = CHARM_BADGE_ART[tier.rank];
+  const deep = (LEVEL_TONE[tier.rank] ?? ["#ffd36b", "#d98a14"])[1];
+  const label = `Charm ${tier.name}, ${points.toLocaleString("en-IN")} points`;
+  if (!art) {
+    const p = PALETTE[tier.icon];
     return (
-      <span title={title} className="inline-flex shrink-0 align-middle">
-        <BadgeWithText art={art} height={height} text={count} label={`Charm ${tier.name}, ${points.toLocaleString("en-IN")} points`} />
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-[12px] font-extrabold" style={{ background: p.bg, color: p.text }} title={title} role="img" aria-label={label}>
+        <CharmLevelArt tier={tier} size={18} />
+        <span aria-hidden>{count}</span>
       </span>
     );
-  const p = PALETTE[tier.icon];
+  }
+  // The level's own badge art: the count in the badge's pill, the level number on the emblem's corner
+  const h = Math.round(height * 1.35);
+  const w = Math.round(h * art.ratio);
+  const fs = h * (count.length > 5 ? 0.33 : count.length > 4 ? 0.38 : 0.44);
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-[12px] font-extrabold" style={{ background: p.bg, color: p.text }} title={title} role="img" aria-label={`Charm ${tier.name}, ${points.toLocaleString("en-IN")} points`}>
-      <CharmLevelArt tier={tier} size={18} />
-      <span aria-hidden>{count}</span>
+    <span className="relative inline-block shrink-0 align-middle" style={{ width: w, height: h }} title={title} role="img" aria-label={label}>
+      <img src={art.blank} alt="" width={w} height={h} className="absolute inset-0 h-full w-full object-contain" draggable={false} />
+      <span
+        className="absolute inset-y-0 grid place-items-center whitespace-nowrap font-display font-black italic leading-none text-white"
+        style={{ left: "46%", right: "9%", fontSize: fs, textShadow: `0 1px 0 ${deep}, 0 1px 3px rgb(0 0 0 / 0.6)` }}
+        aria-hidden
+      >
+        {count}
+      </span>
+      {/* The level number on the emblem's corner, no circle: bold italic with an outline in the badge's colour */}
+      <span
+        className="absolute font-display font-black italic leading-none text-white"
+        style={{ left: h * 0.74, bottom: h * 0.02, fontSize: Math.round(h * 0.36), WebkitTextStroke: `${Math.max(1, h / 22)}px ${deep}`, paintOrder: "stroke fill", textShadow: "0 1px 2px rgb(0 0 0 / 0.7)" }}
+        aria-hidden
+      >
+        {tier.rank}
+      </span>
     </span>
   );
 }
@@ -127,12 +165,13 @@ export function CharmBadge({ personId, size = "sm", showName = false, light = fa
   // With showCount: a bit bigger on profiles (md) than in rows like the room card (sm)
   const countH = size === "md" ? 22 : 17;
   // Below Star 1 (1,000 charm) there's no badge: profiles and the room card show just the count, other places nothing
+  // Below Star 1 (1,000 charm) there's no badge yet: profiles and the room card show just the count
   if (!c.tier) {
     if (!showCount) return null;
     return (
       <span
-        className={`inline-flex shrink-0 items-center rounded-full align-middle font-extrabold leading-none ${size === "md" ? "px-2 py-1 text-[11px]" : "px-1.5 py-[3px] text-[10px]"}`}
-        style={{ background: light ? "#fdf3dc" : PALETTE.star.bg, color: light ? "#b07a1e" : PALETTE.star.text }}
+        className={`inline-flex shrink-0 items-center rounded-full align-middle font-extrabold leading-none ${size === "md" ? "px-2.5 py-1 text-[11.5px]" : "px-1.5 py-[3px] text-[10px]"}`}
+        style={{ background: light ? "#fdf3dc" : "rgb(255 255 255 / 0.08)", color: light ? "#b07a1e" : "#f3e6cf", boxShadow: light ? undefined : "inset 0 0 0 1px rgb(255 255 255 / 0.12)" }}
         title={`Charm · ${c.points.toLocaleString("en-IN")} points (Star 1 at 1,000)`}
       >
         {c.points.toLocaleString("en-IN")} charm

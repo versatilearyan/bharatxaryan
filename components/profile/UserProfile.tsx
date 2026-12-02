@@ -18,7 +18,8 @@ import { SvgaAnim, preloadSvga } from "@/components/effects/SvgaAnim";
 import { VipAvatar, VipBadge } from "@/components/effects/VipFx";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { Ban, Check, ChevronLeft, ChevronRight, Copy, Gift, Lock, MessageCircle, Shield, ShieldCheck, ShieldOff, UserPlus } from "lucide-react";
+import { ProfileCard } from "@/components/profile/ProfileCard";
+import { Ban, Check, ChevronLeft, ChevronRight, Copy, Gift, Heart, Home, Lock, MessageCircle, Mic, Shield, Users, ShieldCheck, ShieldOff, UserPlus } from "lucide-react";
 import { RemovalRequests, RemoveGuardSheet, useGuardRemoval } from "@/components/profile/GuardRemoval";
 import { readToken } from "@/lib/auth/token";
 import { GiftArt } from "@/components/art/GiftArt";
@@ -27,6 +28,7 @@ import { RelationIcon } from "@/components/art/RelationIcon";
 import { SunsetScene } from "@/components/art/SunsetScene";
 import { RoomCover } from "@/components/rooms/RoomCover";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { CharmCard } from "@/components/profile/StatsCards";
 import { CharmBadge } from "@/components/ui/CharmBadge";
 import { PersonAvatar } from "@/components/ui/PersonAvatar";
 import { Coin, ScreenHeader, formatCount } from "@/components/ui/kit";
@@ -62,17 +64,13 @@ const THEMES = ["dusk", "rose", "night", "ember", "gold", "monsoon"] as const;
 /* ------------------------------------------------------------------ */
 
 /** A titled card on the profile; the header opens its page. */
-function Panel({ title, meta, onOpen, children }: { title: string; meta?: ReactNode; onOpen: () => void; children: ReactNode }) {
-  return (
-    <section className="mx-4 mt-3 rounded-2xl bg-gradient-to-br from-[#2c1622]/95 to-[#1b1622]/95 ring-1 ring-gold/15">
-      <button type="button" onClick={onOpen} className="flex w-full items-center gap-2 px-4 pt-3.5 text-left">
-        <h2 className="font-display text-[16px] font-bold text-cream">{title}</h2>
-        {meta ? <span className="text-[12px] font-semibold text-muted">{meta}</span> : null}
-        <ChevronRight className="ml-auto h-4 w-4 text-muted" aria-hidden />
-      </button>
-      <div className="px-4 pb-4 pt-2.5">{children}</div>
-    </section>
-  );
+function Panel(props: { title: string; meta?: ReactNode; onOpen: () => void; children: ReactNode; icon?: ReactNode; tone?: string }) {
+  return <ProfileCard {...props} />;
+}
+
+/** A small heading that groups the cards below it. */
+function SectionLabel({ children }: { children: ReactNode }) {
+  return <h2 className="mx-5 mb-0.5 mt-7 flex items-center gap-2 text-[12px] font-extrabold uppercase tracking-[0.16em] text-gold/80"><span className="h-3.5 w-1 rounded-full bg-gradient-to-b from-gold to-coral" aria-hidden />{children}</h2>;
 }
 
 /** Banner, avatar, name, level, VIP, charm, ID and bio. */
@@ -84,6 +82,8 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
   const fx = useProfileFx(personId, p.vip, vipFresh);
   const [zoom, setZoom] = useState(false);
   const [zoomBroken, setZoomBroken] = useState(false);
+  const [charmOpen, setCharmOpen] = useState(false);
+  const myCharm = useMe().stats.data?.charmPoints;
   const closeZoom = useCallback(() => setZoom(false), []);
   const mine = personId === ME_ID;
   const meNewbie = useNewbieMe();
@@ -158,19 +158,6 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
           ) : null}
           {fx.badge ? <VipBadge set={fx.badge} level={p.vip ?? (fx.badge.level || undefined)} size={22} animated /> : null}
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          {/* Official accounts (blue tick) show no level and no charm, like Sarpanch */}
-          {level !== null && !officialCode && !internal ? <LevelPill level={level} gender={p.gender} exact={mine} /> : null}
-          {!officialCode && !internal && (!backendProfile || charmPoints !== undefined) ? (
-            <CharmBadge personId={personId} size="md" showCount points={backendProfile ? charmPoints : undefined} />
-          ) : null}
-          {isNewbie ? <NewbieBadge className="!px-2 !py-0.5 !text-[10px]" /> : null}
-          <ParivarTag personId={personId} className="!text-[11px]" />
-        </div>
-        <div className="mt-2 flex flex-col items-start gap-1.5">
-          <WornTitles personId={personId} />
-          {mine ? <MyTitlesButton /> : null}
-        </div>
         <button
           type="button"
           onClick={() => {
@@ -183,7 +170,28 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
         >
           {p.handle} · ID {officialCode ? <b className="text-[#5fb0ff]">{officialCode}</b> : p.uid} <Copy className="h-3 w-3" aria-hidden />
         </button>
-        <p className={`mt-3 text-[14px] leading-relaxed ${p.bio ? "text-cream/85" : "text-muted"}`}>{p.bio || (mine ? "Add a bio so people know what you're about." : "No bio yet.")}</p>
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          {/* Official accounts (blue tick) show no level and no charm, like Sarpanch */}
+          {level !== null && !officialCode && !internal ? <LevelPill level={level} gender={p.gender} exact={mine} /> : null}
+          {!officialCode && !internal && (!backendProfile || charmPoints !== undefined) ? (
+            // Tap the charm badge to see the charm card (points, progress and every level)
+            <button type="button" onClick={() => setCharmOpen(true)} aria-label="See charm details" className="rounded-full active:scale-95">
+              <CharmBadge personId={personId} size="md" showCount points={backendProfile ? charmPoints : undefined} />
+            </button>
+          ) : null}
+          {isNewbie ? <NewbieBadge className="!px-2 !py-0.5 !text-[10px]" /> : null}
+          <ParivarTag personId={personId} className="!text-[11px]" />
+        </div>
+        <div className="mt-2 flex flex-col items-start gap-1.5">
+          <WornTitles personId={personId} />
+          {mine ? <MyTitlesButton /> : null}
+        </div>
+        <p className={`mt-2.5 text-[13.5px] leading-relaxed ${p.bio ? "text-cream/85" : "text-muted"}`}>{p.bio || (mine ? "Add a bio so people know what you're about." : "No bio yet.")}</p>
+        <BottomSheet open={charmOpen} onClose={() => setCharmOpen(false)} title="Charm">
+          <div className="pb-5">
+            <CharmCard personId={personId} points={backendProfile ? charmPoints : mine ? myCharm : undefined} />
+          </div>
+        </BottomSheet>
       </div>
     </div>
   );
@@ -194,9 +202,9 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
 /* ------------------------------------------------------------------ */
 
 /** Numbers, level, guard, BFF, gifts and rooms. Used for your own Profile tab and everyone else's. */
-export function UserProfileBody({ personId, charmPoints, backendProfile = false }: { personId: string; charmPoints?: number; backendProfile?: boolean }) {
+export function UserProfileBody({ personId, charmPoints, backendProfile = false, account, extra }: { personId: string; charmPoints?: number; backendProfile?: boolean; /** Your own wallet / VIP / shortcuts card, shown right under your numbers. */ account?: ReactNode; /** More cards at the end of the Activity section (your favorite games). */ extra?: ReactNode }) {
   const app = useApp();
-  const { push, receivedOf, tagsOf, guardiansOf, charmOf, protect, protectedToday, profile } = app;
+  const { push, receivedOf, tagsOf, guardiansOf, protect, protectedToday, profile } = app;
   const person = usePeople();
   const p = person(personId);
   const mine = personId === ME_ID;
@@ -211,7 +219,6 @@ export function UserProfileBody({ personId, charmPoints, backendProfile = false 
   const tags = [...tagsOf(personId)].sort((x, y) => y.intimacy - x.intimacy);
   const sg = useServerGuard(personId);
   const guards = sg.enabled ? (sg.data?.guards ?? []).map((g) => ({ id: g.personId, value: g.guard })) : guardiansOf(personId);
-  const guardTotal = guards.reduce((a, g) => a + g.value, 0);
   const rooms = useUserRooms(personId);
   const roomList = [rooms.mine, ...rooms.joined].filter((r): r is Room => Boolean(r));
   const topGifts = GIFTS.filter((g) => (received[g.id] ?? 0) > 0)
@@ -224,41 +231,52 @@ export function UserProfileBody({ personId, charmPoints, backendProfile = false 
 
   return (
     <div className="pb-2">
-      {/* Numbers */}
-      <button type="button" onClick={() => push({ kind: "stats", personId })} className="mx-4 mt-4 grid w-[calc(100%-2rem)] grid-cols-4 rounded-2xl py-3 bg-gradient-to-br from-[#2c1622]/95 to-[#1b1622]/95 ring-1 ring-gold/15" aria-label="Open stats">
-        {[
-          ["Charm", backendProfile ? (charmPoints === undefined ? "…" : formatCount(charmPoints)) : mine ? stat(myStats.data?.charmPoints) : formatCount(charmOf(personId).points)],
-          ["Guard", formatCount(guardTotal)],
-          ["Gifts", formatCount(wall.gifts)],
-          ["BFF", String(tags.length)],
-        ].map(([k, v]) => (
-          <span key={k} className="text-center">
-            <span className="block font-display text-[17px] font-bold text-cream">{v}</span>
-            <span className="text-[10.5px] text-muted">{k}</span>
-          </span>
-        ))}
-      </button>
+      {account}
 
       {/* Your level */}
       {mine ? (
-        <button type="button" onClick={() => push({ kind: "stats", personId })} className="mx-4 mt-3 block w-[calc(100%-2rem)] rounded-2xl px-4 py-3 text-left bg-gradient-to-br from-[#2c1622]/95 to-[#1b1622]/95 ring-1 ring-gold/15">
-          <span className="flex items-center justify-between text-[12.5px]">
-            <span className="font-semibold text-cream">Level {myStats.data ? myStats.data.level : stat(undefined)}</span>
-            <span className="text-muted">{myStats.data && myStats.data.expToNext ? `${formatCount(myStats.data.expInLevel)} / ${formatCount(myStats.data.expToNext)} EXP` : `${stat(myStats.data?.expPoints)} EXP`}</span>
+        <button type="button" onClick={() => push({ kind: "stats", personId })} className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center gap-3.5 rounded-[20px] bg-[#1c1118]/90 px-4 py-3.5 text-left ring-1 ring-white/[0.07] [background-image:radial-gradient(130%_90%_at_0%_0%,rgb(255_122_92/0.14),transparent_55%)]">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-coral to-gold text-ink shadow-[0_8px_20px_-8px_rgb(244_81_91/0.8)]">
+            <span className="text-center leading-none">
+              <span className="block text-[9px] font-extrabold uppercase tracking-wider opacity-80">Lv</span>
+              <span className="block font-display text-[19px] font-black">{myStats.data ? myStats.data.level : "–"}</span>
+            </span>
           </span>
-          {/* The backend sends total EXP only, not the EXP needed for the next level, so the bar shows how far into this level's curve you are */}
-          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-cream/10">
-            <motion.span className="block h-full rounded-full bg-gradient-to-r from-coral to-gold" initial={{ width: 0 }} animate={{ width: `${myStats.data ? Math.min(100, myStats.data.expToNext ? (myStats.data.expInLevel / myStats.data.expToNext) * 100 : (myStats.data.expPoints / expToNext(Math.max(1, myStats.data.level))) * 100) : 0}%` }} />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center justify-between text-[12.5px]">
+              <span className="font-bold text-cream">Your level</span>
+              <span className="font-semibold text-muted">{myStats.data && myStats.data.expToNext ? `${formatCount(myStats.data.expInLevel)} / ${formatCount(myStats.data.expToNext)} EXP` : `${stat(myStats.data?.expPoints)} EXP`}</span>
+            </span>
+            {/* The backend sends total EXP only, not the EXP needed for the next level, so the bar shows how far into this level's curve you are */}
+            <span className="mt-2 block h-2 overflow-hidden rounded-full bg-cream/10">
+              <motion.span className="block h-full rounded-full bg-gradient-to-r from-coral to-gold" initial={{ width: 0 }} animate={{ width: `${myStats.data ? Math.min(100, myStats.data.expToNext ? (myStats.data.expInLevel / myStats.data.expToNext) * 100 : (myStats.data.expPoints / expToNext(Math.max(1, myStats.data.level))) * 100) : 0}%` }} />
+            </span>
+            <span className="mt-1.5 block text-[11px] text-muted">Play games, talk in rooms and finish tasks to level up.</span>
           </span>
-          <span className="mt-1.5 block text-[11px] text-muted">Win games, talk in rooms and finish tasks to level up.</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         </button>
       ) : null}
 
-      {/* Their Moments (server users) */}
-      <ProfileMomentsPanel personId={personId} />
+      <SectionLabel>Relationships</SectionLabel>
+      <CpPanel personId={personId} />
+
+      {/* BFF */}
+      <Panel title="BFF" icon={<Users className="h-4 w-4" />} tone="#b38bff" meta={tags.length ? String(tags.length) : undefined} onOpen={() => app.openIntimateSpace(personId)}>
+        {tags.length ? (
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+            {tags.map((t) => (
+              <button key={t.id} type="button" onClick={() => app.openIntimateSpace(personId)} className="shrink-0 rounded-full" aria-label="Open BFF space">
+                <BffChip tag={t} viewer={personId} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="text-[12px] text-muted">{mine ? "Win a BFF round in Kharidari to make your first BFF." : "No BFF yet."}</p>
+        )}
+      </Panel>
 
       {/* Guard */}
-      <Panel title="Guard" meta={guards.length ? `${guards.length} protecting` : undefined} onOpen={() => push({ kind: "guard", personId })}>
+      <Panel title="Guard" icon={<Shield className="h-4 w-4" />} tone="#4fd1c5" meta={guards.length ? `${guards.length} protecting` : undefined} onOpen={() => push({ kind: "guard", personId })}>
         <div className="flex items-center gap-3">
           {guards.length ? (
             <span className="flex -space-x-2.5">
@@ -291,25 +309,16 @@ export function UserProfileBody({ personId, charmPoints, backendProfile = false 
         </div>
       </Panel>
 
-      <CpPanel personId={personId} />
+      {/* Their Family (Parivar) from the server; the old local panel only for demo people */}
+      {app.session && (personId === ME_ID || personId.startsWith("srv-user:")) ? <ProfileFamilyPanel personId={personId} /> : PARIVAR_ENABLED ? <ParivarPanel personId={personId} /> : null}
 
-      {/* BFF */}
-      <Panel title="BFF" meta={tags.length ? String(tags.length) : undefined} onOpen={() => app.openIntimateSpace(personId)}>
-        {tags.length ? (
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-            {tags.map((t) => (
-              <button key={t.id} type="button" onClick={() => app.openIntimateSpace(personId)} className="shrink-0 rounded-full" aria-label="Open BFF space">
-                <BffChip tag={t} viewer={personId} />
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="text-[12px] text-muted">{mine ? "Win a BFF round in Kharidari to make your first BFF." : "No BFF yet."}</p>
-        )}
-      </Panel>
+
+      <SectionLabel>Activity</SectionLabel>
+      {/* Their Moments (server users) */}
+      <ProfileMomentsPanel personId={personId} />
 
       {/* Gifts */}
-      <Panel title="Gifts received" meta={wall.gifts ? `${formatCount(wall.gifts)} · ${wall.stars}★` : undefined} onOpen={() => push({ kind: "gift-wall", personId })}>
+      <Panel title="Gifts received" icon={<Gift className="h-4 w-4" />} tone="#f6c453" meta={wall.gifts ? `${formatCount(wall.gifts)} · ${wall.stars}★` : undefined} onOpen={() => push({ kind: "gift-wall", personId })}>
         {topGifts.length ? (
           <div className="flex gap-2">
             {topGifts.map((g) => (
@@ -326,11 +335,8 @@ export function UserProfileBody({ personId, charmPoints, backendProfile = false 
         )}
       </Panel>
 
-      {/* Their Family (Parivar) from the server; the old local panel only for demo people */}
-      {app.session && (personId === ME_ID || personId.startsWith("srv-user:")) ? <ProfileFamilyPanel personId={personId} /> : PARIVAR_ENABLED ? <ParivarPanel personId={personId} /> : null}
-
       {/* Rooms */}
-      <Panel title="Rooms" meta={roomList.length ? String(roomList.length) : undefined} onOpen={() => push({ kind: "user-rooms", personId })}>
+      <Panel title="Rooms" icon={<Mic className="h-4 w-4" />} tone="#ff8a6b" meta={roomList.length ? String(roomList.length) : undefined} onOpen={() => push({ kind: "user-rooms", personId })}>
         {roomList.length ? (
           <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
             {roomList.slice(0, 6).map((r) => (
@@ -346,6 +352,7 @@ export function UserProfileBody({ personId, charmPoints, backendProfile = false 
           <p className="text-[12px] text-muted">{mine ? "Rooms you join or host show up here." : "No rooms yet."}</p>
         )}
       </Panel>
+      {extra}
     </div>
   );
 }
@@ -380,7 +387,7 @@ function ServerCpPanel({ personId }: { personId: string }) {
   const A = c ? c.people[c.a] : undefined;
   const B = c ? c.people[c.b] : undefined;
   return (
-    <Panel title="CP" meta={c ? `Lv ${c.level}` : undefined} onOpen={() => push({ kind: "love-home", personId })}>
+    <Panel title="CP" icon={<Heart className="h-4 w-4" />} tone="#ff6b9a" meta={c ? `Lv ${c.level}` : undefined} onOpen={() => push({ kind: "love-home", personId })}>
       {c === undefined ? (
         <div className="h-10 animate-pulse rounded-xl bg-cream/[0.06]" />
       ) : c ? (
@@ -434,7 +441,7 @@ function LocalCpPanel({ personId }: { personId: string }) {
   const p = person(personId);
   const waiting = pending?.toId === personId;
   return (
-    <Panel title="CP" meta={c ? `Lv ${loveLevel(c.love).level}` : undefined} onOpen={() => push(c || mine ? { kind: "love-home", personId } : { kind: "shop", tab: "rings" })}>
+    <Panel title="CP" icon={<Heart className="h-4 w-4" />} tone="#ff6b9a" meta={c ? `Lv ${loveLevel(c.love).level}` : undefined} onOpen={() => push(c || mine ? { kind: "love-home", personId } : { kind: "shop", tab: "rings" })}>
       {c ? (
         <div className="flex items-center gap-3">
           <span className="relative flex items-center">
@@ -497,7 +504,7 @@ function ParivarPanel({ personId }: { personId: string }) {
   const mine = personId === ME_ID;
   const role = pv?.members.find((m) => m.id === personId)?.role;
   return (
-    <Panel title="Parivar" meta={pv ? `Lv ${parivarLevel(pv.xp).level}` : undefined} onOpen={() => push(pv ? { kind: "parivar", id: pv.id } : { kind: "parivar-list" })}>
+    <Panel title="Parivar" icon={<Home className="h-4 w-4" />} tone="#6ee7a0" meta={pv ? `Lv ${parivarLevel(pv.xp).level}` : undefined} onOpen={() => push(pv ? { kind: "parivar", id: pv.id } : { kind: "parivar-list" })}>
       {pv ? (
         <div className="flex items-center gap-3">
           <ParivarEmblem p={pv} size={42} />

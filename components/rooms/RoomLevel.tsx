@@ -88,61 +88,12 @@ export function RoomLevelCard({ room, className = "" }: { room: Room; className?
 /** Room tier names, two levels each (shown in the title: "Levels of Advanced Voice Room"). */
 export const ROOM_TIERS = ["Basic", "Basic", "Advanced", "Advanced", "Elite", "Elite", "Royal", "Royal", "Legend", "Legend"];
 
-/**
- * The room level badge for each of the 10 levels, like the reference: a grey diamond, a green one, blue gems, purple
- * shields, orange winged shields and gold crowned shields, with the number on top.
- */
+/** The room level badge for each of the 10 levels: the artwork in public/room-level/1.png … 10.png. */
 export function RoomLevelBadge({ level, size = 40 }: { level: number; size?: number }) {
   const L = Math.max(1, Math.min(10, level));
-  const c: Record<number, [string, string, string]> = {
-    1: ["#9aa0a8", "#5b616a", "#d6dade"],
-    2: ["#4fe08f", "#14a35a", "#b6f5d2"],
-    3: ["#5fd2ff", "#1c8fd8", "#c4efff"],
-    4: ["#58b9ff", "#1f6fe0", "#c2e3ff"],
-    5: ["#c27bff", "#7b2fd8", "#ead2ff"],
-    6: ["#b06bff", "#6a22c9", "#e4ccff"],
-    7: ["#ff8a5c", "#e0402a", "#ffd2bf"],
-    8: ["#ff7a4a", "#d23320", "#ffc9b3"],
-    9: ["#ffd45c", "#c278ff", "#fff1c2"],
-    10: ["#ffd04a", "#9b4dff", "#ffeeb0"],
-  };
-  const [top, bot, hi] = c[L];
-  const gid = `rlb-${L}`;
-  const shape =
-    L <= 2
-      ? "M32 4 L58 32 L32 60 L6 32 Z" // diamond
-      : L === 3
-        ? "M32 5 L56 22 L48 54 L16 54 L8 22 Z" // cut gem
-        : L === 4
-          ? "M32 4 L56 14 L54 38 Q50 52 32 60 Q14 52 10 38 L8 14 Z" // shield
-          : L <= 6
-            ? "M32 4 L54 16 L54 44 L32 58 L10 44 L10 16 Z" // hexagon
-            : "M32 6 L52 14 L52 38 Q48 52 32 60 Q16 52 12 38 L12 14 Z"; // crest shield
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-label={`Level ${L}`} role="img">
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={top} />
-          <stop offset="1" stopColor={bot} />
-        </linearGradient>
-      </defs>
-      {/* wings for 7 and 8 */}
-      {L === 7 || L === 8 ? (
-        <>
-          <path d="M12 24 C2 22 0 34 6 40 C8 34 10 32 14 32 Z" fill={top} stroke={bot} strokeWidth="1.5" />
-          <path d="M52 24 C62 22 64 34 58 40 C56 34 54 32 50 32 Z" fill={top} stroke={bot} strokeWidth="1.5" />
-        </>
-      ) : null}
-      {/* crown for 9 and 10 */}
-      {L >= 9 ? <path d="M18 10 L22 2 L28 8 L32 0 L36 8 L42 2 L46 10 Z" fill="#ffd04a" stroke="#c48a10" strokeWidth="1.5" strokeLinejoin="round" /> : null}
-      {L >= 9 ? <path d="M10 22 C2 24 2 36 8 42 L12 38 Z M54 22 C62 24 62 36 56 42 L52 38 Z" fill="#ffd04a" stroke="#c48a10" strokeWidth="1.2" /> : null}
-      <path d={shape} fill={`url(#${gid})`} stroke={L >= 9 ? "#ffd04a" : "#ffffff"} strokeWidth={L >= 9 ? 3 : 2.5} strokeLinejoin="round" />
-      <path d={shape} fill="none" stroke={hi} strokeOpacity="0.6" strokeWidth="1" transform="translate(32 32) scale(0.82) translate(-32 -32)" />
-      <ellipse cx="26" cy="20" rx="8" ry="4" fill="#ffffff" opacity="0.35" />
-      <text x="32" y={L <= 2 ? 40 : 41} textAnchor="middle" fontSize={L >= 10 ? 19 : 22} fontWeight="900" fill="#ffffff" stroke={bot} strokeWidth="2.5" paintOrder="stroke" fontFamily="system-ui, sans-serif">
-        {L}
-      </text>
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/room-level/${L}.png`} alt={`Room level ${L}`} width={size} height={size} className="inline-block shrink-0 object-contain align-middle" style={{ width: size, height: size }} draggable={false} />
   );
 }
 
@@ -259,35 +210,30 @@ export function RoomLevelSheet({ open, onClose, room }: { open: boolean; onClose
               </div>
             ) : (
               <>
-                <div className="mt-6 w-full max-w-full overflow-x-auto rounded-2xl border border-[#e6e6ee]">
-                  <table className="w-full min-w-[620px] border-collapse text-center text-[16px]">
-                    <thead>
-                      <tr className="bg-[#f6f6f9] text-[14px] font-medium text-[#8d8a9c]">
-                        <th className="w-[76px] border-b border-r border-dashed border-[#e3e3ea] px-2 py-3 font-medium">Levels</th>
-                        <th className="border-b border-r border-dashed border-[#e3e3ea] px-2 py-3 font-medium">EXP</th>
-                        <th className="border-b border-r border-dashed border-[#e3e3ea] px-2 py-3 font-medium">Members</th>
-                        <th className="border-b border-r border-dashed border-[#e3e3ea] px-2 py-3 font-medium">Admins</th>
-                        <th className="border-b border-r border-dashed border-[#e3e3ea] px-2 py-3 font-medium leading-tight">Number of<br />Co-owners</th>
-                        <th className="border-b border-dashed border-[#e3e3ea] px-2 py-3 font-medium">Background</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {ROOM_LEVEL_TABLE.map((r) => (
-                        <tr key={r.level} className={r.level === level ? "bg-[#e9fbfd]" : ""}>
-                          <td className="border-b border-r border-dashed border-[#e3e3ea] px-2 py-3">
-                            <span className="inline-grid place-items-center">
-                              <RoomLevelBadge level={r.level} size={r.level >= 7 ? 44 : 40} />
-                            </span>
-                          </td>
-                          <td className="border-b border-r border-dashed border-[#e3e3ea] px-2 py-3 font-medium">{r.exp ? `${r.exp / 1000}k` : "-"}</td>
-                          <td className="border-b border-r border-dashed border-[#e3e3ea] px-2 py-3 font-medium">{k(r.members)}</td>
-                          <td className="border-b border-r border-dashed border-[#e3e3ea] px-2 py-3 font-medium">{r.admins}</td>
-                          <td className="border-b border-r border-dashed border-[#e3e3ea] px-2 py-3 font-medium">{r.coOwners || "-"}</td>
-                          <td className="border-b border-dashed border-[#e3e3ea] px-2 py-3 text-[13px] font-medium text-[#5b5868]">{r.background || "-"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                {/* Every level as a card: its badge, the EXP it needs and what it gives */}
+                <div className="mt-6 space-y-2.5">
+                  {ROOM_LEVEL_TABLE.map((r) => {
+                    const here = r.level === level;
+                    const done = r.level < level;
+                    return (
+                      <div key={r.level} className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 ring-1 ${here ? "bg-[#e9fbfd] ring-[#9fe3ef]" : "bg-[#f7f7fa] ring-[#ececf2]"}`}>
+                        <span className={done ? "opacity-70" : ""}>
+                          <RoomLevelBadge level={r.level} size={48} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2">
+                            <span className="text-[15px] font-extrabold">Lv{r.level}</span>
+                            <span className="text-[12.5px] font-bold text-[#2f9fd8]">{r.exp ? `${formatPoints(r.exp)} EXP` : "Start"}</span>
+                            {here ? <span className="rounded-full bg-[#2f9fd8] px-2 py-0.5 text-[10px] font-extrabold text-white">Now</span> : null}
+                          </span>
+                          <span className="mt-0.5 block text-[12px] leading-snug text-[#7d7a8c]">
+                            {k(r.members)} members · {r.admins} admins{r.coOwners ? ` · ${r.coOwners} co-owner${r.coOwners > 1 ? "s" : ""}` : ""}
+                          </span>
+                          {r.background ? <span className="mt-1 inline-block rounded-full bg-[#f1e9ff] px-2 py-0.5 text-[10.5px] font-bold text-[#7b2fd8]">🖼 {r.background}</span> : null}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
                 <p className="mt-4 text-[15px] leading-snug text-[#a5a3bd]">Co-owner is not available in family rooms (More Level Privileges to Come)</p>
               </>
