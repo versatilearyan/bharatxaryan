@@ -5,15 +5,12 @@ import { useEffect, useState } from "react";
 /**
  * Makes sure everybody runs the latest release. Pages that were opened before a deploy keep the old code in memory, so
  * this asks the server which build is live (when the page opens, when the person comes back to it, and every few
- * minutes). When a newer build is out it offers "Update", and reloads by itself if the app was left in the background
- * for a while, so nobody is cut off in the middle of a voice room.
+ * minutes). When a newer build is out it shows a "Tap to update" bar. It never reloads by itself.
  */
 export function VersionGuard() {
   const [stale, setStale] = useState(false);
   useEffect(() => {
     let first: string | null = null;
-    let hiddenAt = 0;
-    let isStale = false;
     const check = async () => {
       try {
         const r = await fetch("/api/version", { cache: "no-store" });
@@ -22,7 +19,6 @@ export function VersionGuard() {
         if (!id || id === "dev") return;
         if (first === null) first = id;
         else if (id !== first) {
-          isStale = true;
           setStale(true);
         }
       } catch {
@@ -32,13 +28,8 @@ export function VersionGuard() {
     void check();
     const t = window.setInterval(() => document.visibilityState === "visible" && void check(), 5 * 60_000);
     const onVis = () => {
-      if (document.visibilityState === "hidden") {
-        hiddenAt = Date.now();
-        return;
-      }
-      // Back after a while in the background: update quietly if a new release is out
-      if (isStale && hiddenAt && Date.now() - hiddenAt > 2 * 60_000) window.location.reload();
-      else void check();
+      // Back on the page: check for a new release (it only shows the bar; people lost what they were doing on a reload)
+      if (document.visibilityState === "visible") void check();
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {

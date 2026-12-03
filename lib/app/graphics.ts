@@ -31,7 +31,10 @@ function deviceIsWeak(): boolean {
   const native = /PanchayatApp[/]/.test(ua);
   const mem = n.deviceMemory ?? 8;
   const cores = navigator.hardwareConcurrency || 8;
-  return native || (phone && (mem <= 4 || cores <= 4));
+  // iPhones and iPads don't report their memory, and Safari closes a tab that uses much (far sooner than Android):
+  // treat them as the light page, so big animations are drawn with fewer pixels and fewer stay in memory
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return native || ios || (phone && (mem <= 4 || cores <= 4));
 }
 
 function isPhone(): boolean {

@@ -28,7 +28,65 @@ export function preloadSvga(src: string) {
  */
 function cacheLimit() {
   const lite = typeof document !== "undefined" && document.documentElement.hasAttribute("data-lite");
-  return lite ? 8 : 20;
+  return lite ? 6 : 16;
+}
+
+/**
+ * The parser decodes every picture of a file into an ImageBitmap (raw pixels: a 10 MB VIP frame is 50-100 MB decoded),
+ * and nothing ever freed them: dropping a file from the cache, or destroying its player, left the pixels alive until
+ * the browser felt like collecting them. iPhone Safari kills a tab long before that ("A problem repeatedly occurred").
+ * Now each file counts the animations using it, and its bitmaps are closed (freed at once) when it has left the
+ * cache and nothing on screen uses it any more.
+ */
+const users = new Map<string, number>();
+/** Files dropped from the cache while still on screen: closed when their last animation goes. */
+const orphans = new Map<string, Promise<Video>>();
+
+function closeVideo(p: Promise<Video>) {
+  p.then((v) => {
+    for (const img of Object.values((v as unknown as { images?: Record<string, unknown> }).images ?? {})) {
+      if (img && typeof (img as ImageBitmap).close === "function") (img as ImageBitmap).close();
+    }
+  }).catch(() => undefined);
+}
+
+function evict(keep: string) {
+  for (const [k, p] of cache) {
+    if (cache.size <= cacheLimit()) break;
+    if (k === keep) continue;
+    cache.delete(k);
+    if ((users.get(k) ?? 0) > 0) orphans.set(k, p);
+    else closeVideo(p);
+  }
+}
+
+function acquire(src: string) {
+  users.set(src, (users.get(src) ?? 0) + 1);
+}
+
+function release(src: string) {
+  const n = (users.get(src) ?? 1) - 1;
+  if (n > 0) {
+    users.set(src, n);
+    return;
+  }
+  users.delete(src);
+  const o = orphans.get(src);
+  if (o) {
+    orphans.delete(src);
+    closeVideo(o);
+  }
+}
+
+/** Frees a canvas's pixels now (Safari keeps a removed canvas's memory until a later garbage collection). */
+function freeCanvas(c: HTMLCanvasElement | OffscreenCanvas | null | undefined) {
+  if (!c) return;
+  try {
+    c.width = 0;
+    c.height = 0;
+  } catch {
+    /* already gone */
+  }
 }
 
 async function load(src: string) {
@@ -47,10 +105,7 @@ async function load(src: string) {
     queue = p.catch(() => undefined);
     p.catch(() => cache.delete(src));
     cache.set(src, p);
-    while (cache.size > cacheLimit()) {
-      const oldest = cache.keys().next().value as string;
-      cache.delete(oldest);
-    }
+    evict(src);
   }
   return p;
 }
@@ -317,6 +372,8 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
     let player: import("svga").Player | null = null;
     let cancelled = false;
     let stopWatch = () => {};
+    const canvasEl = ref.current;
+    acquire(src);
     (async () => {
       try {
         const [{ Player }, parsed] = await Promise.all([import("svga"), load(src)]);
@@ -365,7 +422,12 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
       stopWatch();
       playerRef.current = null;
       heldRef.current = false;
+      const ofs = (player as unknown as { ofsCanvas?: HTMLCanvasElement | OffscreenCanvas } | null)?.ofsCanvas;
       player?.destroy();
+      // Free the pixels now: the canvas on the page and the player's own drawing surface
+      freeCanvas(canvasEl);
+      freeCanvas(ofs);
+      release(src);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, loop, observe, fill?.photo, fill?.name, fill?.slot]);
