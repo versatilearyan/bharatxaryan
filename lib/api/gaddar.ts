@@ -205,7 +205,7 @@ const opts = { auth: true, forbiddenIsAccess: true } as const;
  * A game is either in a voice room (the id is the room's) or a table of its own: "t:<id>". The same calls work for both.
  */
 export const tableKey = (id: string) => `t:${id}`;
-const isTable = (key: string) => key.startsWith("t:");
+export const isTable = (key: string) => key.startsWith("t:");
 const tid = (key: string) => encodeURIComponent(key.slice(2));
 const base = (key: string) => (isTable(key) ? `/api/v1/gaddar/t/${tid(key)}` : `/api/v1/voice-rooms/${encodeURIComponent(key)}/gaddar`);
 
@@ -238,6 +238,8 @@ export const gaddarApi = {
   settings: async (roomId: string, s: Partial<GaddarSettings> & { isPublic?: boolean }) => bundle(await api<unknown>(`${base(roomId)}/settings`, { ...opts, method: "POST", body: s })),
   map: async (roomId: string, id: string) => readMap(await api<unknown>(`${base(roomId)}/map/${encodeURIComponent(id)}`, opts)),
   look: async (roomId: string, l: { hat: number; suit: number; acc: number }) => bundle(await api<unknown>(`${base(roomId)}/look`, { ...opts, method: "POST", body: l })),
+  /** A table's voice channel for the baithak (tables only). */
+  voice: (roomId: string) => api<{ url: string; room: string; token: string }>(`${base(roomId)}/voice`, opts),
   vote: async (roomId: string, target: string | null) => bundle(await api<unknown>(`${base(roomId)}/vote`, { ...opts, method: "POST", body: { target: target ? Number(target) : 0 } })),
 };
 

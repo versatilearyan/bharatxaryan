@@ -56,6 +56,31 @@ function photoOf(url?: string): HTMLImageElement | null {
   return null;
 }
 
+/** Loads everyone's picture before the round starts (resolves when all are in or failed, or after maxMs). */
+export function preloadPhotos(urls: (string | undefined)[], maxMs = 4000): Promise<void> {
+  const list = [...new Set(urls.filter((u): u is string => !!u))];
+  return new Promise((done) => {
+    let left = list.length;
+    if (!left) return done();
+    const t = window.setTimeout(done, maxMs);
+    const one = () => {
+      if (--left <= 0) {
+        window.clearTimeout(t);
+        done();
+      }
+    };
+    for (const u of list) {
+      photoOf(u);
+      const img = PHOTOS.get(u);
+      if (!img || img === "bad" || (img.complete && img.naturalWidth > 0)) one();
+      else {
+        img.addEventListener("load", one, { once: true });
+        img.addEventListener("error", one, { once: true });
+      }
+    }
+  });
+}
+
 function blocked(map: GaddarMap, x: number, y: number) {
   const r = map.radius;
   if (x < r || y < r || x > map.w - r || y > map.h - r) return true;
@@ -268,7 +293,7 @@ export function GaddarField({ roomId, map, myId, players, me, snapRef, controls,
         nearRef.current({ task: taskId !== 0, taskId, taskKind, body, chaupal, victim, vent: !!nearVent, fix });
       }
 
-      draw(ctx, cv, layer, sprites, m, plist, my, snap, pos, mine, myId, alive, inVent, effects.current, t);
+      draw(ctx, cv, layer, sprites, m, plist, my, snap, pos, mine, myId, alive, inVent, effects.current, t, lite);
     };
     raf = requestAnimationFrame(frame);
     return () => {
@@ -298,7 +323,7 @@ export function GaddarField({ roomId, map, myId, players, me, snapRef, controls,
 
 type PosMap = Map<string, { x: number; y: number; tx: number; ty: number; alive: boolean; moving: boolean; face: number }>;
 
-function draw(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, layer: HTMLCanvasElement, sprites: Sprite[], m: GaddarMap, plist: GaddarPlayer[], my: GaddarMe | undefined, snap: GaddarSnap | null, pos: PosMap, mine: { x: number; y: number; init: boolean }, myId: string, alive: boolean, inVent: boolean, effects: FieldEffect[], t: number) {
+function draw(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, layer: HTMLCanvasElement, sprites: Sprite[], m: GaddarMap, plist: GaddarPlayer[], my: GaddarMe | undefined, snap: GaddarSnap | null, pos: PosMap, mine: { x: number; y: number; init: boolean }, myId: string, alive: boolean, inVent: boolean, effects: FieldEffect[], t: number, lite = false) {
   const W = cv.width, H = cv.height;
   // Show about 760 world pixels across, but never more than the map is tall (a tall phone zooms in a little)
   const scale = Math.max(W / VIEW_W, H / m.h);
@@ -311,6 +336,25 @@ function draw(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, layer: HTMLC
   ctx.fillRect(0, 0, W, H);
   ctx.drawImage(layer, camX * LAYER, camY * LAYER, viewW * LAYER, viewH * LAYER, 0, 0, W, H);
   ctx.setTransform(scale, 0, 0, scale, -camX * scale, -camY * scale);
+
+  // Cloud shadows drifting slowly over the village (not on lite phones)
+  if (!lite) {
+    for (let i = 0; i < 3; i++) {
+      const span = m.w + 900;
+      const cx = ((t * (14 + i * 5) + i * 700) % span) - 450;
+      const cy = (m.h * (0.2 + i * 0.3) + Math.sin(t * 0.05 + i) * 60) % m.h;
+      if (cx + 420 < camX || cx - 420 > camX + viewW || cy + 260 < camY || cy - 260 > camY + viewH) continue;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, 0.6);
+      const g = ctx.createRadialGradient(0, 0, 40, 0, 0, 380);
+      g.addColorStop(0, "rgba(8,16,30,0.16)");
+      g.addColorStop(1, "rgba(8,16,30,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(-380, -380, 760, 760);
+      ctx.restore();
+    }
+  }
 
   const sab = snap?.sb;
   const lightsOut = sab?.[0] === "L";
@@ -380,31 +424,75 @@ function draw(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, layer: HTMLC
     }
   }
 
-  // My tasks
+  // My tasks: a glowing ring on the ground with a beam of light and a floating marker
   if (my) {
     for (const tk of my.tasks) {
       const done = tk.p >= 1;
-      ctx.beginPath();
-      ctx.arc(tk.x, tk.y, 26 + (done ? 0 : Math.sin(t * 4) * 3), 0, Math.PI * 2);
-      ctx.fillStyle = done ? "rgba(61,200,110,0.35)" : "rgba(255,214,64,0.35)";
-      ctx.fill();
+      const col = done ? "61,200,110" : "255,206,64";
+      const pulse = done ? 0 : Math.sin(t * 4) * 0.5 + 0.5;
+      ctx.save();
+      ctx.translate(tk.x, tk.y);
+      ctx.save();
+      ctx.scale(1, 0.5);
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 44);
+      glow.addColorStop(0, `rgba(${col},${0.45 + pulse * 0.2})`);
+      glow.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = glow;
+      ctx.fillRect(-44, -44, 88, 88);
       ctx.lineWidth = 3;
-      ctx.strokeStyle = done ? "#3dc86e" : "#ffd640";
+      ctx.strokeStyle = `rgba(${col},0.95)`;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26 + pulse * 3, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = done ? "#3dc86e" : "#ffd640";
-      ctx.font = "bold 22px sans-serif";
+      ctx.restore();
+      if (!done) {
+        const beam = ctx.createLinearGradient(0, -70, 0, 0);
+        beam.addColorStop(0, `rgba(${col},0)`);
+        beam.addColorStop(1, `rgba(${col},0.35)`);
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(-10, 0);
+        ctx.lineTo(-4, -70);
+        ctx.lineTo(4, -70);
+        ctx.lineTo(10, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // floating marker
+      const fy = -46 + Math.sin(t * 2.5 + tk.id) * 4;
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.arc(1.5, fy + 2, 11, 0, Math.PI * 2);
+      ctx.fill();
+      const mk = ctx.createRadialGradient(-3, fy - 4, 1, 0, fy, 12);
+      mk.addColorStop(0, "#fffbe6");
+      mk.addColorStop(1, done ? "#2ea44f" : "#f2a81d");
+      ctx.fillStyle = mk;
+      ctx.beginPath();
+      ctx.arc(0, fy, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = done ? "#0f3d1c" : "#4a2a00";
+      ctx.font = "900 14px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(done ? "✓" : "!", tk.x, tk.y + 8);
+      ctx.fillText(done ? "✓" : "!", 0, fy + 5);
       if (!done && tk.p > 0) {
         ctx.fillStyle = "rgba(0,0,0,0.6)";
-        ctx.fillRect(tk.x - 30, tk.y + 34, 60, 8);
+        ctx.beginPath();
+        ctx.roundRect(-30, 16, 60, 8, 4);
+        ctx.fill();
         ctx.fillStyle = "#ffd640";
-        ctx.fillRect(tk.x - 30, tk.y + 34, 60 * tk.p, 8);
+        ctx.beginPath();
+        ctx.roundRect(-30, 16, 60 * tk.p, 8, 4);
+        ctx.fill();
       }
+      ctx.restore();
       if (Math.hypot(tk.x - mine.x, tk.y - mine.y) < 160) {
+        ctx.font = "800 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.fillText(tk.name, tk.x + 1, tk.y - 66 + 1);
         ctx.fillStyle = "#fff";
-        ctx.font = "bold 14px sans-serif";
-        ctx.fillText(tk.name, tk.x, tk.y - 36);
+        ctx.fillText(tk.name, tk.x, tk.y - 66);
       }
     }
   }
@@ -521,6 +609,15 @@ function draw(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, layer: HTMLC
     ctx.fillStyle = "rgba(60,70,120,0.16)";
     ctx.fillRect(0, 0, W, H);
   }
+  // Warm late-afternoon light from the top left
+  if (!lightsOut && !inVent) {
+    const sun = ctx.createLinearGradient(0, 0, W, H);
+    sun.addColorStop(0, "rgba(255,214,150,0.10)");
+    sun.addColorStop(0.6, "rgba(255,190,120,0.03)");
+    sun.addColorStop(1, "rgba(40,20,80,0.10)");
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, W, H);
+  }
   // A soft dark edge so the middle of the screen stands out
   {
     const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75);
@@ -555,6 +652,16 @@ export function drawVillager(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.beginPath();
   ctx.ellipse(0, 21 - bob, 13, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  // little puffs of dust at the feet while walking
+  if (moving && !ghost) {
+    for (let k = 0; k < 3; k++) {
+      const ph = (t * 2.2 + k / 3) % 1;
+      ctx.fillStyle = `rgba(225,205,165,${0.35 * (1 - ph)})`;
+      ctx.beginPath();
+      ctx.arc(-face * (8 + ph * 16) + (k - 1) * 4, 20 - bob - ph * 8, 2.5 + ph * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   if (isMe) {
     ctx.fillStyle = `${color}33`;
     ctx.beginPath();

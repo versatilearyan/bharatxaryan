@@ -7,14 +7,16 @@
  * The village is played sideways (landscape); on a phone held upright the game is turned with CSS so it still fits.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDownToLine, ArrowUpFromLine, BellRing, BookOpen, Cable, ChevronLeft, ChevronRight, Copy, Crown, Droplets, Flame, Hash, LightbulbOff, Loader2, LogOut, Megaphone, MessageSquareText, Plus, Send, Share2, Swords, Users, Wrench } from "lucide-react";
 import { publish, subscribe, useOnReconnect } from "@/lib/realtime/stomp";
-import { GADDAR_COLORS, tableKey, GADDAR_ME_QUEUE, gaddarActDest, gaddarApi, gaddarChatDest, gaddarTables, gaddarTopic, readChat, readMe, readSnap, readState, type GaddarBundle, type GaddarChat, type GaddarEvent, type GaddarMap, type GaddarOpenTable, type GaddarMe, type GaddarPlayer, type GaddarSettings, type GaddarSnap, type GaddarState } from "@/lib/api/gaddar";
+import { GADDAR_COLORS, isTable, tableKey, GADDAR_ME_QUEUE, gaddarActDest, gaddarApi, gaddarChatDest, gaddarTables, gaddarTopic, readChat, readMe, readSnap, readState, type GaddarBundle, type GaddarChat, type GaddarEvent, type GaddarMap, type GaddarOpenTable, type GaddarMe, type GaddarPlayer, type GaddarSettings, type GaddarSnap, type GaddarState } from "@/lib/api/gaddar";
 import { useActiveVoice } from "@/lib/app/active-voice";
+import { useTableVoice } from "@/lib/games/gaddar-voice";
 import { useApp } from "@/lib/app/store";
 import { myUserIdFromToken } from "@/lib/auth/token";
-import { GaddarField, type FieldControls, type FieldEffect, type Near } from "./GaddarField";
+import { GaddarField, preloadPhotos, type FieldControls, type FieldEffect, type Near } from "./GaddarField";
 import { GaddarGuide, GUIDE_SEEN_KEY } from "./GaddarGuide";
 import { ActionBtn, Chip, Ended, Face, HoldBtn, Loading } from "./GaddarUi";
 import { TaskGame } from "./TaskGame";
@@ -31,7 +33,7 @@ const HINTS = [
   "Kaam ke circle me khade hokar Kaam button daba ke rakho.",
   "Gaddaar surang (vent) me chhup sakta hai. Jaali ke paas dhyan rakho.",
   "Andhera ho to bijli ke box par jao. Kuan sukha me do pump ek saath.",
-  "Is game me mic band hai. Baithak me sab text me baat karte hain.",
+  "Baithak me har ek ko 30 second milte hain bolne ke liye, mic ke saath. Baaki sab sunte hain.",
 ];
 const NO_NEAR: Near = { task: false, taskId: 0, taskKind: null, body: false, chaupal: false, victim: false, vent: false, fix: false };
 const MAP_ICON: Record<string, string> = { random: "🎲", gaon: "🌾", mela: "🎡", haveli: "🏰" };
@@ -126,7 +128,7 @@ function GaddarHome() {
         <h2 className="mt-4 font-display text-[clamp(22px,7vw,30px)] font-black uppercase leading-none tracking-tight text-white drop-shadow-[0_3px_0_rgba(80,20,90,0.55)]">Gaon ka Gaddaar</h2>
         <p className="mt-2 text-[clamp(12.5px,3.6vw,14px)] font-bold leading-snug text-white/95">Gaon me ek gaddaar chhupa hai. Kaam poora karo, gaddaar ko pehchano, aur Sarpanch ki baithak me use bahar nikalo.</p>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-          {["Bina voice room", "Sirf text", "4 se 10 players"].map((t) => (
+          {["Bina voice room", "Baithak me voice", "4 se 10 players"].map((t) => (
             <span key={t} className="rounded-full bg-black/25 px-2.5 py-1 text-[11px] font-extrabold text-white ring-1 ring-white/25">
               {t}
             </span>
@@ -383,7 +385,8 @@ function Game({ roomId }: { roomId: string }) {
     state?.phase === "MEETING" && state.meeting?.stage === "TALK" && !state.meeting?.result && state.meeting?.speaker === myId && (me ? me.alive : true),
   );
   useEffect(() => {
-    if (!voice) return;
+    // A table has its own voice channel (useTableVoice); a voice room you happen to be in stays untouched
+    if (!voice || isTable(roomId)) return;
     if (myTurnToSpeak) {
       if (!voice.seated) {
         voice.sitToTalk();
@@ -398,6 +401,12 @@ function Game({ roomId }: { roomId: string }) {
 
   const inGame = state?.phase === "PLAY" || state?.phase === "MEETING" || state?.phase === "ENDED";
   const mapReady = !!map && map.id === mapId;
+  // A table has no voice room: it has its own voice channel while the game runs (mic only on your baithak turn)
+  const tableVoice = useTableVoice(isTable(roomId) ? roomId : null, state?.phase === "PLAY" || state?.phase === "MEETING", myTurnToSpeak);
+  const talkingIds = useMemo(() => {
+    if (isTable(roomId)) return tableVoice.talking;
+    return myTurnToSpeak && voice && !voice.muted ? [myId] : [];
+  }, [roomId, tableVoice.talking, myTurnToSpeak, voice, myId]);
 
   // Loading: the map, the connection, the first position from the server and the village drawn, and at least a short moment
   useEffect(() => {
@@ -422,9 +431,23 @@ function Game({ roomId }: { roomId: string }) {
     const t = window.setTimeout(() => setSnapOk(true), 1500);
     return () => window.clearTimeout(t);
   }, [inGame, snapOk, state?.phase]);
+  // Everyone's picture is loaded before the round shows (at most 4 s, so one bad picture never holds the game)
+  const [photosOk, setPhotosOk] = useState(false);
+  const photoKey = (state?.players ?? []).map((p) => p.avatarUrl ?? "").join("|");
+  useEffect(() => {
+    if (!inGame) {
+      setPhotosOk(false);
+      return;
+    }
+    let off = false;
+    void preloadPhotos(photoKey.split("|")).then(() => !off && setPhotosOk(true));
+    return () => {
+      off = true;
+    };
+  }, [inGame, photoKey]);
   const elapsed = loadStart ? now - loadStart : 0;
-  const loaded = mapReady && layerReady && snapOk && elapsed >= MIN_LOADING_MS;
-  const progress = Math.min(1, (Number(mapReady) + Number(snapOk) + Number(layerReady)) / 3, elapsed / MIN_LOADING_MS);
+  const loaded = mapReady && layerReady && snapOk && photosOk && elapsed >= MIN_LOADING_MS;
+  const progress = Math.min(1, (Number(mapReady) + Number(snapOk) + Number(layerReady) + Number(photosOk)) / 4, elapsed / MIN_LOADING_MS);
 
   // The role card when a round begins
   useEffect(() => {
@@ -578,7 +601,7 @@ function Game({ roomId }: { roomId: string }) {
           </div>
           <h2 className="mt-2 font-display text-[22px] font-extrabold text-gold">Gaon ka Gaddaar</h2>
           <p className="mt-1 text-[13px] text-cream/80">Gaon me ek gaddaar chhupa hai. Kaam poora karo, gaddaar ko pehchano, aur Sarpanch ki baithak me use bahar nikalo.</p>
-          <p className="mt-2 text-[11.5px] text-cream/60">📵 Mic band, sirf text · 📱 Landscape · 4 se 10 players</p>
+          <p className="mt-2 text-[11.5px] text-cream/60">🎙️ Baithak me 30 second sabki baari · 📱 Landscape · 4 se 10 players</p>
         </section>
 
         {state.table ? (
@@ -871,7 +894,7 @@ function Game({ roomId }: { roomId: string }) {
           ) : null}
         </AnimatePresence>
 
-        {phase === "MEETING" && loaded ? <Meeting state={state} me={me} players={players} myId={myId} serverNow={serverNow} busy={busy} chat={chat} onVote={(t) => {
+        {phase === "MEETING" && loaded ? <Meeting state={state} me={me} players={players} myId={myId} serverNow={serverNow} busy={busy} chat={chat} talking={talkingIds} voiceState={isTable(roomId) ? tableVoice.state : voice ? "on" : "off"} onVote={(t) => {
           sfx("vote");
           void run(() => gaddarApi.vote(roomId, t));
         }} onSay={(text) => publish(gaddarChatDest(roomId), { text })} onPass={() => act("pass")} /> : null}
@@ -957,7 +980,7 @@ function Joystick({ stick }: { stick: React.MutableRefObject<{ x: number; y: num
 
 /* ---------------- Sarpanch ki baithak ---------------- */
 
-function Meeting({ state, me, players, myId, serverNow, busy, chat, onVote, onSay, onPass }: { state: GaddarState; me: GaddarMe | undefined; players: GaddarPlayer[]; myId: string; serverNow: number; busy: boolean; chat: GaddarChat[]; onVote: (target: string | null) => void; onSay: (text: string) => void; onPass: () => void }) {
+function Meeting({ state, me, players, myId, serverNow, busy, chat, talking, voiceState, onVote, onSay, onPass }: { state: GaddarState; me: GaddarMe | undefined; players: GaddarPlayer[]; myId: string; serverNow: number; busy: boolean; chat: GaddarChat[]; talking: string[]; voiceState: "off" | "connecting" | "on" | "error"; onVote: (target: string | null) => void; onSay: (text: string) => void; onPass: () => void }) {
   const m = state.meeting;
   const result = m?.result;
   const talk = m?.stage === "TALK" && !result;
@@ -969,6 +992,11 @@ function Meeting({ state, me, players, myId, serverNow, busy, chat, onVote, onSa
   const speaker = m?.speaker ? byId.get(m.speaker) : undefined;
   const mySpeak = talk && m?.speaker === myId && alive;
   const [draft, setDraft] = useState("");
+  const [typing, setTyping] = useState(false);
+  // The turn ended: put the keyboard away
+  useEffect(() => {
+    if (!mySpeak) setTyping(false);
+  }, [mySpeak]);
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
@@ -997,11 +1025,32 @@ function Meeting({ state, me, players, myId, serverNow, busy, chat, onVote, onSa
   const order = (m?.turns ?? []).map((id) => byId.get(id)).filter((p): p is GaddarPlayer => !!p);
   return (
     <div className="absolute inset-0 z-30 flex flex-col bg-[radial-gradient(120%_80%_at_50%_0%,#5a3414_0%,#2a1a0c_55%,#120c08_100%)]">
+      {typing && mySpeak && typeof document !== "undefined"
+        ? createPortal(
+            <TypeBar
+              value={draft}
+              onChange={setDraft}
+              onSend={() => {
+                say();
+                setTyping(false);
+              }}
+              onClose={() => setTyping(false)}
+              left={turnLeft}
+              last={chat.slice(-2)}
+            />,
+            document.body,
+          )
+        : null}
       <div className="flex items-center gap-2 px-4 pb-1.5 pt-2.5">
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-display text-[18px] font-extrabold text-gold">🛕 Sarpanch ki baithak</h2>
           <p className="truncate text-[11.5px] text-cream/75">{m?.why === "emergency" ? `${m.byName} ne baithak bulayi` : `${m?.byName ?? "Kisi"} ko laash mili`}. {result ? "Faisla ho gaya." : talk ? "Har ek ko 30 second milenge bolne ke liye, mic ke saath." : "Ab vote do!"}</p>
         </div>
+        {voiceState !== "off" ? (
+          <span className={`shrink-0 rounded-full px-2 py-1 text-[10.5px] font-bold ${voiceState === "on" ? "bg-[#3ddc84]/15 text-[#7dffb0]" : voiceState === "error" ? "bg-[#e2404a]/20 text-[#ff8a80]" : "bg-white/10 text-cream/70"}`}>
+            {voiceState === "on" ? "🔊 Voice on" : voiceState === "error" ? "Voice nahi juda" : "Voice jud rahi hai…"}
+          </span>
+        ) : null}
         <span className={`rounded-full px-3 py-1 font-display text-[15px] font-extrabold ${!talk && !result && left <= 5 ? "animate-pulse bg-[#e2404a] text-white" : "bg-black/40 text-cream"}`}>{left}s</span>
       </div>
 
@@ -1014,6 +1063,7 @@ function Meeting({ state, me, players, myId, serverNow, busy, chat, onVote, onSa
             return (
               <span key={p.id} className={`flex shrink-0 items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-[10.5px] font-bold ring-1 ${now ? "bg-gold text-ink ring-gold" : done ? "bg-white/5 text-cream/45 ring-white/10" : "bg-white/10 text-cream/80 ring-white/15"}`}>
                 <Face p={p} size={18} /> {p.id === myId ? "You" : p.name}
+                {talking.includes(p.id) ? <span aria-label="bol raha hai">🔊</span> : null}
               </span>
             );
           })}
@@ -1030,10 +1080,20 @@ function Meeting({ state, me, players, myId, serverNow, busy, chat, onVote, onSa
                   <circle cx="22" cy="22" r="20" stroke="rgba(255,255,255,0.12)" strokeWidth="3" fill="none" />
                   <circle cx="22" cy="22" r="20" stroke={turnLeft <= 5 ? "#ff6b6b" : "#e7bc72"} strokeWidth="3" fill="none" strokeLinecap="round" strokeDasharray={`${2 * Math.PI * 20}`} strokeDashoffset={`${2 * Math.PI * 20 * (1 - turnPct)}`} style={{ transition: "stroke-dashoffset 1s linear" }} />
                 </svg>
+                {talking.includes(speaker.id) ? <motion.span className="absolute inset-0.5 rounded-full ring-2 ring-[#3ddc84]" animate={{ scale: [1, 1.18, 1], opacity: [0.9, 0.3, 0.9] }} transition={{ duration: 0.9, repeat: Infinity }} aria-hidden /> : null}
                 <Face p={speaker} size={32} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-extrabold text-cream">{mySpeak ? "🎙️ Khud ko prove karo!" : `${speaker.name} bol raha hai`}</span>
+                <span className="flex items-center gap-1.5 truncate text-[13px] font-extrabold text-cream">
+                  {mySpeak ? "🎙️ Khud ko prove karo!" : `${speaker.name} bol raha hai`}
+                  {talking.includes(speaker.id) ? (
+                    <span className="flex h-3 items-end gap-[2px]" aria-hidden>
+                      {[0, 1, 2, 3].map((k) => (
+                        <motion.span key={k} className="w-[3px] rounded-full bg-[#3ddc84]" animate={{ height: [3, 12, 5, 10, 3] }} transition={{ duration: 0.8, repeat: Infinity, delay: k * 0.12 }} />
+                      ))}
+                    </span>
+                  ) : null}
+                </span>
                 <span className={`block text-[11px] font-bold ${turnLeft <= 5 ? "text-[#ff8a80]" : "text-gold"}`}>{mySpeak ? `Tumhare paas ${turnLeft} second hain, mic sabko sunai de raha hai` : `${turnLeft}s baaki · suno`}</span>
               </span>
               {mySpeak ? (
@@ -1058,19 +1118,13 @@ function Meeting({ state, me, players, myId, serverNow, busy, chat, onVote, onSa
               </motion.div>
             ))}
           </div>
-          {/* Only the speaker types; everyone else listens */}
+          {/* Only the speaker types; everyone else listens. Typing happens in a bar at the top of the real screen
+              (outside the turned game), so it stays upright and above the keyboard in landscape too */}
           {mySpeak ? (
             <div className="flex items-center gap-1.5 border-t border-white/10 p-1.5">
-              <input
-                value={draft}
-                maxLength={140}
-                autoFocus
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && say()}
-                placeholder="Apna faisla aur shak batao…"
-                aria-label="Message"
-                className="h-9 min-w-0 flex-1 rounded-full bg-white/10 px-3 text-[13px] text-cream placeholder:text-cream/40 focus:outline-none"
-              />
+              <button type="button" onClick={() => setTyping(true)} className="h-9 min-w-0 flex-1 truncate rounded-full bg-white/10 px-3 text-left text-[13px] text-cream/50">
+                {draft || "Apna faisla aur shak batao…"}
+              </button>
               <button type="button" disabled={!draft.trim()} onClick={say} aria-label="Send" className="grid h-9 w-9 place-items-center rounded-full bg-gold text-ink disabled:opacity-40">
                 <Send className="h-4 w-4" />
               </button>
@@ -1149,3 +1203,56 @@ function Meeting({ state, me, players, myId, serverNow, busy, chat, onVote, onSa
 
 /* ---------------- the end ---------------- */
 
+/**
+ * The baithak's typing bar: pinned to the top of what you can see (above the keyboard), always upright, even when the
+ * game is turned sideways with CSS on an upright phone or the phone itself is held sideways.
+ */
+function TypeBar({ value, onChange, onSend, onClose, left, last }: { value: string; onChange: (v: string) => void; onSend: () => void; onClose: () => void; left: number; last: GaddarChat[] }) {
+  const [top, setTop] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const f = () => setTop(vv.offsetTop);
+    f();
+    vv.addEventListener("resize", f);
+    vv.addEventListener("scroll", f);
+    return () => {
+      vv.removeEventListener("resize", f);
+      vv.removeEventListener("scroll", f);
+    };
+  }, []);
+  return (
+    <div className="fixed inset-x-0 z-[400] bg-[#1a120c]/97 px-3 pb-2 pt-[max(8px,env(safe-area-inset-top))] shadow-[0_10px_30px_rgba(0,0,0,0.6)] ring-1 ring-gold/30" style={{ top }}>
+      {last.length ? (
+        <div className="mb-1.5 space-y-0.5">
+          {last.map((c, i) => (
+            <p key={`${c.t}-${i}`} className="truncate text-[12px] text-cream/70">
+              <b style={{ color: GADDAR_COLORS[c.color % GADDAR_COLORS.length] }}>{c.name}:</b> {c.text}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      <div className="flex items-center gap-2">
+        <input
+          value={value}
+          maxLength={140}
+          autoFocus
+          enterKeyHint="send"
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") onSend();
+            if (e.key === "Escape") onClose();
+          }}
+          onBlur={() => window.setTimeout(onClose, 150)}
+          placeholder="Apna faisla aur shak batao…"
+          aria-label="Message"
+          className="h-11 min-w-0 flex-1 rounded-full bg-white/10 px-4 text-[16px] text-cream placeholder:text-cream/40 focus:outline-none focus:ring-2 focus:ring-gold/50"
+        />
+        <span className={`shrink-0 font-mono text-[12px] font-bold ${left <= 5 ? "text-[#ff8a80]" : "text-gold"}`}>{left}s</span>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onSend} disabled={!value.trim()} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold text-ink disabled:opacity-40">
+          <Send className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
