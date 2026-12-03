@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * Discover: three tabs.
+ * Discover: four tabs.
  *  - Notice: only the notices written from the Sarpanch account (Read more / Show less on long ones)
+ *  - Billboard: everyone who topped up today, Times Square style (BillboardFeed)
  *  - Moments: the Moments feed (a red dot while something new was posted since you last looked)
  *  - Parivar: the Parivar list and rankings
  */
@@ -13,10 +14,11 @@ import { momentsApi } from "@/lib/api/social";
 import { readToken } from "@/lib/auth/token";
 import { MomentsScreen } from "@/components/social/MomentsScreen";
 import { NoticeFeed } from "./NoticeFeed";
+import { BillboardFeed } from "./BillboardFeed";
 
 const ParivarTab = dynamic(() => import("@/components/parivar/ParivarServer").then((m) => () => <m.ParivarListScreen embedded />), { ssr: false });
 
-type DTab = "notice" | "moments" | "parivar";
+type DTab = "notice" | "billboard" | "moments" | "parivar";
 const TAB_KEY = "panchayat.discover.tab";
 const MOMENTS_SEEN_KEY = "panchayat-moments-seen";
 
@@ -57,6 +59,7 @@ function useMomentsDot(): [boolean, () => void] {
 
 const TABS: { key: DTab; label: string }[] = [
   { key: "notice", label: "Notice" },
+  { key: "billboard", label: "Billboard" },
   { key: "moments", label: "Moments" },
   { key: "parivar", label: "Parivar" },
 ];
@@ -67,7 +70,7 @@ export function DiscoverScreen() {
   useEffect(() => {
     try {
       const t = window.sessionStorage.getItem(TAB_KEY);
-      if (t === "moments" || t === "parivar") setTabState(t);
+      if (t === "moments" || t === "parivar" || t === "billboard") setTabState(t);
     } catch {
       /* private mode */
     }
@@ -91,11 +94,11 @@ export function DiscoverScreen() {
         <div className="flex h-14 items-center px-4">
           <h1 className="bg-gradient-to-r from-[#fff1c9] via-gold to-[#ffb37a] bg-clip-text font-display text-[26px] font-extrabold text-transparent">Discover</h1>
         </div>
-        <div role="tablist" aria-label="Discover" className="flex gap-6 px-4 pb-2">
+        <div role="tablist" aria-label="Discover" className="flex gap-5 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
           {TABS.map((t) => {
             const on = tab === t.key;
             return (
-              <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => pick(t.key)} className={`relative pb-2 font-display text-[16px] font-extrabold transition-colors ${on ? "text-cream" : "text-cream/45"}`}>
+              <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => pick(t.key)} className={`relative shrink-0 pb-2 font-display text-[16px] font-extrabold transition-colors ${on ? "text-cream" : "text-cream/45"}`}>
                 {t.label}
                 {t.key === "moments" && momentsDot ? <span className="absolute -right-2.5 top-1 h-2 w-2 rounded-full bg-coral" aria-label="new" /> : null}
                 {on ? <motion.span layoutId="discover-tab" className="absolute inset-x-1 bottom-0 h-[3px] rounded-full bg-gradient-to-r from-[#f6d899] to-coral" transition={{ type: "spring", stiffness: 500, damping: 36 }} /> : null}
@@ -108,6 +111,10 @@ export function DiscoverScreen() {
       {tab === "moments" ? (
         <div className="min-h-0 flex-1">
           <MomentsScreen embedded />
+        </div>
+      ) : tab === "billboard" ? (
+        <div className="app-scroll min-h-0 flex-1 pb-[calc(100px+var(--mini,0px)+var(--sb))]">
+          <BillboardFeed />
         </div>
       ) : tab === "parivar" ? (
         <div className="min-h-0 flex-1">
