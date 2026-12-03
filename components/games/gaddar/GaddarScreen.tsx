@@ -9,7 +9,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDownToLine, ArrowUpFromLine, BellRing, BookOpen, Cable, ChevronLeft, ChevronRight, Copy, Crown, Droplets, Flame, Hash, LightbulbOff, Loader2, LogOut, Megaphone, MessageSquareText, Plus, Send, Share2, Swords, Users, Wrench } from "lucide-react";
-import { publish, subscribe } from "@/lib/realtime/stomp";
+import { publish, subscribe, useOnReconnect } from "@/lib/realtime/stomp";
 import { GADDAR_COLORS, tableKey, GADDAR_ME_QUEUE, gaddarActDest, gaddarApi, gaddarChatDest, gaddarTables, gaddarTopic, readChat, readMe, readSnap, readState, type GaddarBundle, type GaddarChat, type GaddarEvent, type GaddarMap, type GaddarOpenTable, type GaddarMe, type GaddarPlayer, type GaddarSettings, type GaddarSnap, type GaddarState } from "@/lib/api/gaddar";
 import { useActiveVoice } from "@/lib/app/active-voice";
 import { useApp } from "@/lib/app/store";
@@ -286,6 +286,14 @@ function Game({ roomId }: { roomId: string }) {
     if (b.snap) snapRef.current = b.snap;
     if (b.chat.length) setChat(b.chat);
   }, []);
+
+  // Back after a dropped connection: take the whole game again (phase, votes, your role)
+  useOnReconnect(() => {
+    gaddarApi
+      .get(roomId)
+      .then(apply)
+      .catch(() => undefined);
+  });
 
   useEffect(() => {
     let off = false;

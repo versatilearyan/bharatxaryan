@@ -10,7 +10,7 @@ import { ChatInviteSheet } from "@/components/social/Invites";
 import { notify } from "@/lib/app/notify";
 import { useApp } from "@/lib/app/store";
 import { myUserIdFromToken } from "@/lib/auth/token";
-import { subscribe } from "@/lib/realtime/stomp";
+import { subscribe, useOnReconnect } from "@/lib/realtime/stomp";
 import { serverRoomAppId } from "@/lib/app/server-rooms";
 
 const COLORS = ["#ff5c7a", "#4fb3ff", "#ffd166", "#5ee6a5"];
@@ -90,6 +90,8 @@ export function JackarooScreen({ roomId }: { roomId?: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+  // Moves made while the connection was down were missed: load the game again
+  useOnReconnect(() => void load());
 
   // Live table and your own hand
   useEffect(() => {

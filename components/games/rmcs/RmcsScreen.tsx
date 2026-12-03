@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpen, ChevronLeft, Copy, Hash, Loader2, Mic, MicOff, Plus, Send, Share2, Users, X } from "lucide-react";
-import { subscribe } from "@/lib/realtime/stomp";
+import { subscribe, useOnReconnect } from "@/lib/realtime/stomp";
 import { myUserIdFromToken } from "@/lib/auth/token";
 import { useActiveVoice } from "@/lib/app/active-voice";
 import { useApp } from "@/lib/app/store";
@@ -210,6 +210,9 @@ function Table({ roomId }: { roomId: string }) {
       .then(apply)
       .catch((e) => setError(e instanceof Error && e.message ? e.message : "Table nahi khula."));
   }, [roomId, apply]);
+
+  // Back after a dropped connection: the table may have moved on
+  useOnReconnect(refresh);
 
   useEffect(() => {
     refresh();

@@ -18,7 +18,7 @@ import { notify } from "@/lib/app/notify";
 import { useActiveVoice } from "@/lib/app/active-voice";
 import { useApp } from "@/lib/app/store";
 import { myUserIdFromToken } from "@/lib/auth/token";
-import { subscribe } from "@/lib/realtime/stomp";
+import { subscribe, useOnReconnect } from "@/lib/realtime/stomp";
 import { Dice, LudoBoard, rotationFor } from "./LudoBoard";
 import { serverRoomAppId } from "@/lib/app/server-rooms";
 
@@ -89,6 +89,8 @@ function LudoTable({ roomId }: { roomId: string }) {
       setG(null);
     }
   }, [roomId, toast]);
+  // Moves made while the connection was down were missed: load the table again
+  useOnReconnect(() => void load());
 
   useEffect(() => {
     void load();

@@ -11,14 +11,19 @@
  *   Re-renders can subscribe and unsubscribe freely: subscriptions are counted
  *   here, so there's one connection and one STOMP subscription per destination
  *   callback.
- * - Reconnects after a dropped connection with capped exponential backoff
- *   (1 s, 2 s, 4 s … up to 30 s), immediately when the browser comes back
- *   online. A STOMP ERROR that looks like an auth refusal stops retrying until
+ * - Reconnects after a dropped connection: the first retry within about a
+ *   second, then capped exponential backoff (2 s, 4 s … up to 30 s). Right
+ *   away when the browser comes back online or the app comes back to the
+ *   front. Only a server restart (everyone drops at once) spreads the retries
+ *   wide. A STOMP ERROR that looks like an auth refusal stops retrying until
  *   the token changes.
- * - After a reconnect every subscription is made again.
+ * - Heartbeats every 10 s, and a connection with no frame for 25 s is treated
+ *   as dead when the app comes back to the front (phones kill sockets silently).
+ * - After a reconnect every subscription is made again, and useOnReconnect
+ *   callbacks run so screens can reload what they may have missed.
  */
 import { Client, type StompSubscription } from "@stomp/stompjs";
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { authHeader, readToken } from "@/lib/auth/token";
 import { freshToken } from "@/lib/api/client";
 import { CHAT_WS_URL_SETTING } from "@/lib/config";
@@ -34,6 +39,12 @@ let status: StompStatus = "idle";
 let attempts = 0;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
+/** When the last frame (message or heartbeat) arrived on the current connection. */
+let lastFrameAt = 0;
+/** Whether the server went away on purpose (restart, deploy): then every client drops at once. */
+let serverRestart = false;
+let everConnected = false;
+const reconnectListeners = new Set<() => void>();
 /** The token a STOMP auth refusal was for: no retries with it. */
 let refusedToken: string | null = null;
 const statusListeners = new Set<() => void>();
@@ -73,10 +84,12 @@ function stop() {
 
 function scheduleRetry() {
   if (retryTimer || subs.size === 0) return;
-  // Wide jitter on top of the backoff: after a server restart every open tab drops at once, and a
-  // narrow window just moves the reconnect stampede a second later. Spreading it over several
-  // seconds lets the backend pick up the reconnecting load gradually instead of all at once.
-  const delay = Math.min(30_000, 1000 * 2 ** attempts) + Math.floor(Math.random() * 14_000);
+  // A phone that lost its network comes back fast: the first retry within about a second, then a short
+  // backoff. After a server restart every open tab drops at once, so only then the retries are spread
+  // wide (a narrow window would just move the stampede a second later).
+  const base = attempts === 0 ? 300 : Math.min(30_000, 1000 * 2 ** attempts);
+  const jitter = serverRestart ? 14_000 : attempts === 0 ? 1_200 : Math.min(5_000, base / 4);
+  const delay = base + Math.floor(Math.random() * jitter);
   attempts += 1;
   setStatus("reconnecting");
   retryTimer = setTimeout(() => {
@@ -101,8 +114,9 @@ function ensure() {
     brokerURL: CHAT_WS_URL_SETTING,
     // Reconnects are handled here (backoff, auth refusal), not by the library
     reconnectDelay: 0,
-    heartbeatIncoming: 20_000,
-    heartbeatOutgoing: 20_000,
+    // 10 s (was 20 s): a socket the phone dropped silently is noticed in about 20 s instead of 40 s
+    heartbeatIncoming: 10_000,
+    heartbeatOutgoing: 10_000,
     debug: () => {},
     beforeConnect: async () => {
       // Renew an expiring access token first, so a reconnect after a long time still signs in
@@ -112,11 +126,20 @@ function ensure() {
     onConnect: () => {
       if (client !== c) return;
       attempts = 0;
+      serverRestart = false;
+      lastFrameAt = Date.now();
+      // Every frame (heartbeats too) proves the connection is alive
+      (c.webSocket as unknown as WebSocket | undefined)?.addEventListener?.("message", () => {
+        lastFrameAt = Date.now();
+      });
       setStatus("connected");
       for (const e of subs.values()) {
         e.sub = undefined;
         attach(e);
       }
+      // Changes sent while the connection was down were missed: let screens load them again
+      if (everConnected) reconnectListeners.forEach((l) => l());
+      everConnected = true;
     },
     onStompError: (frame) => {
       if (client !== c) return;
@@ -128,8 +151,10 @@ function ensure() {
         if (dev) console.warn("[STOMP] The server refused the connection (sign-in). Not retrying until you sign in again.");
       }
     },
-    onWebSocketClose: () => {
+    onWebSocketClose: (ev) => {
       if (client !== c) return;
+      // 1001 going away / 1012 service restart: the server restarted, everyone reconnects at once
+      serverRestart = ev?.code === 1001 || ev?.code === 1012 || ev?.code === 1013;
       // Dropped: start over with a new client after a pause
       client = null;
       for (const e of subs.values()) e.sub = undefined;
@@ -142,15 +167,52 @@ function ensure() {
   c.activate();
 }
 
+/** Reconnect now: skip any waiting retry, and drop a connection that has gone quiet (dead socket). */
+function wakeUp() {
+  if (subs.size === 0) return;
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    attempts = 0;
+    ensure();
+    return;
+  }
+  if (!client) {
+    ensure();
+    return;
+  }
+  // No frame for 2.5 heartbeats: the phone killed the socket while the app was in the background
+  if (client?.connected && Date.now() - lastFrameAt > 25_000) {
+    const c = client;
+    client = null;
+    for (const e of subs.values()) e.sub = undefined;
+    void c.deactivate();
+    attempts = 0;
+    ensure();
+  }
+}
+
 if (typeof window !== "undefined") {
-  window.addEventListener("online", () => {
-    if (retryTimer) {
-      clearTimeout(retryTimer);
-      retryTimer = null;
-      attempts = 0;
-      ensure();
-    }
+  window.addEventListener("online", wakeUp);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") wakeUp();
   });
+}
+
+/**
+ * Runs `cb` each time the realtime connection comes back after a drop (not on the first connect), so a
+ * screen can reload state it may have missed while it was down.
+ */
+export function useOnReconnect(cb: () => void) {
+  const ref = useRef(cb);
+  ref.current = cb;
+  useEffect(() => {
+    const l = () => ref.current();
+    reconnectListeners.add(l);
+    return () => {
+      reconnectListeners.delete(l);
+    };
+  }, []);
 }
 
 /**
