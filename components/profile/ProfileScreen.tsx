@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, ChevronRight, Crown, Download, Eye, FileText, Gift, Sparkles, Info, MessageCircle, Pencil, RotateCw, LogOut, Gamepad2, Settings, Shield, Smartphone, Trash2, Volume2 } from "lucide-react";
 import { ProfileCard } from "@/components/profile/ProfileCard";
+import { api } from "@/lib/api/client";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DeleteAccountSheet } from "@/components/profile/DeleteAccountSheet";
 import { setNotifyPrefs, useNotifyPrefs, notify as ping } from "@/lib/app/notify";
@@ -30,6 +31,14 @@ export function ProfileScreen() {
   const myServerId = session ? myUserIdFromToken() : null;
   const native = useIsNativeApp();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // "Delete my account" shows only while the admin has it switched on (admin panel → Referrals → Fake accounts)
+  const [canDelete, setCanDelete] = useState(false);
+  useEffect(() => {
+    if (!session) return;
+    api<{ canDelete?: boolean }>("/api/v1/users/me/account", { auth: true })
+      .then((r) => setCanDelete(r?.canDelete === true))
+      .catch(() => setCanDelete(false));
+  }, [session]);
   const [notify, setNotify] = useState(true);
   const [sounds, setSounds] = useState(true);
   const alerts = useNotifyPrefs();
@@ -239,7 +248,7 @@ export function ProfileScreen() {
           </Group>
           <Group title="Account">
             <Row icon={<LogOut className="h-4.5 w-4.5" />} label="Log out" danger onClick={signOut} />
-            {session && native ? <Row icon={<Trash2 className="h-4.5 w-4.5" />} label="Delete my account" danger onClick={() => setDeleteOpen(true)} /> : null}
+            {session && native && canDelete ? <Row icon={<Trash2 className="h-4.5 w-4.5" />} label="Delete my account" danger onClick={() => setDeleteOpen(true)} /> : null}
           </Group>
         </div>
       </BottomSheet>

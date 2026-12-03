@@ -9,15 +9,24 @@ const H = ({ children }: { children: string }) => <h2 className="pt-4 font-displ
 export default function DeleteAccountPage() {
   return (
     <InfoPage title="Delete your Panchayat account">
-      <p>You can delete your Panchayat account yourself, in the app or on the website. It takes less than a minute.</p>
+      <p>You can ask us to delete your Panchayat account at any time. When the option is switched on in the app, you can also do it yourself.</p>
 
-      <H>How to delete it</H>
+      <H>In the app (when available)</H>
       <ol className="list-decimal space-y-1.5 pl-6">
         <li>Open Panchayat and sign in to the account you want to delete.</li>
         <li>Go to the Profile tab.</li>
         <li>Scroll down to Settings and tap &quot;Delete my account&quot;.</li>
         <li>Type DELETE and confirm.</li>
       </ol>
+
+      <H>By request</H>
+      <p>
+        Send us a request from the{" "}
+        <Link href="/contact" className="text-gold underline-offset-4 hover:underline">
+          Contact page
+        </Link>{" "}
+        with your Panchayat ID. We confirm it is your account, delete it and let you know.
+      </p>
 
       <H>What happens</H>
       <ul className="list-disc space-y-1.5 pl-6">
@@ -27,14 +36,6 @@ export default function DeleteAccountPage() {
         <li>Gifts and messages you sent stay in other people&apos;s history, without your name. Wallet and payment records may be kept for as long as the law or fraud prevention needs.</li>
       </ul>
 
-      <H>Can&apos;t sign in?</H>
-      <p>
-        If you can&apos;t open the app, ask us to delete the account from the{" "}
-        <Link href="/contact" className="text-gold underline-offset-4 hover:underline">
-          Contact page
-        </Link>
-        . We will confirm it is your account first.
-      </p>
     </InfoPage>
   );
 }

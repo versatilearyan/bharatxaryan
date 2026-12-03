@@ -7,9 +7,9 @@
  * time on some days, their own voice room, time in that room); the server
  * checks and pays. A person who joined with someone's link sees their own tasks.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle2, Circle, Clock, Copy, Gift, Share2, Users } from "lucide-react";
+import { CheckCircle2, Circle, Clock, Copy, Gift, Mic, Radio, Share2, Smartphone, UserPlus, Users } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApp } from "@/lib/app/store";
 import { Coin, ScreenHeader } from "@/components/ui/kit";
@@ -118,6 +118,20 @@ export function ReferScreen() {
   const gift = d?.welcomeGift ?? 0;
   const on = d?.enabled !== false && reward > 0;
   const text = d ? `Namaste! 🙏 Join me on Panchayat: voice rooms, games, gifts and more.${gift > 0 ? ` Use my link and get a ${coinText(gift)}-coin welcome red packet 🧧` : " Use my link to join."}\n${d.link}` : "";
+  const howSteps: { icon: ReactNode; title: string; sub?: string; reward?: boolean }[] = [
+    { icon: <Share2 className="h-[18px] w-[18px]" />, title: "Share your link", sub: "On WhatsApp or anywhere" },
+    { icon: <UserPlus className="h-[18px] w-[18px]" />, title: "Your friend joins", sub: gift > 0 ? `Signs up with your link and gets a ${coinText(gift)}-coin welcome red packet 🧧` : "Signs up with your link and sets up their profile" },
+    ...(on && withTasks && t
+      ? [
+          ...(t.activeDays > 0 ? [{ icon: <Smartphone className="h-[18px] w-[18px]" />, title: `Active ${hrs(t.activeMinutes)} a day`, sub: `Uses Panchayat ${hrs(t.activeMinutes)} a day on ${t.activeDays} days` }] : []),
+          { icon: <Mic className="h-[18px] w-[18px]" />, title: "Makes their own voice room", sub: "Creates a room from the Rooms tab" },
+          ...(t.roomDays > 0 ? [{ icon: <Radio className="h-[18px] w-[18px]" />, title: `${hrs(t.roomMinutes)} a day in their room`, sub: `Keeps their room live and stays in it ${hrs(t.roomMinutes)} a day on ${t.roomDays} days` }] : []),
+        ]
+      : []),
+    on
+      ? { icon: <Gift className="h-[18px] w-[18px]" />, title: `You get ${coinText(reward)} coins`, sub: withTasks ? "Added to your wallet as soon as your friend finishes. No limit on friends!" : "Added to your wallet right away. No limit on friends!", reward: true }
+      : { icon: <Gift className="h-[18px] w-[18px]" />, title: "They join the fun", sub: "Rewards for invites are paused right now", reward: true },
+  ];
   const copy = async () => {
     if (!d) return;
     try {
@@ -228,25 +242,32 @@ export function ReferScreen() {
       </div>
 
       <h2 className="mx-5 mt-6 font-display text-[17px] font-bold text-cream">How it works</h2>
-      <ol className="mx-4 mt-2 space-y-2">
-        {[
-          "Share your link on WhatsApp or anywhere",
-          "Your friend signs up and sets up their profile",
-          ...(on && withTasks && t
-            ? [
-                `In ${t.deadlineDays} days your friend: ${[t.activeDays > 0 ? `is active ${hrs(t.activeMinutes)} a day on ${t.activeDays} days` : "", "makes their own voice room", t.roomDays > 0 ? `stays ${hrs(t.roomMinutes)} a day in their room on ${t.roomDays} days` : ""].filter(Boolean).join(", ")}`,
-              ]
-            : []),
-          on
-            ? `You get ${coinText(reward)} coins${gift > 0 ? `, and they get a ${coinText(gift)}-coin welcome red packet 🧧` : ""}`
-            : gift > 0
-              ? `They get a ${coinText(gift)}-coin welcome red packet 🧧`
-              : "They join the fun",
-        ].map((line, i) => (
-          <li key={line} className="flex items-center gap-3 rounded-2xl bg-black/25 px-3 py-2.5 ring-1 ring-gold/10">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold font-display text-[13px] font-extrabold text-ink">{i + 1}</span>
-            <span className="text-[13px] text-cream/85">{line}</span>
-          </li>
+      {on && withTasks && t ? <p className="mx-5 mt-0.5 text-[12px] text-muted">Your friend has {t.deadlineDays} days to finish the steps. Coins come the moment the last one is done.</p> : null}
+      <ol className="relative mx-4 mt-3">
+        {howSteps.map((st, i) => (
+          <motion.li
+            key={st.title}
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.05 * i }}
+            className="relative flex gap-3 pb-3 last:pb-0"
+          >
+            {/* the line joining the steps */}
+            {i < howSteps.length - 1 ? <span className="absolute left-[19px] top-10 bottom-0 w-[2px] bg-gradient-to-b from-gold/50 to-gold/10" aria-hidden /> : null}
+            <span
+              className={`relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-full ring-1 ${
+                st.reward ? "bg-gradient-to-b from-[#ffd36b] to-[#e39b2d] text-ink ring-gold shadow-[0_6px_20px_-6px_rgba(255,190,80,0.8)]" : "bg-[#2a1a26] text-gold ring-gold/30"
+              }`}
+            >
+              {st.icon}
+            </span>
+            <div className={`min-w-0 flex-1 rounded-2xl px-3 py-2.5 ring-1 ${st.reward ? "bg-gold/10 ring-gold/30" : "bg-black/25 ring-gold/10"}`}>
+              <p className="flex items-center gap-1.5 text-[13.5px] font-bold text-cream">
+                <span className="text-[11px] font-extrabold text-gold/80">STEP {i + 1}</span> {st.title}
+              </p>
+              {st.sub ? <p className="mt-0.5 text-[12px] leading-snug text-cream/65">{st.sub}</p> : null}
+            </div>
+          </motion.li>
         ))}
       </ol>
 

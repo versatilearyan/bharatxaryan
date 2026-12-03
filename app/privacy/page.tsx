@@ -83,7 +83,7 @@ export default function PrivacyPage() {
         <li>Payment and wallet records: for as long as Indian tax and accounting law requires (generally up to 8 years).</li>
         <li>Security and fraud logs: up to 180 days, longer if needed to investigate abuse.</li>
         <li>
-          You can delete your account in the app (Profile → &quot;Delete my account&quot;); see <L href="/delete-account">how to delete your account</L>.
+          You can delete your account in the app when that option is on (Profile → &quot;Delete my account&quot;), or ask us from the Contact page; see <L href="/delete-account">how to delete your account</L>.
         </li>
       </ul>
 

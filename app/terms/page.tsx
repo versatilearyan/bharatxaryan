@@ -36,7 +36,7 @@ export default function TermsPage() {
         <li>You are responsible for everything that happens under your account. Tell us at once at {LEGAL.email} if you think someone else is using it.</li>
         <li>One person may hold one personal account. Creating accounts to abuse rewards, gifts or offers is not allowed.</li>
         <li>
-          You can delete your account at any time from the app (<L href="/delete-account">how to delete your account</L>).
+          You can ask us to delete your account at any time, or do it in the app when that option is on (<L href="/delete-account">how to delete your account</L>).
         </li>
       </ul>
 
