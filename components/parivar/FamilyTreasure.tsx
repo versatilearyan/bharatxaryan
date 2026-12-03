@@ -653,7 +653,7 @@ export function TreasureSheet({ p, open, onClose, onChanged }: Props) {
               [
                 ["ALL", "Distribute to All Members", "Every member gets a lucky share. Some get more than others."],
                 ["TARGET", "Send to a particular member", "That one member receives the whole chest."],
-                ["MULTIPLE", "Send to a few members", "Pick 2 or more members; only they share the chest."],
+                ["MULTIPLE", "Send to a few members", "Pick any members (1, 4, 10, 20…); only they share the chest."],
                 ["TAKE_ALL", "Take All", "You keep the whole chest for yourself."],
               ] as const
             ).map(([k, title, sub]) => (
@@ -715,10 +715,10 @@ export function TreasureSheet({ p, open, onClose, onChanged }: Props) {
                 })}
               </ul>
             ) : null}
-            {mode === "MULTIPLE" && selected.length > 0 ? <p className="mt-1.5 px-1 text-[11px] text-muted">{selected.length} chosen · at least 2 needed</p> : null}
+            {mode === "MULTIPLE" && selected.length > 0 ? <p className="mt-1.5 px-1 text-[11px] text-muted">{selected.length} chosen</p> : null}
             <Btn
               className="mt-4 w-full"
-              disabled={busy !== null || (mode === "TARGET" && !target) || (mode === "MULTIPLE" && selected.length < 2)}
+              disabled={busy !== null || (mode === "TARGET" && !target) || (mode === "MULTIPLE" && selected.length < 1)}
               onClick={() =>
                 void run("send", async () => {
                   const r = await treasureApi.send(p.id, chestOf.id, mode, mode === "TARGET" ? target : undefined, mode === "MULTIPLE" ? selected : undefined);
