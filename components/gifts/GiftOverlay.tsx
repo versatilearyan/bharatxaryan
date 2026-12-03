@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { GiftArt } from "@/components/art/GiftArt";
-import { SvgaAnim, preloadSvga } from "@/components/effects/SvgaAnim";
+import { SvgaAnim, preloadSvga, releaseVideo } from "@/components/effects/SvgaAnim";
 import { giftById, giftsOnSale } from "@/lib/app/data";
 import { Coin } from "@/components/ui/kit";
 import { COMBO_MS, useApp, type GiftCombo, type GiftFx } from "@/lib/app/store";
@@ -330,6 +330,17 @@ function VideoGift({ fx, onDone }: { fx: GiftFx; onDone: () => void }) {
   const reduce = useReducedMotion();
   const [muted, setMuted] = useState(false);
 
+  // Gone from the screen: free the video's memory at once (iPhone Safari keeps it otherwise)
+  const srcNow = g.video?.src ?? "";
+  const srcRef = useRef(srcNow);
+  srcRef.current = srcNow;
+  useEffect(() => {
+    const v = ref.current;
+    // A remount of the same element (React development mode) puts the source back
+    if (v && !v.getAttribute("src") && srcRef.current) v.src = srcRef.current;
+    return () => releaseVideo(v);
+  }, []);
+
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
@@ -474,8 +485,9 @@ function GiftWarmup() {
     const list = giftsOnSale()
       .filter((g) => g.svga?.src)
       .sort((a, b) => b.cost - a.cost)
-      // weaker phones keep fewer parsed animations in memory
-      .slice(0, isLite() ? 4 : 8)
+      // These are the biggest, full-screen gifts, kept decoded in memory until sent: light pages (weak phones, the app,
+      // iPhones) keep only the top 2; the rest load when sent, a moment later
+      .slice(0, isLite() ? 2 : 8)
       .map((g) => g.svga!.src);
     const idle = (f: () => void) => ((window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 400)))(f, { timeout: 3000 });
     const next = (i: number) => {

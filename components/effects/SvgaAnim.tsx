@@ -285,12 +285,38 @@ export function SvgaAnim(props: { src: string; loop?: number; className?: string
   return <SvgaCanvas {...props} />;
 }
 
+/** iPhone Safari keeps a removed video's decoder and frames in memory until the source is cleared: clear it. */
+export function releaseVideo(v: HTMLVideoElement | null) {
+  if (!v) return;
+  try {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+  } catch {
+    /* already gone */
+  }
+}
+
 /** An MP4 effect: muted (sound plays separately), inline, looping when `loop` is 0. */
 function Mp4Anim({ src, loop = 0, className = "", style, onEnd, onReady, onError }: { src: string; loop?: number; className?: string; style?: CSSProperties; onEnd?: () => void; onReady?: () => void; onError?: () => void }) {
   const [failed, setFailed] = useState(false);
+  const vref = useRef<HTMLVideoElement>(null);
+  const srcRef = useRef(src);
+  srcRef.current = src;
+  // Only when the video leaves the page: on a new src React has already set it before cleanups run. A remount of the
+  // same element (React development mode does this on purpose) puts the source back
+  useEffect(() => {
+    const v = vref.current;
+    if (v && !v.getAttribute("src")) {
+      v.src = srcRef.current;
+      void v.play().catch(() => undefined);
+    }
+    return () => releaseVideo(v);
+  }, []);
   if (failed) return null;
   return (
     <video
+      ref={vref}
       src={src}
       className={`object-contain ${className}`}
       style={style}
