@@ -20,7 +20,7 @@ export function useNewbieRooms(): NewbieRoom[] {
         .catch(() => undefined);
     };
     load();
-    const t = window.setInterval(load, 15_000);
+    const t = window.setInterval(() => document.visibilityState !== "hidden" && load(), 15_000);
     return () => {
       live = false;
       window.clearInterval(t);

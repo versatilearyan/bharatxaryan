@@ -33,7 +33,8 @@ export function useAppStatus() {
       }
     };
     void check();
-    timer.current = window.setInterval(() => void check(), 15_000);
+    // Not while the app is in the background (the next check after it comes back is at most 15 s away)
+    timer.current = window.setInterval(() => document.visibilityState !== "hidden" && void check(), 15_000);
     return () => {
       live = false;
       if (timer.current) window.clearInterval(timer.current);

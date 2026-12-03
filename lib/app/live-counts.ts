@@ -35,7 +35,8 @@ export function useLiveCounts(): Record<string, number> | null {
     users++;
     if (users === 1) {
       void load();
-      timer = window.setInterval(() => void load(), 15_000);
+      // Not while the app is in the background: nobody is looking, and it keeps the phone and server busy
+      timer = window.setInterval(() => document.visibilityState !== "hidden" && void load(), 15_000);
     }
     return () => {
       users--;

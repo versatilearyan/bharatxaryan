@@ -33,7 +33,7 @@ export function useGameLive(): LiveCounts | null {
         .catch(() => undefined);
     };
     load();
-    const i = window.setInterval(load, 20_000);
+    const i = window.setInterval(() => document.visibilityState !== "hidden" && load(), 20_000);
     return () => {
       off = true;
       window.clearInterval(i);
