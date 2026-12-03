@@ -20,9 +20,24 @@ export function preloadSvga(src: string) {
   return load(src);
 }
 
+/**
+ * How many parsed files stay in memory. A parsed SVGA holds every picture of the animation decoded, so a few big
+ * gifts or VIP frames take tens of MB each; kept forever, a long evening of gifts filled the phone's memory until
+ * Android killed the page (in the app: the whole app closed). Only the most recently used ones stay now; an
+ * animation still on screen keeps its own copy, so nothing visible disappears.
+ */
+function cacheLimit() {
+  const lite = typeof document !== "undefined" && document.documentElement.hasAttribute("data-lite");
+  return lite ? 8 : 20;
+}
+
 async function load(src: string) {
   let p = cache.get(src);
-  if (!p) {
+  if (p) {
+    // Most recently used goes to the end, so the oldest is first in line to be dropped
+    cache.delete(src);
+    cache.set(src, p);
+  } else {
     p = queue.then(() =>
       import("svga").then(({ Parser }) => {
         parser ??= new Parser();
@@ -32,6 +47,10 @@ async function load(src: string) {
     queue = p.catch(() => undefined);
     p.catch(() => cache.delete(src));
     cache.set(src, p);
+    while (cache.size > cacheLimit()) {
+      const oldest = cache.keys().next().value as string;
+      cache.delete(oldest);
+    }
   }
   return p;
 }
