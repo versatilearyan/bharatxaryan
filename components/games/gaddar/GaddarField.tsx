@@ -4,11 +4,13 @@
  * The village, drawn on a canvas. The server owns the game; this draws what it says and walks your own villager at once
  * (the same speed and walls as the server), so the controls feel instant. Other people are smoothed toward the latest
  * position the server sent. Controls: a joystick (touch), W A S D or the arrow keys.
- * The still parts of the map (ground, buildings, trees) are drawn once into a picture and only copied each frame.
+ * The village is drawn in 3D (village3d.ts): the flat ground once into one picture, every building / tree once into
+ * its own picture; each frame only copies them, sorted with the people so everyone walks behind and in front of things.
  */
 import { useEffect, useRef } from "react";
 import { publish } from "@/lib/realtime/stomp";
 import { SUIT_COLORS, drawAcc, drawHat } from "./looks";
+import { buildSprites, covers, drawGround, type Sprite } from "./village3d";
 import { GADDAR_COLORS, gaddarMoveDest, type GaddarMap, type GaddarMe, type GaddarPlayer, type GaddarSnap, type GaddarTaskKind } from "@/lib/api/gaddar";
 
 export type FieldControls = { work: boolean };
@@ -123,8 +125,10 @@ export function GaddarField({ roomId, map, myId, players, me, snapRef, controls,
     const lctx = layer.getContext("2d");
     if (lctx) {
       lctx.scale(LAYER, LAYER);
-      drawStill(lctx, map);
+      drawGround(lctx, map);
     }
+    // Lite phones keep the tall things at a lower resolution (less memory)
+    const sprites = buildSprites(map, lite ? 1 : LAYER);
     window.setTimeout(() => readyRef.current(), 50);
     resize();
     const ro = new ResizeObserver(resize);
@@ -212,7 +216,12 @@ export function GaddarField({ roomId, map, myId, players, me, snapRef, controls,
       if (now - sentAt > 66 && (Math.abs(dx - sent.dx) > 0.02 || Math.abs(dy - sent.dy) > 0.02 || wantWork !== sent.work || now - sentAt > 1000)) {
         sentAt = now;
         sent = { dx, dy, work: wantWork };
-        publish(gaddarMoveDest(roomId), { dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100, work: wantWork });
+        // Offline for a moment (reconnecting): keep drawing; the next send goes once the line is back
+        try {
+          publish(gaddarMoveDest(roomId), { dx: Math.round(dx * 100) / 100, dy: Math.round(dy * 100) / 100, work: wantWork });
+        } catch {
+          sentAt = now - 750; // try again in a quarter second
+        }
       }
 
       // Smooth the others
@@ -259,15 +268,26 @@ export function GaddarField({ roomId, map, myId, players, me, snapRef, controls,
         nearRef.current({ task: taskId !== 0, taskId, taskKind, body, chaupal, victim, vent: !!nearVent, fix });
       }
 
-      draw(ctx, cv, layer, m, plist, my, snap, pos, mine, myId, alive, inVent, effects.current, t);
+      draw(ctx, cv, layer, sprites, m, plist, my, snap, pos, mine, myId, alive, inVent, effects.current, t);
     };
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      // free the pictures at once (iPhones count canvas memory strictly)
+      for (const sp of sprites) {
+        sp.img.width = 0;
+        sp.img.height = 0;
+      }
+      layer.width = 0;
+      layer.height = 0;
       window.removeEventListener("keydown", kd);
       window.removeEventListener("keyup", ku);
-      publish(gaddarMoveDest(roomId), { dx: 0, dy: 0, work: false });
+      try {
+        publish(gaddarMoveDest(roomId), { dx: 0, dy: 0, work: false });
+      } catch {
+        /* offline: the server stops you on its own */
+      }
     };
   }, [roomId, map, myId, snapRef, controls, stick, effects]);
 
@@ -278,7 +298,7 @@ export function GaddarField({ roomId, map, myId, players, me, snapRef, controls,
 
 type PosMap = Map<string, { x: number; y: number; tx: number; ty: number; alive: boolean; moving: boolean; face: number }>;
 
-function draw(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, layer: HTMLCanvasElement, m: GaddarMap, plist: GaddarPlayer[], my: GaddarMe | undefined, snap: GaddarSnap | null, pos: PosMap, mine: { x: number; y: number; init: boolean }, myId: string, alive: boolean, inVent: boolean, effects: FieldEffect[], t: number) {
+function draw(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, layer: HTMLCanvasElement, sprites: Sprite[], m: GaddarMap, plist: GaddarPlayer[], my: GaddarMe | undefined, snap: GaddarSnap | null, pos: PosMap, mine: { x: number; y: number; init: boolean }, myId: string, alive: boolean, inVent: boolean, effects: FieldEffect[], t: number) {
   const W = cv.width, H = cv.height;
   // Show about 760 world pixels across, but never more than the map is tall (a tall phone zooms in a little)
   const scale = Math.max(W / VIEW_W, H / m.h);
@@ -295,34 +315,50 @@ function draw(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, layer: HTMLC
   const sab = snap?.sb;
   const lightsOut = sab?.[0] === "L";
 
-  // The Sarpanch's bell at the baithak spot
-  ctx.beginPath();
-  ctx.arc(m.meeting[0], m.meeting[1], 16 + Math.sin(t * 3) * 1.5, 0, Math.PI * 2);
-  ctx.fillStyle = "#e0b24a";
-  ctx.fill();
-  ctx.strokeStyle = "#7a5a10";
-  ctx.lineWidth = 4;
-  ctx.stroke();
-
-  // Vents (grates in the ground): everyone can see them
-  for (const v of m.vents) {
-    ctx.fillStyle = "#2a2a2e";
+  // The Sarpanch's bell at the baithak spot: a little wooden frame with a brass bell that swings
+  {
+    const [bx, by] = m.meeting;
+    const glow = ctx.createRadialGradient(bx, by, 4, bx, by, 46);
+    glow.addColorStop(0, `rgba(255,214,110,${0.35 + Math.sin(t * 3) * 0.1})`);
+    glow.addColorStop(1, "rgba(255,214,110,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(bx - 46, by - 46, 92, 92);
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath();
-    ctx.roundRect(v.x - 22, v.y - 14, 44, 28, 6);
+    ctx.ellipse(bx + 8, by + 6, 30, 9, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#6d6d75";
-    ctx.lineWidth = 2;
-    for (let i = -14; i <= 14; i += 7) {
-      ctx.beginPath();
-      ctx.moveTo(v.x - 16, v.y + i / 2);
-      ctx.lineTo(v.x + 16, v.y + i / 2);
-      ctx.stroke();
-    }
-    if (inVent && my?.vent && my.vent.id === v.id) {
-      ctx.strokeStyle = "#ff6b6b";
-      ctx.lineWidth = 4;
-      ctx.strokeRect(v.x - 26, v.y - 18, 52, 36);
-    }
+    ctx.fillStyle = "#6b4423";
+    ctx.fillRect(bx - 24, by - 52, 6, 54);
+    ctx.fillRect(bx + 18, by - 52, 6, 54);
+    ctx.fillStyle = "#8a5a32";
+    ctx.fillRect(bx - 28, by - 58, 56, 8);
+    ctx.save();
+    ctx.translate(bx, by - 50);
+    ctx.rotate(Math.sin(t * 2.4) * 0.18);
+    const bell = ctx.createLinearGradient(-14, 0, 14, 0);
+    bell.addColorStop(0, "#fff0b0");
+    bell.addColorStop(0.45, "#e0b24a");
+    bell.addColorStop(1, "#8a5a12");
+    ctx.fillStyle = bell;
+    ctx.beginPath();
+    ctx.moveTo(-5, 4);
+    ctx.quadraticCurveTo(-7, 14, -15, 28);
+    ctx.lineTo(15, 28);
+    ctx.quadraticCurveTo(7, 14, 5, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#7a5a10";
+    ctx.beginPath();
+    ctx.arc(0, 30, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // The vent you're hiding in (the grates themselves are part of the ground)
+  if (inVent && my?.vent) {
+    ctx.strokeStyle = "#ff6b6b";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(my.vent.x - 28, my.vent.y - 19, 56, 38);
   }
 
   // Sabotage fix points
@@ -398,21 +434,42 @@ function draw(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, layer: HTMLC
     ctx.restore();
   }
 
-  // People, back to front
+  // People and everything tall, back to front: whoever stands lower on the map is drawn later (in front)
   const isGaddar = my?.role === "GADDAR";
   const vision = isGaddar ? 340 : lightsOut ? 85 : 260;
-  const list = [...pos.entries()]
-    .map(([id, p]) => ({ id, p, info: plist.find((q) => q.id === id) }))
-    .filter((e) => e.info && !e.info.gone)
-    .sort((a, b) => a.p.y - b.p.y);
-  for (const { id, p, info } of list) {
+  type Item = { y: number; sprite?: Sprite; person?: { id: string; p: PosMap extends Map<string, infer V> ? V : never; info: GaddarPlayer } };
+  const items: Item[] = [];
+  const vx0 = camX - 60, vx1 = camX + viewW + 60, vy0 = camY - 60, vy1 = camY + viewH + 60;
+  for (const sp of sprites) if (sp.x < vx1 && sp.x + sp.w > vx0 && sp.y < vy1 && sp.y + sp.h > vy0) items.push({ y: sp.baseY, sprite: sp });
+  const tags: { x: number; y: number; ghost: boolean; name: string; isMe: boolean; mate: boolean }[] = [];
+  for (const [id, p] of pos) {
+    const info = plist.find((q) => q.id === id);
+    if (!info || info.gone) continue;
     const isMe = id === myId;
-    const ghost = !p.alive;
     if (inVent && isMe) continue;
-    if (ghost && alive) continue; // the living can't see ghosts
+    if (!p.alive && alive) continue; // the living can't see ghosts
     if (!isMe && alive && Math.hypot(p.x - mine.x, p.y - mine.y) > vision + 30) continue;
-    drawVillager(ctx, p.x, p.y, GADDAR_COLORS[info!.color % GADDAR_COLORS.length], p.face, p.moving, t, ghost, info!.name, isMe, my?.mates.includes(id) ?? false, photoOf(info!.avatarUrl), info!.hat ?? 0, info!.suit ?? 0, info!.acc ?? 0);
+    items.push({ y: p.y + 18, person: { id, p, info } });
   }
+  items.sort((a, b) => a.y - b.y);
+  for (const it of items) {
+    if (it.sprite) {
+      const sp = it.sprite;
+      // You're behind it: see through it a little so you never lose yourself
+      const behind = mine.init && mine.y + 18 < sp.baseY && (covers(sp, mine.x, mine.y - 4) || covers(sp, mine.x, mine.y - 22));
+      if (behind) ctx.globalAlpha = 0.5;
+      ctx.drawImage(sp.img, sp.x, sp.y, sp.w, sp.h);
+      ctx.globalAlpha = 1;
+    } else if (it.person) {
+      const { id, p, info } = it.person;
+      const isMe = id === myId;
+      const mate = my?.mates.includes(id) ?? false;
+      drawVillager(ctx, p.x, p.y, GADDAR_COLORS[info.color % GADDAR_COLORS.length], p.face, p.moving, t, !p.alive, info.name, isMe, mate, photoOf(info.avatarUrl), info.hat ?? 0, info.suit ?? 0, info.acc ?? 0, false);
+      tags.push({ x: p.x, y: p.y, ghost: !p.alive, name: info.name, isMe, mate });
+    }
+  }
+  // Names on top of everything, so a roof never hides who is where
+  for (const tg of tags) drawTag(ctx, tg.x, tg.y, tg.name, tg.ghost, tg.isMe, tg.mate);
 
   // Puffs where a gaddaar went into or came out of a vent
   const nowMs = Date.now();
@@ -483,16 +540,20 @@ function draw(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, layer: HTMLC
   }
 }
 
-export function drawVillager(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, face: number, moving: boolean, t: number, ghost: boolean, name: string, isMe: boolean, mate: boolean, photo: HTMLImageElement | null, hat = 0, suit = 0, acc = 0) {
+export function drawVillager(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, face: number, moving: boolean, t: number, ghost: boolean, name: string, isMe: boolean, mate: boolean, photo: HTMLImageElement | null, hat = 0, suit = 0, acc = 0, tag = true) {
   ctx.save();
   ctx.globalAlpha = ghost ? 0.5 : 1;
   const bob = moving ? Math.sin(t * 14) * 2.5 : 0;
   ctx.translate(x, y + bob);
   ctx.lineJoin = "round";
-  // shadow and a soft glow in the player's colour
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  // a soft shadow falling to the bottom right (the same sun as the buildings), squashed while stepping
+  ctx.fillStyle = "rgba(0,0,0,0.22)";
   ctx.beginPath();
-  ctx.ellipse(0, 21, 17, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(6, 22 - bob, 20 - Math.abs(bob), 6.5, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath();
+  ctx.ellipse(0, 21 - bob, 13, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
   if (isMe) {
     ctx.fillStyle = `${color}33`;
@@ -500,11 +561,21 @@ export function drawVillager(ctx: CanvasRenderingContext2D, x: number, y: number
     ctx.ellipse(0, 20, 24, 9, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  // legs
-  ctx.fillStyle = "#2a1a12";
+  // legs (rounded, lit from the left) and little juttis
   const step = moving ? Math.sin(t * 14) * 4 : 0;
-  ctx.fillRect(-9, 10, 7, 12 + step);
-  ctx.fillRect(2, 10, 7, 12 - step);
+  for (const [lx, lh] of [[-9, 12 + step], [2, 12 - step]] as const) {
+    const lg = ctx.createLinearGradient(lx, 0, lx + 7, 0);
+    lg.addColorStop(0, "#4a3226");
+    lg.addColorStop(1, "#1e120c");
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.roundRect(lx, 10, 7, lh, 3);
+    ctx.fill();
+    ctx.fillStyle = "#8a3b1a";
+    ctx.beginPath();
+    ctx.ellipse(lx + 3.5 + face * 1.5, 10 + lh, 5, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // kurta
   ctx.lineWidth = 2.6;
   ctx.strokeStyle = "rgba(20,8,30,0.85)";
@@ -524,11 +595,27 @@ export function drawVillager(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.beginPath();
   ctx.roundRect(-16, -12, 32, 31, 11);
   ctx.fill();
-  // head: the player's own picture when there is one
+  // a rim of light on the left edge and a shine on the shoulder: reads as a rounded body
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(0, -19, 13, 0, Math.PI * 2);
-  ctx.fillStyle = "#f2c9a0";
+  ctx.moveTo(-14, 14);
+  ctx.quadraticCurveTo(-16, -6, -8, -11);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.32)";
+  ctx.beginPath();
+  ctx.ellipse(-7, -6, 5, 2.6, -0.5, 0, Math.PI * 2);
   ctx.fill();
+  // head: the player's own picture when there is one
+  {
+    const hg = ctx.createRadialGradient(-4, -24, 2, 0, -19, 14);
+    hg.addColorStop(0, "#ffe2c2");
+    hg.addColorStop(1, "#d9a47a");
+    ctx.beginPath();
+    ctx.arc(0, -19, 13, 0, Math.PI * 2);
+    ctx.fillStyle = hg;
+    ctx.fill();
+  }
   if (photo) {
     ctx.save();
     ctx.beginPath();
@@ -551,7 +638,12 @@ export function drawVillager(ctx: CanvasRenderingContext2D, x: number, y: number
   drawAcc(ctx, acc);
   drawHat(ctx, hat, color);
   ctx.restore();
-  // name tag: a little glass pill
+  if (tag) drawTag(ctx, x, y, name, ghost, isMe, mate);
+}
+
+/** A name tag: a little glass pill above the head. */
+function drawTag(ctx: CanvasRenderingContext2D, x: number, y: number, name: string, ghost: boolean, isMe: boolean, mate: boolean) {
+  if (!name) return;
   ctx.save();
   ctx.globalAlpha = ghost ? 0.6 : 1;
   ctx.font = "bold 12px sans-serif";
@@ -568,188 +660,4 @@ export function drawVillager(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.fillStyle = isMe ? "#ffe08a" : "#fff";
   ctx.fillText(label, x, y - 49.5);
   ctx.restore();
-}
-
-/** The parts of the map that never move: ground, paths, floors, buildings, trees and furniture. */
-function drawStill(ctx: CanvasRenderingContext2D, m: GaddarMap) {
-  ctx.fillStyle = m.ground;
-  ctx.fillRect(0, 0, m.w, m.h);
-  ctx.fillStyle = "rgba(255,255,255,0.035)";
-  for (let gx = 0; gx < m.w; gx += 80) for (let gy = 0; gy < m.h; gy += 80) if (((gx + gy) / 80) % 2 === 0) ctx.fillRect(gx, gy, 80, 80);
-  for (const d of m.decor) {
-    if (d.t === "rect") {
-      ctx.fillStyle = d.c;
-      ctx.fillRect(d.x, d.y, d.w, d.h);
-    } else if (d.t === "circle") {
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.w, 0, Math.PI * 2);
-      ctx.fillStyle = d.c;
-      ctx.fill();
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = "rgba(0,0,0,0.18)";
-      ctx.stroke();
-    } else if (d.text) {
-      ctx.fillStyle = d.c;
-      ctx.font = "bold 26px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(d.text, d.x, d.y);
-    }
-  }
-  for (const w of m.walls) drawWall(ctx, w);
-}
-
-const BUILDING: Record<string, [string, string]> = {
-  haveli: ["#c2674a", "#7a2f22"],
-  mandir: ["#f1e3c8", "#e0782b"],
-  mandi: ["#d9a441", "#9c6a1b"],
-  ghar: ["#5b7aa3", "#33496b"],
-  tent: ["#e8b84a", "#c0392b"],
-  halwai: ["#f4d79b", "#b85c1c"],
-  circus: ["#d94a4a", "#6b1f1f"],
-  chai: ["#8d6e63", "#4e342e"],
-};
-
-function drawWall(ctx: CanvasRenderingContext2D, w: GaddarMap["walls"][number]) {
-  const k = w.kind;
-  const b = BUILDING[k];
-  // 2.5D: everything has a soft cast shadow, and boxes get a darker front face so they look like solid blocks
-  const round = k === "tree" || k === "kuan" || k === "fountain" || k === "wheel";
-  ctx.save();
-  ctx.fillStyle = "rgba(0,0,0,0.26)";
-  ctx.beginPath();
-  if (round) ctx.ellipse(w.x + w.w / 2 + 8, w.y + w.h / 2 + 14, w.w * 0.6, w.h * 0.5, 0, 0, Math.PI * 2);
-  else ctx.roundRect(w.x + 10, w.y + 14, w.w, w.h, 6);
-  ctx.fill();
-  if (!round && k !== "wall") {
-    const depth = b ? 22 : k === "pillar" ? 18 : 12;
-    ctx.fillStyle = "rgba(0,0,0,0.38)";
-    ctx.fillRect(w.x, w.y + w.h, w.w, depth);
-    ctx.fillStyle = "rgba(255,255,255,0.08)";
-    ctx.fillRect(w.x, w.y + w.h, w.w, 3);
-  } else if (k === "wall") {
-    ctx.fillStyle = "#241b15";
-    ctx.fillRect(w.x, w.y + w.h, w.w, 10);
-  }
-  ctx.restore();
-  if (b) {
-    ctx.fillStyle = b[0];
-    ctx.fillRect(w.x, w.y, w.w, w.h);
-    ctx.fillStyle = b[1];
-    ctx.fillRect(w.x - 8, w.y - 8, w.w + 16, 34);
-    if (k === "mandir") {
-      ctx.beginPath();
-      ctx.moveTo(w.x + w.w / 2 - 50, w.y - 8);
-      ctx.lineTo(w.x + w.w / 2, w.y - 60);
-      ctx.lineTo(w.x + w.w / 2 + 50, w.y - 8);
-      ctx.fillStyle = "#e0782b";
-      ctx.fill();
-    }
-    if (k === "tent" || k === "circus") {
-      ctx.fillStyle = "rgba(255,255,255,0.35)";
-      for (let i = 0; i < w.w; i += 40) ctx.fillRect(w.x + i, w.y, 20, w.h);
-    }
-    ctx.fillStyle = "rgba(0,0,0,0.18)";
-    ctx.fillRect(w.x + w.w / 2 - 24, w.y + w.h - 62, 48, 62);
-    if (w.label) {
-      ctx.fillStyle = "rgba(0,0,0,0.6)";
-      ctx.font = "bold 18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(w.label, w.x + w.w / 2, w.y + 56);
-    }
-    return;
-  }
-  switch (k) {
-    case "tree":
-      ctx.fillStyle = "#5b3a1e";
-      ctx.fillRect(w.x + w.w / 2 - 6, w.y + w.h / 2, 12, w.h / 2);
-      ctx.beginPath();
-      ctx.arc(w.x + w.w / 2, w.y + w.h / 2.4, w.w * 0.62, 0, Math.PI * 2);
-      ctx.fillStyle = "#2c6a2e";
-      ctx.fill();
-      break;
-    case "kuan":
-      ctx.beginPath();
-      ctx.arc(w.x + w.w / 2, w.y + w.h / 2, w.w / 2, 0, Math.PI * 2);
-      ctx.fillStyle = "#8c8f96";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(w.x + w.w / 2, w.y + w.h / 2, w.w / 2 - 10, 0, Math.PI * 2);
-      ctx.fillStyle = "#2b6db3";
-      ctx.fill();
-      break;
-    case "fountain":
-      ctx.beginPath();
-      ctx.arc(w.x + w.w / 2, w.y + w.h / 2, w.w / 2, 0, Math.PI * 2);
-      ctx.fillStyle = "#cfd3d8";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(w.x + w.w / 2, w.y + w.h / 2, w.w / 2 - 9, 0, Math.PI * 2);
-      ctx.fillStyle = "#4aa3e0";
-      ctx.fill();
-      break;
-    case "wheel": {
-      const cx = w.x + w.w / 2, cy = w.y + w.h / 2, r = w.w / 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = "#e0a93a";
-      ctx.fill();
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = "#8a4b12";
-      ctx.stroke();
-      ctx.lineWidth = 5;
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 11, 0, Math.PI * 2);
-        ctx.fillStyle = i % 2 ? "#d94a4a" : "#2e7dd9";
-        ctx.fill();
-      }
-      ctx.fillStyle = "rgba(0,0,0,0.6)";
-      ctx.font = "bold 18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(w.label ?? "", cx, cy + 6);
-      break;
-    }
-    case "pillar":
-      ctx.fillStyle = "#e8dcc4";
-      ctx.fillRect(w.x, w.y, w.w, w.h);
-      ctx.strokeStyle = "#8a7a5a";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(w.x, w.y, w.w, w.h);
-      break;
-    case "stall":
-      ctx.fillStyle = "#b0603a";
-      ctx.fillRect(w.x, w.y, w.w, w.h);
-      ctx.fillStyle = "#e8c34a";
-      for (let i = 0; i < w.w; i += 22) ctx.fillRect(w.x + i, w.y, 11, 18);
-      ctx.fillStyle = "#d94a4a";
-      for (let i = 11; i < w.w; i += 22) ctx.fillRect(w.x + i, w.y, 11, 18);
-      break;
-    case "wall":
-      ctx.fillStyle = "#3b2f26";
-      ctx.fillRect(w.x, w.y, w.w, w.h);
-      ctx.fillStyle = "rgba(255,255,255,0.12)";
-      ctx.fillRect(w.x, w.y, w.w, Math.min(5, w.h));
-      break;
-    default: {
-      const col: Record<string, string> = { table: "#7a5230", chulha: "#444", box: "#a1785a", bed: "#9b3d5a", sofa: "#5c4a8a", chest: "#8a5a1a", altar: "#e0a93a", hay: "#d9c15a" };
-      ctx.fillStyle = col[k] ?? "#777";
-      ctx.beginPath();
-      ctx.roundRect(w.x, w.y, w.w, w.h, 6);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(0,0,0,0.3)";
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      if (k === "chulha") {
-        ctx.fillStyle = "#ff7a1a";
-        ctx.beginPath();
-        ctx.arc(w.x + w.w / 2, w.y + w.h / 2, w.w / 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
 }
