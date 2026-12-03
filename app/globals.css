@@ -134,11 +134,11 @@ html[data-native] #main {
    Web app shell
    ------------------------------------------------------------------ */
 @layer components {
-  /* Lite pages (the Android app, and phones with little memory or few cores): no blur behind panels (the most expensive effect to
+  /* Phones (data-noblur, see lib/app/graphics.ts): no blur behind panels (the most expensive effect to
      draw while scrolling) and the big soft glows get a smaller blur. Looks almost the same, runs a lot smoother. */
-  html[data-lite] *,
-  html[data-lite] *::before,
-  html[data-lite] *::after {
+  html[data-noblur] *,
+  html[data-noblur] *::before,
+  html[data-noblur] *::after {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }

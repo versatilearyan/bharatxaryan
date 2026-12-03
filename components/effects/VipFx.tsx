@@ -29,12 +29,12 @@ export function frameFit(set: EffectSet, box: number, kIn = 1.45) {
  * A VIP animated frame around an avatar. `size` is the avatar's size; the
  * frame is drawn bigger around it, with the avatar in the frame's window.
  */
-export function VipFrame({ set, size, children, className = "", onError }: { set: EffectSet; size: number; children: ReactNode; className?: string; onError?: () => void }) {
+export function VipFrame({ set, size, children, className = "", onError, still }: { set: EffectSet; size: number; children: ReactNode; className?: string; onError?: () => void; still?: boolean }) {
   const w = size * set.frameScale;
   return (
     <span className={`relative grid place-items-center ${className}`} style={{ width: size, height: size }}>
       {children}
-      <SvgaAnim src={set.frame} className="pointer-events-none absolute left-1/2 top-1/2 z-[1] max-w-none" style={{ width: w, height: w, transform: `translate(-50%, -${set.frameY * 100}%)` }} onError={onError} />
+      <SvgaAnim src={set.frame} className="pointer-events-none absolute left-1/2 top-1/2 z-[1] max-w-none" style={{ width: w, height: w, transform: `translate(-50%, -${set.frameY * 100}%)` }} onError={onError} still={still} />
       {set.plate ? <NamePlate plate={set.plate} frameWidth={w} frameY={set.frameY} /> : null}
     </span>
   );
@@ -59,8 +59,8 @@ function NamePlate({ plate, frameWidth, frameY }: { plate: NonNullable<EffectSet
 }
 
 /** The VIP chat bubble art stretched behind a box of text. */
-export function VipBubbleArt({ set, onError }: { set: EffectSet; onError?: () => void }) {
-  return <SvgaAnim src={set.bubble} className="pointer-events-none absolute max-w-none" style={bubbleFit(set.bubbleBox)} onError={onError} />;
+export function VipBubbleArt({ set, onError, still }: { set: EffectSet; onError?: () => void; still?: boolean }) {
+  return <SvgaAnim src={set.bubble} className="pointer-events-none absolute max-w-none" style={bubbleFit(set.bubbleBox)} onError={onError} still={still} />;
 }
 
 /**

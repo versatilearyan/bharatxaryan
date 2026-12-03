@@ -344,9 +344,10 @@ export function Seat({ s, index, size = 56, gold = false, numbered = false }: { 
         >
           {frame ? (
             <>
-              {/* Animated seat frame (SVGA) fitted to the seat: the avatar shrinks into the frame's window */}
+              {/* Animated seat frame (SVGA) fitted to the seat: the avatar shrinks into the frame's window. It moves only while
+                  this person speaks; otherwise it holds still, so a full room doesn't run every frame at once */}
               <span className="relative grid place-items-center" style={{ width: size, height: size, marginBottom: frameFit(frame, size).drop }}>
-                <VipFrame set={frame} size={frameFit(frame, size).avatar} onError={() => setFailedFrame(frame.frame)}>
+                <VipFrame set={frame} size={frameFit(frame, size).avatar} onError={() => setFailedFrame(frame.frame)} still={!speaking}>
                   <PersonAvatar person={{ ...p, frame: "none" }} size={frameFit(frame, size).avatar} speaking={speaking} />
                 </VipFrame>
               </span>
@@ -652,8 +653,9 @@ export function RoomChat({ s, className = "" }: { s: RoomSession; className?: st
       aria-label="Room chat"
     >
       <Announcement s={s} />
-      {s.messages.map((m) => (
-        <ChatLine key={m.id} m={m} fxFor={fxFor} />
+      {/* Only the newest few VIP bubbles keep moving; older ones hold still, so a long chat isn't dozens of animations */}
+      {s.messages.map((m, i) => (
+        <ChatLine key={m.id} m={m} fxFor={fxFor} live={i >= s.messages.length - 4} />
       ))}
     </div>
   );
@@ -673,7 +675,7 @@ function Announcement({ s }: { s: RoomSession }) {
   );
 }
 
-function ChatLine({ m, fxFor }: { m: RoomMessage; fxFor: ReturnType<typeof useRoomFx>["fxFor"] }) {
+function ChatLine({ m, fxFor, live = true }: { m: RoomMessage; fxFor: ReturnType<typeof useRoomFx>["fxFor"]; live?: boolean }) {
   const person = usePeople();
   const myName = useApp().profile.name;
   // A bubble file that can't be played falls back to the plain bubble
@@ -782,7 +784,7 @@ function ChatLine({ m, fxFor }: { m: RoomMessage; fxFor: ReturnType<typeof useRo
                 {/* Animated chat bubble (SVGA): the bubble fits the message (a short line gets a small bubble, a long one a
                     wide one); the art's inner box (x 9–90%, y 19–81% of the file) is fitted over the text */}
                 <p className="relative mx-2 my-2.5 flex min-h-[38px] w-fit min-w-[84px] max-w-[230px] items-center px-3.5 py-1.5 text-[12.5px] font-semibold leading-snug text-white [text-shadow:0_1px_2px_rgb(120_10_30/0.7)]">
-                  <VipBubbleArt set={bubble} onError={() => setFailedBubble(bubble.bubble)} />
+                  <VipBubbleArt set={bubble} onError={() => setFailedBubble(bubble.bubble)} still={!live} />
                   <span className="relative break-words">
                     <MentionText text={m.text} />
                   </span>

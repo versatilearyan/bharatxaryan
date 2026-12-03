@@ -204,7 +204,7 @@ async function filled(video: Video, fill: SvgaFill): Promise<Video> {
   return { ...video, replaceElements: { ...video.replaceElements, ...replace } } as Video;
 }
 
-export function SvgaAnim(props: { src: string; loop?: number; className?: string; style?: CSSProperties; onEnd?: () => void; onReady?: () => void; onError?: () => void; observe?: boolean; fill?: SvgaFill }) {
+export function SvgaAnim(props: { src: string; loop?: number; className?: string; style?: CSSProperties; onEnd?: () => void; onReady?: () => void; onError?: () => void; observe?: boolean; fill?: SvgaFill; still?: boolean }) {
   const kind = mediaKind(props.src);
   if (kind === "mp4") return <Mp4Anim {...props} />;
   if (kind === "image") return <ImageAnim {...props} />;
@@ -265,7 +265,12 @@ function ImageAnim({ src, loop = 0, className = "", style, onEnd, onReady, onErr
   );
 }
 
-function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onError, observe = true, fill }: { src: string; loop?: number; className?: string; style?: CSSProperties; onEnd?: () => void; onReady?: () => void; onError?: () => void; observe?: boolean; fill?: SvgaFill }) {
+/**
+ * `still`: the animation is shown but not kept moving. It plays up to its middle frame (so art that fades in
+ * is fully drawn), then holds there; when `still` turns off it plays on. Used for seat frames of people who
+ * aren't speaking, so a full room doesn't run 8-10 big animations at once.
+ */
+function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onError, observe = true, fill, still = false }: { src: string; loop?: number; className?: string; style?: CSSProperties; onEnd?: () => void; onReady?: () => void; onError?: () => void; observe?: boolean; fill?: SvgaFill; still?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const endRef = useRef(onEnd);
@@ -274,6 +279,20 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
   readyRef.current = onReady;
   const errorRef = useRef(onError);
   errorRef.current = onError;
+  const stillRef = useRef(still);
+  stillRef.current = still;
+  const playerRef = useRef<import("svga").Player | null>(null);
+  const heldRef = useRef(false);
+
+  // Turning `still` off plays a held animation on; turning it on holds it at the next middle frame
+  useEffect(() => {
+    const p = playerRef.current;
+    if (!p) return;
+    if (!still && heldRef.current) {
+      heldRef.current = false;
+      p.resume();
+    }
+  }, [still]);
 
   useEffect(() => {
     let player: import("svga").Player | null = null;
@@ -286,6 +305,16 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
         if (cancelled || !ref.current) return;
         player = new Player({ container: ref.current, loop, isUseIntersectionObserver: observe });
         player.onEnd = () => endRef.current?.();
+        const pl = player;
+        pl.onProcess = () => {
+          // Hold only on a frame that was really drawn (off screen the player skips drawing, and the canvas would stay empty)
+          const drawn = (pl as unknown as { isBeIntersection?: boolean }).isBeIntersection !== false;
+          if (stillRef.current && !heldRef.current && drawn && pl.currentFrame >= Math.floor(pl.totalFrames / 2)) {
+            heldRef.current = true;
+            pl.pause();
+          }
+        };
+        playerRef.current = player;
         await player.mount(video);
         if (cancelled) return;
         const el = ref.current;
@@ -315,6 +344,8 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
     return () => {
       cancelled = true;
       stopWatch();
+      playerRef.current = null;
+      heldRef.current = false;
       player?.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

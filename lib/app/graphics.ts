@@ -3,8 +3,9 @@
 /**
  * Graphics quality (Profile → Settings → Graphics). The look (colours, contrast, animations) stays the same in Auto
  * and HD; only Smooth, chosen by the person, changes anything.
- *  - "auto"   (default) as before: the Android app and phones with little memory or few cores get the light page
- *             (data-lite: no blur behind panels, gift animations drawn at fewer pixels) so nothing lags
+ *  - "auto"   (default): the Android app and phones with little memory or few cores get the light page
+ *             (data-lite: gift animations drawn at fewer pixels) so nothing lags; every phone gets
+ *             data-noblur (no blur behind panels, the most expensive thing to draw while scrolling)
  *  - "hd"     full effects everywhere, even on weaker phones
  *  - "smooth" battery saver, by choice: data-lite plus data-calm (decorative moving loops stop; gifts, sheets and
  *             the photo viewer still animate)
@@ -33,6 +34,10 @@ function deviceIsWeak(): boolean {
   return native || (phone && (mem <= 4 || cores <= 4));
 }
 
+function isPhone(): boolean {
+  return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
+}
+
 function apply() {
   calm = mode === "smooth";
   lite = calm || (mode === "auto" && deviceIsWeak());
@@ -41,6 +46,9 @@ function apply() {
   else d.removeAttribute("data-lite");
   if (calm) d.setAttribute("data-calm", "1");
   else d.removeAttribute("data-calm");
+  // data-noblur: no blur behind panels. Any phone in Auto (even a strong one stutters scrolling over it); HD keeps it
+  if (lite || (mode === "auto" && isPhone())) d.setAttribute("data-noblur", "1");
+  else d.removeAttribute("data-noblur");
   snap = { mode, lite, calm };
   listeners.forEach((l) => l());
 }

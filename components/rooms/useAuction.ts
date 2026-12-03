@@ -441,9 +441,14 @@ export function useAuction(s: RoomSession) {
   // Clock
   useEffect(() => {
     if (!active || a.phase !== "bidding") return;
-    const t = window.setInterval(() => setNow(Date.now()), 500);
+    // This hook lives in the room host, so each tick redraws the whole room: tick only when the shown second changes
+    const sec = (t: number) => Math.max(0, Math.ceil((a.endsAt - t) / 1000));
+    const t = window.setInterval(() => {
+      const at = Date.now();
+      setNow((prev) => (sec(prev) === sec(at) ? prev : at));
+    }, 250);
     return () => window.clearInterval(t);
-  }, [active, a.phase]);
+  }, [active, a.phase, a.endsAt]);
 
   // Close the round when the timer runs out (backend rooms: the server does)
   useEffect(() => {
