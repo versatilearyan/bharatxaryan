@@ -2,28 +2,117 @@
 
 /**
  * Refer & earn: your invite link (with WhatsApp and share), how many friends
- * joined and what you earned. Each friend who joins with your link pays you
- * the reward set in the admin panel (the server checks and pays).
+ * joined and what you earned. A friend who joins with your link pays you the
+ * reward set in the admin panel once they finish the referral tasks (active
+ * time on some days, their own voice room, time in that room); the server
+ * checks and pays. A person who joined with someone's link sees their own tasks.
  */
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Copy, Gift, Share2, Users } from "lucide-react";
+import { CheckCircle2, Circle, Clock, Copy, Gift, Share2, Users } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApp } from "@/lib/app/store";
 import { Coin, ScreenHeader } from "@/components/ui/kit";
 import { Toran } from "@/components/ui/Toran";
 import { coinText } from "@/lib/api/referral-rates";
 
-type Mine = { code: string; link: string; enabled?: boolean; reward: number; welcomeGift?: number; count: number; earned: number; friends: { userId: string; name: string; avatarUrl?: string; joinedAt?: string; reward?: number }[] };
+type Tasks = {
+  enabled: boolean;
+  activeMinutes: number;
+  activeDays: number;
+  roomMinutes: number;
+  roomDays: number;
+  deadlineDays: number;
+};
+type Progress = {
+  activeDaysDone: number;
+  activeDays: number;
+  activeMinutes: number;
+  todayActiveMinutes: number;
+  hasRoom: boolean;
+  roomDaysDone: number;
+  roomDays: number;
+  roomMinutes: number;
+  todayRoomMinutes: number;
+  deadline?: string;
+};
+type Friend = {
+  userId: string;
+  name: string;
+  avatarUrl?: string;
+  joinedAt?: string;
+  reward?: number;
+  status?: "PENDING" | "PAID" | "EXPIRED" | "NONE";
+  progress?: Progress;
+};
+type Mine = {
+  code: string;
+  link: string;
+  enabled?: boolean;
+  reward: number;
+  welcomeGift?: number;
+  count: number;
+  earned: number;
+  pending?: number;
+  tasks?: Tasks;
+  friends: Friend[];
+};
+type MyTasks = { status?: string; inviter?: string; progress?: Progress };
+
+const hrs = (m: number) => (m % 60 === 0 ? `${m / 60} ghante` : `${m} min`);
+const daysLeft = (iso?: string) => (iso ? Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000)) : null);
+
+/** The three steps with ticks; today's minutes under the ones that count by day. */
+function Steps({ p }: { p: Progress }) {
+  const rows: { done: boolean; label: string; sub?: string }[] = [];
+  if (p.activeDays > 0)
+    rows.push({
+      done: p.activeDaysDone >= p.activeDays,
+      label: `${p.activeDays} din, roz ${hrs(p.activeMinutes)} active (${p.activeDaysDone}/${p.activeDays})`,
+      sub: `Aaj: ${hrs(Math.min(p.todayActiveMinutes, p.activeMinutes))} / ${hrs(p.activeMinutes)}`,
+    });
+  rows.push({ done: p.hasRoom, label: "Apna voice room banao" });
+  if (p.roomDays > 0)
+    rows.push({
+      done: p.roomDaysDone >= p.roomDays,
+      label: `${p.roomDays} din, roz ${hrs(p.roomMinutes)} apne room mein (${p.roomDaysDone}/${p.roomDays})`,
+      sub: `Aaj: ${hrs(Math.min(p.todayRoomMinutes, p.roomMinutes))} / ${hrs(p.roomMinutes)}`,
+    });
+  const left = daysLeft(p.deadline);
+  return (
+    <div className="mt-2 space-y-1.5">
+      {rows.map((r) => (
+        <div key={r.label} className="flex items-start gap-2">
+          {r.done ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#4ade80]" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-cream/40" />}
+          <span className="min-w-0">
+            <span className={`block text-[12.5px] ${r.done ? "text-cream/60 line-through" : "text-cream/90"}`}>{r.label}</span>
+            {!r.done && r.sub ? <span className="block text-[11px] text-muted">{r.sub}</span> : null}
+          </span>
+        </div>
+      ))}
+      {left !== null ? (
+        <p className="flex items-center gap-1 pt-0.5 text-[11px] text-gold/80">
+          <Clock className="h-3.5 w-3.5" /> {left} din baaki
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export function ReferScreen() {
   const { pop, toast } = useApp();
   const [d, setD] = useState<Mine | null>(null);
+  const [my, setMy] = useState<MyTasks | null>(null);
   useEffect(() => {
     api<Mine>("/api/v1/referrals/me", { auth: true })
       .then(setD)
       .catch((e) => toast(e instanceof Error ? e.message : "Couldn't load your invite link.", "error"));
+    api<MyTasks>("/api/v1/referrals/my-tasks", { auth: true })
+      .then(setMy)
+      .catch(() => undefined);
   }, [toast]);
+  const t = d?.tasks;
+  const withTasks = Boolean(t?.enabled);
 
   const reward = d?.reward ?? 0;
   const gift = d?.welcomeGift ?? 0;
@@ -52,13 +141,47 @@ export function ReferScreen() {
     <div className="app-scroll relative h-full bg-[radial-gradient(130%_55%_at_50%_0%,#4a1626_0%,#2a1430_42%,#141018_100%)] pb-10">
       <Toran />
       <ScreenHeader title="Refer & earn" onBack={pop} />
-      <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="relative mx-4 overflow-hidden rounded-[28px] bg-gradient-to-br from-[#5a1a28] via-[#3a1420] to-[#1c1824] p-5 text-center ring-1 ring-gold/35">
-        <motion.span className="pointer-events-none absolute -left-10 top-0 h-full w-16 rotate-12 bg-white/10 blur-md" animate={{ x: ["0%", "800%"] }} transition={{ duration: 3, repeat: Infinity, repeatDelay: 2 }} aria-hidden />
-        <motion.div animate={{ rotate: [0, -6, 6, 0] }} transition={{ duration: 2.2, repeat: Infinity }} className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-b from-[#ff3b3b] to-[#b3001b] text-[30px] shadow-[0_10px_30px_-8px_rgba(255,59,59,0.7)]">
+      {my?.status === "PENDING" && my.progress ? (
+        <motion.section
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="relative mx-4 mb-4 rounded-[24px] bg-gradient-to-br from-[#1f3a2a] via-[#1a2a22] to-[#141a18] p-4 ring-1 ring-[#4ade80]/30"
+        >
+          <p className="font-display text-[16px] font-extrabold text-cream">Apne dost ko coins dilao 🎁</p>
+          <p className="mt-0.5 text-[12.5px] text-cream/75">Aap {my.inviter ? <b className="text-cream">{my.inviter}</b> : "apne dost"} ke link se aaye ho. Ye tasks poore karo, unhe coins mil jayenge.</p>
+          <Steps p={my.progress} />
+        </motion.section>
+      ) : null}
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative mx-4 overflow-hidden rounded-[28px] bg-gradient-to-br from-[#5a1a28] via-[#3a1420] to-[#1c1824] p-5 text-center ring-1 ring-gold/35"
+      >
+        <motion.span
+          className="pointer-events-none absolute -left-10 top-0 h-full w-16 rotate-12 bg-white/10 blur-md"
+          animate={{ x: ["0%", "800%"] }}
+          transition={{ duration: 3, repeat: Infinity, repeatDelay: 2 }}
+          aria-hidden
+        />
+        <motion.div
+          animate={{ rotate: [0, -6, 6, 0] }}
+          transition={{ duration: 2.2, repeat: Infinity }}
+          className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-b from-[#ff3b3b] to-[#b3001b] text-[30px] shadow-[0_10px_30px_-8px_rgba(255,59,59,0.7)]"
+        >
           🧧
         </motion.div>
-        <p className="mt-3 bg-gradient-to-r from-[#fff1c9] via-gold to-[#ffb37a] bg-clip-text font-display text-[24px] font-extrabold text-transparent">{d ? (on ? `Get ${coinText(reward)} coins` : "Invite your friends") : "Refer & earn"}</p>
-        <p className="mt-1 text-[13px] text-cream/80">{on ? "for every friend who joins Panchayat with your link. No limit!" : d ? "Share Panchayat with your friends. Rewards for invites are paused right now." : ""}</p>
+        <p className="mt-3 bg-gradient-to-r from-[#fff1c9] via-gold to-[#ffb37a] bg-clip-text font-display text-[24px] font-extrabold text-transparent">
+          {d ? (on ? `Get ${coinText(reward)} coins` : "Invite your friends") : "Refer & earn"}
+        </p>
+        <p className="mt-1 text-[13px] text-cream/80">
+          {on
+            ? withTasks
+              ? "for every friend who joins with your link and finishes the tasks. No limit!"
+              : "for every friend who joins Panchayat with your link. No limit!"
+            : d
+              ? "Share Panchayat with your friends. Rewards for invites are paused right now."
+              : ""}
+        </p>
         <div className="mt-4 flex items-center gap-2 rounded-2xl bg-black/35 p-2 ring-1 ring-gold/20">
           <span className="min-w-0 flex-1 truncate px-2 text-left font-mono text-[12.5px] text-cream/90">{d?.link ?? "Loading…"}</span>
           <button type="button" onClick={() => void copy()} disabled={!d} className="flex h-9 items-center gap-1 rounded-xl bg-white/10 px-3 text-[12.5px] font-bold text-cream">
@@ -77,7 +200,12 @@ export function ReferScreen() {
             </svg>
             WhatsApp
           </a>
-          <button type="button" onClick={() => void share()} disabled={!d} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-coral to-gold text-[14px] font-extrabold text-white disabled:opacity-50">
+          <button
+            type="button"
+            onClick={() => void share()}
+            disabled={!d}
+            className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-coral to-gold text-[14px] font-extrabold text-white disabled:opacity-50"
+          >
             <Share2 className="h-5 w-5" /> Share
           </button>
         </div>
@@ -95,15 +223,29 @@ export function ReferScreen() {
             <Coin className="h-5 w-5" /> {d ? d.earned.toLocaleString("en-IN") : "–"}
           </p>
           <p className="text-[11px] text-muted">Coins earned</p>
+          {d?.pending ? <p className="mt-0.5 text-[10.5px] text-gold/80">+{d.pending.toLocaleString("en-IN")} pending</p> : null}
         </div>
       </div>
 
       <h2 className="mx-5 mt-6 font-display text-[17px] font-bold text-cream">How it works</h2>
       <ol className="mx-4 mt-2 space-y-2">
-        {["Share your link on WhatsApp or anywhere", "Your friend signs up and sets up their profile", (on ? `You get ${coinText(reward)} coins${gift > 0 ? `, and they get a ${coinText(gift)}-coin welcome red packet 🧧` : ""}` : gift > 0 ? `They get a ${coinText(gift)}-coin welcome red packet 🧧` : "They join the fun")].map((t, i) => (
-          <li key={t} className="flex items-center gap-3 rounded-2xl bg-black/25 px-3 py-2.5 ring-1 ring-gold/10">
+        {[
+          "Share your link on WhatsApp or anywhere",
+          "Your friend signs up and sets up their profile",
+          ...(on && withTasks && t
+            ? [
+                `In ${t.deadlineDays} days your friend: ${[t.activeDays > 0 ? `is active ${hrs(t.activeMinutes)} a day on ${t.activeDays} days` : "", "makes their own voice room", t.roomDays > 0 ? `stays ${hrs(t.roomMinutes)} a day in their room on ${t.roomDays} days` : ""].filter(Boolean).join(", ")}`,
+              ]
+            : []),
+          on
+            ? `You get ${coinText(reward)} coins${gift > 0 ? `, and they get a ${coinText(gift)}-coin welcome red packet 🧧` : ""}`
+            : gift > 0
+              ? `They get a ${coinText(gift)}-coin welcome red packet 🧧`
+              : "They join the fun",
+        ].map((line, i) => (
+          <li key={line} className="flex items-center gap-3 rounded-2xl bg-black/25 px-3 py-2.5 ring-1 ring-gold/10">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold font-display text-[13px] font-extrabold text-ink">{i + 1}</span>
-            <span className="text-[13px] text-cream/85">{t}</span>
+            <span className="text-[13px] text-cream/85">{line}</span>
           </li>
         ))}
       </ol>
@@ -113,17 +255,34 @@ export function ReferScreen() {
           <h2 className="mx-5 mt-6 font-display text-[17px] font-bold text-cream">Your friends</h2>
           <ul className="mx-4 mt-2 space-y-2">
             {d.friends.map((f) => (
-              <li key={f.userId} className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#2c1622]/95 to-[#1b1622]/95 p-2.5 ring-1 ring-gold/15">
-                {f.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
-                ) : (
-                  <span className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-[#7b5cff] to-coral font-bold text-white">{(f.name ?? "?").slice(0, 1)}</span>
-                )}
-                <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-cream">{f.name ?? "A friend"}</span>
-                <span className="flex items-center gap-1 text-[12.5px] font-bold text-gold">
-                  +<Coin className="h-3.5 w-3.5" /> {(f.reward ?? d.reward).toLocaleString("en-IN")}
-                </span>
+              <li key={f.userId} className="rounded-2xl bg-gradient-to-r from-[#2c1622]/95 to-[#1b1622]/95 p-2.5 ring-1 ring-gold/15">
+                <div className="flex items-center gap-3">
+                  {f.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={f.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
+                  ) : (
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-[#7b5cff] to-coral font-bold text-white">{(f.name ?? "?").slice(0, 1)}</span>
+                  )}
+                  <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-cream">{f.name ?? "A friend"}</span>
+                  {f.status === "PENDING" ? (
+                    <span className="flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[11.5px] font-bold text-gold">
+                      <Clock className="h-3.5 w-3.5" /> <Coin className="h-3.5 w-3.5" /> {(f.reward ?? d.reward).toLocaleString("en-IN")}
+                    </span>
+                  ) : f.status === "EXPIRED" ? (
+                    <span className="text-[11.5px] font-semibold text-muted">Time over</span>
+                  ) : f.status === "NONE" || !f.reward ? (
+                    <span className="text-[11.5px] font-semibold text-muted">No reward</span>
+                  ) : (
+                    <span className="flex items-center gap-1 text-[12.5px] font-bold text-gold">
+                      +<Coin className="h-3.5 w-3.5" /> {f.reward.toLocaleString("en-IN")}
+                    </span>
+                  )}
+                </div>
+                {f.status === "PENDING" && f.progress ? (
+                  <div className="ml-[52px]">
+                    <Steps p={f.progress} />
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
