@@ -3,7 +3,7 @@
 import { OfficialTick } from "@/components/sarpanch/Sarpanch";
 import { NameText } from "@/components/ui/NameText";
 import { openReport } from "@/components/safety/Safety";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PhotoViewer, ViewerImage } from "@/components/ui/PhotoViewer";
 import { useLiveCounts } from "@/lib/app/live-counts";
 import { NewbieBadge } from "@/components/newbie/NewbieBadge";
@@ -675,7 +675,13 @@ function Announcement({ s }: { s: RoomSession }) {
   );
 }
 
-function ChatLine({ m, fxFor, live = true }: { m: RoomMessage; fxFor: ReturnType<typeof useRoomFx>["fxFor"]; live?: boolean }) {
+/**
+ * Memoized: the room redraws on every speaking change (several times a second in a busy room). Up to 120 chat lines
+ * redrawn each time was the biggest piece of that work on phones; a line now redraws only when it changes.
+ */
+const ChatLine = memo(ChatLineImpl);
+
+function ChatLineImpl({ m, fxFor, live = true }: { m: RoomMessage; fxFor: ReturnType<typeof useRoomFx>["fxFor"]; live?: boolean }) {
   const person = usePeople();
   const myName = useApp().profile.name;
   // A bubble file that can't be played falls back to the plain bubble
