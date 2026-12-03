@@ -6,7 +6,8 @@
  *  - Lottery: the owner / an admin draws 1–5 random winners from the whole room or only the seats; everyone sees
  *    the names spin and land on the same winners (the server picks).
  *  - Drawing: draw & guess. The drawer gets a secret word and draws; everyone else guesses. A right guess scores
- *    on the scoreboard when it is on (guesser +10, drawer +5). 90 seconds a round.
+ *    on the scoreboard when it is on (guesser +10, drawer +5). The owner / an admin picks the round time (30 s to
+ *    5 min, 90 s at first) and can change it while a round runs.
  * The room menu opens them with openRoomTool("lottery" | "scoreboard" | "drawing").
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
@@ -29,8 +30,8 @@ export function openRoomTool(kind: ToolKind) {
 
 type Stroke = { p: [number, number][]; c: string; w: number; e?: boolean };
 type Lottery = { id: string; pool: "ROOM" | "SEATS"; candidates: string[]; winners: string[]; by: string; at: number };
-type Drawing = { round: number; drawerId: string; over: boolean; endsAt: number; hint: string; letters: number; guessed: string[]; word?: string; strokes: Stroke[] };
-type Tools = { scoreboard: { on: boolean; title: string; rows: { userId: string; points: number }[] }; lottery: Lottery | null; drawing: Drawing | null; serverTime?: number };
+type Drawing = { round: number; drawerId: string; over: boolean; endsAt: number; seconds?: number; hint: string; letters: number; guessed: string[]; word?: string; strokes: Stroke[] };
+type Tools = { scoreboard: { on: boolean; title: string; rows: { userId: string; points: number }[] }; lottery: Lottery | null; drawing: Drawing | null; serverTime?: number; roundSeconds?: number };
 type Guess = { id: number; userId: string; text: string; close?: boolean; right?: boolean };
 
 const base = (roomId: string) => `/api/v1/voice-rooms/${encodeURIComponent(roomId)}/tools`;
@@ -71,7 +72,7 @@ export function RoomTools({ s }: { s: RoomSession }) {
     if (!roomId) return;
     load();
     return subscribe(`/topic/voice-rooms/${roomId}/tools`, (body) => {
-      const b = body as { type?: string; state?: Tools; lottery?: Lottery; round?: number; stroke?: Stroke; userId?: string; text?: string; close?: boolean; drawerId?: string; why?: string; word?: string; delta?: number };
+      const b = body as { type?: string; state?: Tools; lottery?: Lottery; round?: number; stroke?: Stroke; userId?: string; text?: string; close?: boolean; drawerId?: string; why?: string; word?: string; delta?: number; seconds?: number; by?: string };
       if (b.type === "STROKE" && b.stroke) {
         setIncoming({ round: b.round ?? 0, stroke: b.stroke });
         return;
@@ -86,6 +87,7 @@ export function RoomTools({ s }: { s: RoomSession }) {
       if (b.type === "DRAW_WORD" && tools?.drawing?.drawerId === me) load();
       if (b.type === "GUESS" && b.userId && b.text) setGuesses((g) => [...g.slice(-30), { id: ++seq.current, userId: b.userId!, text: b.text!, close: b.close }]);
       if (b.type === "GUESSED" && b.userId) setGuesses((g) => [...g.slice(-30), { id: ++seq.current, userId: b.userId!, text: "", right: true }]);
+      if (b.type === "DRAW_TIME" && b.seconds && b.by !== me) toast(`⏱️ Drawing round ka time ab ${timeText(b.seconds)}`);
       if (b.type === "DRAW_END" && b.word) toast(b.why === "TIME_UP" ? `⏰ Time up! Word tha: ${b.word}` : b.why === "ALL_GUESSED" ? `🎉 Sabne guess kar liya: ${b.word}` : `Round khatam: ${b.word}`, "gold");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,7 +135,7 @@ export function RoomTools({ s }: { s: RoomSession }) {
 
       <ScoreSheet open={open === "scoreboard"} onClose={() => setOpen(null)} tools={tools} members={members} nameOf={nameOf} pid={pid} canEdit={s.canModerate} roomId={roomId} run={run} />
       <LotterySheet open={open === "lottery"} onClose={() => setOpen(null)} roomId={roomId} run={run} />
-      <DrawStartSheet open={open === "drawing"} onClose={() => setOpen(null)} roomId={roomId} members={members} nameOf={nameOf} pid={pid} run={run} />
+      <DrawStartSheet open={open === "drawing"} onClose={() => setOpen(null)} roomId={roomId} lastSeconds={tools?.roundSeconds ?? 90} members={members} nameOf={nameOf} pid={pid} run={run} />
     </MotionConfig>
   );
 }
@@ -338,15 +340,31 @@ function LotteryDraw({ l, nameOf, pid, onDone }: { l: Lottery; nameOf: (u: strin
 
 /* ================================ drawing ================================ */
 
-function DrawStartSheet({ open, onClose, roomId, members, nameOf, pid, run }: { open: boolean; onClose: () => void; roomId: string; members: { userId: string }[]; nameOf: (u: string) => string; pid: (u: string) => string; run: (p: Promise<unknown>, ok?: string) => Promise<boolean> }) {
+const DRAW_TIMES = [30, 60, 90, 120, 180, 300];
+const timeText = (s: number) => (s < 60 ? `${s}s` : s % 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s / 60} min`);
+
+
+function DrawStartSheet({ open, onClose, roomId, lastSeconds, members, nameOf, pid, run }: { open: boolean; onClose: () => void; roomId: string; lastSeconds: number; members: { userId: string }[]; nameOf: (u: string) => string; pid: (u: string) => string; run: (p: Promise<unknown>, ok?: string) => Promise<boolean> }) {
   const person = usePeople();
+  const [seconds, setSeconds] = useState(lastSeconds);
+  useEffect(() => {
+    if (open) setSeconds(lastSeconds);
+  }, [open, lastSeconds]);
   const start = async (uid: string) => {
-    if (await run(call(roomId, "/drawing/start", "POST", { drawerId: Number(uid) }), "✏️ Drawing round shuru")) onClose();
+    if (await run(call(roomId, "/drawing/start", "POST", { drawerId: Number(uid), seconds }), "✏️ Drawing round shuru")) onClose();
   };
   return (
     <BottomSheet open={open} onClose={onClose} title="✏️ Drawing: kaun banayega?" tall>
       <div className="px-4 pb-6">
-        <p className="mb-3 text-[12px] text-cream/65">Jise chunoge use ek secret word milega. Woh draw karega, baaki 90 second mein guess karenge. Scoreboard on ho to sahi guess pe +10, drawer ko +5.</p>
+        <p className="mb-3 text-[12px] text-cream/65">Jise chunoge use ek secret word milega. Woh draw karega, baaki {timeText(seconds)} mein guess karenge. Scoreboard on ho to sahi guess pe +10, drawer ko +5.</p>
+        <p className="mb-1.5 text-[12px] font-bold text-cream/80">⏱️ Round ka time</p>
+        <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Round time">
+          {DRAW_TIMES.map((s) => (
+            <button key={s} type="button" role="radio" aria-checked={seconds === s} onClick={() => setSeconds(s)} className={`h-8 rounded-full px-3 text-[12px] font-bold ${seconds === s ? "bg-gold text-ink" : "bg-white/10 text-cream"}`}>
+              {timeText(s)}
+            </button>
+          ))}
+        </div>
         <ul className="space-y-1.5">
           {members.map((m) => (
             <li key={m.userId}>
@@ -374,6 +392,7 @@ function DrawingBoard({ roomId, d, me, canModerate, nameOf, guesses, incoming, r
   const [guess, setGuess] = useState("");
   const [now, setNow] = useState(Date.now());
   const [min, setMin] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
   const cur = useRef<[number, number][] | null>(null);
   const strokes = useRef<Stroke[]>([]);
   const iGuessed = me !== null && d.guessed.includes(me);
@@ -479,11 +498,39 @@ function DrawingBoard({ roomId, d, me, canModerate, nameOf, guesses, incoming, r
             </>
           )}
         </p>
-        {!d.over ? <span className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${left <= 10 ? "bg-coral text-white" : "bg-white/10 text-cream"}`}>{left}s</span> : null}
+        {!d.over ? (
+          canModerate ? (
+            <button type="button" onClick={() => setTimeOpen((v) => !v)} aria-label="Time badlo" className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ring-1 ring-gold/50 ${left <= 10 ? "bg-coral text-white" : "bg-white/10 text-cream"}`}>
+              ⏱️ {left}s
+            </button>
+          ) : (
+            <span className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${left <= 10 ? "bg-coral text-white" : "bg-white/10 text-cream"}`}>{left}s</span>
+          )
+        ) : null}
         <button type="button" onClick={() => setMin((v) => !v)} className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-cream" aria-label={min ? "Bada karo" : "Chhota karo"}>
           {min ? "▢" : "–"}
         </button>
       </div>
+      {timeOpen && canModerate && !d.over ? (
+        <div className="mt-2 rounded-2xl bg-white/[0.06] p-2">
+          <p className="text-[11px] font-bold text-cream/70">Ab se kitna time? (agle rounds bhi itne ke)</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {DRAW_TIMES.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => {
+                  setTimeOpen(false);
+                  void run(call(roomId, "/drawing/time", "POST", { seconds: s }), `⏱️ Time ${timeText(s)} set`);
+                }}
+                className={`h-7 rounded-full px-2.5 text-[11.5px] font-bold ${d.seconds === s ? "bg-gold text-ink" : "bg-white/10 text-cream"}`}
+              >
+                {timeText(s)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {min ? null : (
         <>
           <div className="relative mt-2 overflow-hidden rounded-2xl bg-[#241a33] ring-1 ring-white/10" style={{ aspectRatio: "4 / 3" }}>
