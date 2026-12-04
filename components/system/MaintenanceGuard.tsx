@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { API_BASE_URL } from "@/lib/api/client";
 import { Logo } from "@/components/brand/Logo";
+import { setLightAllowed } from "@/lib/app/theme";
 
 type Status = {
   maintenance: boolean;
@@ -12,6 +13,8 @@ type Status = {
   apkBannerEnabled: boolean;
   apkBannerText: string;
   apkBannerSoon: string;
+  /** Admin > Settings: off = no Light theme, everyone sees dark. Missing (older backend) = allowed. */
+  lightThemeEnabled?: boolean;
 };
 
 /** Shared by MaintenanceGuard, AnnouncementBanner and AppDownloadBanner, so there's one poll of /api/v1/status. */
@@ -52,6 +55,10 @@ export function useAppStatus() {
  */
 export function MaintenanceGuard() {
   const status = useAppStatus();
+  const lightOk = status ? status.lightThemeEnabled !== false : null;
+  useEffect(() => {
+    if (lightOk !== null) setLightAllowed(lightOk);
+  }, [lightOk]);
   if (!status?.maintenance) return null;
   return <MaintenanceScreen message={status.message} until={status.until} />;
 }

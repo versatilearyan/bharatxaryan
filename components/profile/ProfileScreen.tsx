@@ -4,7 +4,7 @@ import { BagIcon, RankingIcon, ShopIcon, VisitorsIcon } from "@/components/art/P
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, ChevronRight, Crown, Download, Eye, FileText, Gift, Sparkles, Info, MessageCircle, Pencil, RotateCw, LogOut, Gamepad2, Settings, Shield, Smartphone, Trash2, Volume2, Moon, Sun } from "lucide-react";
-import { useTheme, type ThemeChoice } from "@/lib/app/theme";
+import { useLightAllowed, useTheme, type ThemeChoice } from "@/lib/app/theme";
 import { ProfileCard } from "@/components/profile/ProfileCard";
 import { api } from "@/lib/api/client";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -69,6 +69,7 @@ export function ProfileScreen() {
   const serverVip = me.stats.data ? vipLevel(me.stats.data.vipPoints, appVip.level > 0 || me.stats.data.vipPoints > 0) : null;
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const lightOk = useLightAllowed();
 
   /* Wallet, VIP and the four shortcuts */
   const account = (
@@ -208,7 +209,7 @@ export function ProfileScreen() {
             />
           </Group>
           <Group title="Display">
-            <ThemeRow />
+            {lightOk ? <ThemeRow /> : null}
             <GraphicsRow />
           </Group>
           <Group title="Privacy & safety">

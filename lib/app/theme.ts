@@ -10,11 +10,21 @@ import { useEffect, useState } from "react";
  * .lt). Voice rooms, games and celebration popups keep their dark stage on purpose.
  */
 export type ThemeChoice = "dark" | "light" | "system";
-import { THEME_KEY as KEY } from "./theme-head";
+import { LIGHT_OK_KEY, THEME_KEY as KEY } from "./theme-head";
 
 export { THEME_HEAD_SCRIPT } from "./theme-head";
 
+/** The admin can switch the Light theme off for everyone (Admin > Settings): then everyone sees dark. */
+function lightAllowed() {
+  try {
+    return window.localStorage.getItem(LIGHT_OK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function resolve(c: ThemeChoice) {
+  if (!lightAllowed()) return "dark";
   return c === "light" || (c === "system" && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
 }
 
@@ -44,6 +54,33 @@ export function setTheme(c: ThemeChoice) {
   }
   apply(c);
   listeners.forEach((l) => l(c));
+}
+
+const allowListeners = new Set<(ok: boolean) => void>();
+
+/** Called with the admin's setting from /api/v1/status. */
+export function setLightAllowed(ok: boolean) {
+  if (ok === lightAllowed()) return;
+  try {
+    window.localStorage.setItem(LIGHT_OK_KEY, ok ? "1" : "0");
+  } catch {
+    /* private mode */
+  }
+  apply(readTheme());
+  allowListeners.forEach((l) => l(ok));
+}
+
+/** Whether to show the Theme choice at all. */
+export function useLightAllowed() {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    setOk(lightAllowed());
+    allowListeners.add(setOk);
+    return () => {
+      allowListeners.delete(setOk);
+    };
+  }, []);
+  return ok;
 }
 
 export function useTheme(): [ThemeChoice, (c: ThemeChoice) => void] {
