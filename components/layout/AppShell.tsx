@@ -39,6 +39,7 @@ import { CpProposalPrompt } from "@/components/market/ServerCp";
 import { AccountBans } from "@/components/safety/AccountBans";
 import { VipLevelUpPrompt } from "@/components/vip/VipLevelUp";
 import { VipRenewPrompt } from "@/components/vip/VipRenewPrompt";
+import { DailyLoginPrompt } from "@/components/rewards/DailyLogin";
 import { GlobalSheets } from "@/components/sheets/GlobalSheets";
 import { GiftOverlay } from "@/components/gifts/GiftOverlay";
 import { AppUpdatePrompt } from "@/components/system/AppUpdatePrompt";
@@ -155,6 +156,7 @@ function Frame() {
               <CpProposalPrompt />
               <VipLevelUpPrompt />
               <VipRenewPrompt />
+              <DailyLoginPrompt />
               <SarpanchBanner />
               <WelcomeGift />
               <DailyGift />

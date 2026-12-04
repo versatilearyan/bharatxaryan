@@ -1,5 +1,7 @@
 "use client";
 
+import { getDailyLogin } from "@/lib/api/dailyLogin";
+import { OPEN_DAILY_LOGIN } from "@/components/rewards/DailyLogin";
 import { eventCenterOn } from "@/lib/api/events";
 import { Hut3D, Mic3D } from "@/components/art/Icons3D";
 import { RoomCover } from "@/components/rooms/RoomCover";
@@ -154,7 +156,34 @@ function Shortcuts() {
   const online = PEOPLE.filter((p) => p.online && profile.following.includes(p.id));
   // Friend requests waiting for you: a count on Friends, and it opens straight to Requests
   const requests = useActivity().friends?.incomingCount ?? 0;
+  // Daily login: a shortcut while the admin has it on, with a dot when today's reward is waiting
+  const [daily, setDaily] = useState<{ on: boolean; waiting: boolean }>({ on: false, waiting: false });
+  useEffect(() => {
+    let live = true;
+    const t = window.setTimeout(() => {
+      getDailyLogin()
+        .then((s) => live && setDaily({ on: s.enabled, waiting: s.enabled && !s.claimedToday }))
+        .catch(() => undefined);
+    }, 1500);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, []);
   const items = [
+    ...(daily.on
+      ? [
+          {
+            label: "Daily",
+            onClick: () => {
+              window.dispatchEvent(new Event(OPEN_DAILY_LOGIN));
+              setDaily((d) => ({ ...d, waiting: false }));
+            },
+            art: <span className="grid h-[66px] w-[66px] place-items-center text-[38px]" aria-hidden>🎁</span>,
+            dot: daily.waiting,
+          },
+        ]
+      : []),
     ...(eventsOn
       ? [
           {
@@ -192,7 +221,7 @@ function Shortcuts() {
     },
   ];
   return (
-    <div className={`mt-3 grid gap-2.5 px-4 ${items.length > 3 ? "grid-cols-4" : "grid-cols-3"}`}>
+    <div className={`mt-3 grid gap-2.5 px-4 ${items.length > 4 ? "grid-cols-5" : items.length > 3 ? "grid-cols-4" : "grid-cols-3"}`}>
       {items.map((it, i) => (
         <motion.button key={it.label} type="button" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i, type: "spring", stiffness: 260, damping: 24 }} whileTap={{ scale: 0.95 }} onClick={it.onClick} className="relative flex flex-col items-center gap-1.5 overflow-hidden rounded-[22px] bg-gradient-to-b pn-card lift rounded-[22px] py-3.5">
           <span aria-hidden className="pointer-events-none absolute -top-8 left-1/2 h-16 w-16 -translate-x-1/2 rounded-full bg-gold/15 blur-2xl" />

@@ -24,6 +24,8 @@ export type WalletCoinPack = {
   badge?: string;
   sortOrder: number;
   imageUrl?: string;
+  /** Items that come with the coins (frames, bubbles, entries, rings, gifts, VIP days), set in the admin panel. */
+  items: import("./dailyLogin").RewardItem[];
 };
 
 export type WalletRedPacket = {
@@ -70,6 +72,7 @@ function toCoinPack(raw: unknown): WalletCoinPack | null {
     badge: str(d.badge),
     sortOrder: num(d.sortOrder) ?? 0,
     imageUrl: str(d.imageUrl),
+    items: Array.isArray(d.items) ? (d.items as import("./dailyLogin").RewardItem[]).filter((i) => i && typeof i === "object" && typeof i.type === "string") : [],
   };
 }
 

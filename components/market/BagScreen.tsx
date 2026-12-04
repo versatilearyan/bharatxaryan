@@ -26,7 +26,8 @@ import { ME_ID, useApp } from "@/lib/app/store";
 import { useMe } from "@/lib/app/me-store";
 import { useRewards } from "@/lib/app/rewards-store";
 import { getMyShopItems, type OwnedShopItem } from "@/lib/api/shop";
-import { treasureApi, type TreasureMine } from "@/lib/api/parivar";
+import { type TreasureMine } from "@/lib/api/parivar";
+import { bagLoaders, peekBag } from "@/lib/app/bagCache";
 import { ShopProductAsset } from "./ShopProductAsset";
 import { FrameCustomizeSheet } from "./RoyalPack";
 import { CpRing } from "./CpRing";
@@ -97,14 +98,15 @@ export function BagScreen() {
   // Spend rewards you won (server): effects to wear, gifts to send for free
   const rw = useRewards();
   // Shop items you bought with coins (GET /shop/me/items)
-  const [bought, setBought] = useState<OwnedShopItem[]>([]);
+  const [bought, setBought] = useState<OwnedShopItem[]>(() => peekBag<OwnedShopItem[]>("shopItems") ?? []);
   useEffectBag(() => {
     if (!readToken()) return;
     cpApi.mine().then(setServerCp).catch(() => setServerCp(null));
   }, [bought]);
   useEffectBag(() => {
     let live = true;
-    getMyShopItems()
+    bagLoaders
+      .shopItems()
       .then((list) => live && setBought(list))
       .catch(() => {
         /* the rest of the Bag still shows */
@@ -114,18 +116,20 @@ export function BagScreen() {
     };
   }, []);
   // Rings won from Family chests live in the CP ring bag ("lib-<id>"): they offer "Add to CP" like a shop ring
-  const [chestRings, setChestRings] = useState<{ id: string; name: string; count: number }[]>([]);
+  const ringsOf = (r: [Record<string, number>, { id: string; name: string }[]] | undefined) =>
+    r
+      ? Object.entries(r[0])
+          .filter(([id, n]) => id.startsWith("lib-") && n > 0)
+          .map(([id, n]) => ({ id, name: r[1].find((x) => x.id === id)?.name ?? "Ring", count: n }))
+      : [];
+  const [chestRings, setChestRings] = useState<{ id: string; name: string; count: number }[]>(() => ringsOf(peekBag("cpBag")));
   useEffectBag(() => {
     if (!readToken()) return;
     let live = true;
-    Promise.all([cpApi.bag(), cpApi.rings()])
-      .then(([bagMap, cat]) => {
-        if (!live) return;
-        setChestRings(
-          Object.entries(bagMap)
-            .filter(([id, n]) => id.startsWith("lib-") && n > 0)
-            .map(([id, n]) => ({ id, name: cat.find((r) => r.id === id)?.name ?? "Ring", count: n })),
-        );
+    bagLoaders
+      .cpBag()
+      .then((r) => {
+        if (live) setChestRings(ringsOf(r as unknown as [Record<string, number>, { id: string; name: string }[]]));
       })
       .catch(() => {
         /* the rest of the Bag still shows */
@@ -135,12 +139,12 @@ export function BagScreen() {
     };
   }, []);
   // What the Parivar chests gave you besides gift cards: badges, titles, animations and pictures (with how long they last)
-  const [chestWon, setChestWon] = useState<TreasureMine["collection"]>([]);
+  const [chestWon, setChestWon] = useState<TreasureMine["collection"]>(() => (peekBag<TreasureMine>("chest")?.collection ?? []).filter((c) => c.source === "TREASURE"));
   useEffectBag(() => {
     if (!readToken()) return;
     let live = true;
-    treasureApi
-      .mine("0")
+    bagLoaders
+      .chest()
       .then((r) => live && setChestWon((r.collection ?? []).filter((c) => c.source === "TREASURE")))
       .catch(() => {
         /* the rest of the Bag still shows */

@@ -1,5 +1,6 @@
 "use client";
 
+import { RewardItemArt, rewardItemLabel } from "@/components/rewards/RewardItemArt";
 import { OfficialTick } from "@/components/sarpanch/Sarpanch";
 import { NameText } from "@/components/ui/NameText";
 import { VipBadge } from "@/components/effects/VipFx";
@@ -404,6 +405,18 @@ function CoinsSheetImpl({ open, onClose }: { open: boolean; onClose: () => void 
                     <Coin className="h-5 w-5" /> {p.coins.toLocaleString("en-IN")}
                   </span>
                   {bonusText ? <span className={`max-w-full truncate text-[10.5px] font-semibold ${p.bonusPercentage > 0 || p.bonusCoins > 0 ? "text-speak" : "text-muted"}`}>{bonusText}</span> : null}
+                  {p.items.length ? (
+                    // The extra items that come with this pack
+                    <span className="mt-0.5 flex w-full flex-wrap justify-center gap-1">
+                      {p.items.slice(0, 4).map((it, k) => (
+                        <span key={k} className="flex items-center gap-1 rounded-full bg-gold/12 py-0.5 pl-0.5 pr-2 ring-1 ring-gold/30" title={`${it.name ?? ""} · ${rewardItemLabel(it)}`}>
+                          <RewardItemArt item={it} className="h-5 w-5" />
+                          <span className="max-w-[72px] truncate text-[10px] font-bold text-gold">{it.kind ?? it.name}</span>
+                        </span>
+                      ))}
+                      {p.items.length > 4 ? <span className="text-[10px] font-bold text-gold">+{p.items.length - 4}</span> : null}
+                    </span>
+                  ) : null}
                   <span className="mt-1 flex h-8 w-full max-w-[160px] items-center justify-center rounded-full bg-gold text-[13px] font-bold text-ink">{formatInr(p.priceInRupees)}</span>
                 </motion.button>
               );
