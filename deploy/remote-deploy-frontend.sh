@@ -53,6 +53,15 @@ if ! (cd "$STAGE" && NODE_OPTIONS=--max-old-space-size=1536 nice -n 10 npm run b
   fail "The build failed. The live site wasn't touched."
 fi
 
+# Keep the previous builds' JS/CSS files for 7 days. Phones that opened the app before this deploy still ask for them
+# when they open a screen for the first time; without them that screen stayed black. File names carry a content hash,
+# so old and new never clash (-n never overwrites a new file); cp -a keeps each old file's age for the clean-up.
+if [ -d "$APP_DIR/.next/static" ] && [ -d "$STAGE/.next/static" ]; then
+  cp -a -n "$APP_DIR/.next/static/." "$STAGE/.next/static/" 2>/dev/null || true
+  find "$STAGE/.next/static" -type f -mtime +7 -delete 2>/dev/null || true
+  echo "Kept older build files: $(find "$STAGE/.next/static" -type f | wc -l) files in .next/static"
+fi
+
 say "Switching over"
 mv "$APP_DIR" "$PREVIOUS"
 mv "$STAGE" "$APP_DIR"

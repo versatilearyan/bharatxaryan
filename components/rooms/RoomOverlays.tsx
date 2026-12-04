@@ -39,6 +39,11 @@ import { useBackClose } from "@/lib/app/back";
 /** Sheets and cards shared by every room mode: profile card, seat menu, room info, people. */
 export function RoomOverlays({ s }: { s: RoomSession }) {
   const [giftTo, setGiftTo] = useState<string | null>(null);
+  // The gift panel's code downloads as soon as you're in a room, so it opens at once when you tap Gift
+  useEffect(() => {
+    const t = window.setTimeout(() => void GiftPanel.preload(), 2500);
+    return () => window.clearTimeout(t);
+  }, []);
   return (
     <>
       <RoomProfileCard s={s} onGift={(id) => setGiftTo(id)} />

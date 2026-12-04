@@ -194,11 +194,10 @@ export function useRoomSession(room: Room) {
           break;
         case "MIC_REQUESTED":
           // The owner and admins are told right away, so a request is never missed
+          // Everyone in the room sees who asked (the chat line and the Waiting list); the owner and admins also get a toast
           if (toMe) toast("Mic request bhej di. Owner ya admin approve karenge.", "gold");
-          else if (canModerateRef.current) {
-            toast(`🎤 ${t} mic pe aana chahte hain · Waiting me dekho`, "gold");
-            addSystem(`🎤 ${t} asked to come on the mic`);
-          }
+          else if (canModerateRef.current) toast(`🎤 ${t} mic pe aana chahte hain · Waiting me dekho`, "gold");
+          if (!toMe) addSystem(`🎤 ${t} asked to come on the mic`);
           break;
         case "MIC_APPROVED":
           addSystem(`${a} approved ${t}'s mic request · seat No.${seatNo}`);

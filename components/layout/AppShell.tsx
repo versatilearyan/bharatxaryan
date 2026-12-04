@@ -7,6 +7,9 @@ import { ParivarRedPacketPrompt } from "@/components/parivar/ParivarFamilyExtras
 import { PkCoinsScreen } from "@/components/market/PkCoinsScreen";
 import { EventCenterScreen } from "@/components/events/EventCenter";
 import dynamic from "next/dynamic";
+import { lazyScreen, preloadScreens } from "@/lib/app/lazyScreen";
+import { warmBag } from "@/lib/app/bagCache";
+import { readToken } from "@/lib/auth/token";
 import { Activity, useEffect } from "react";
 import { ReportHost } from "@/components/safety/Safety";
 import { SarpanchBanner } from "@/components/sarpanch/SarpanchBanner";
@@ -62,37 +65,50 @@ function ActiveRoomGate() {
   }, []);
   return activeRoomId ? <ActiveRoomHostLazy /> : null;
 }
-const ReferScreen = dynamic(() => import("@/components/rewards/ReferScreen").then((m) => m.ReferScreen), { ssr: false });
-const LudoScreen = dynamic(() => import("@/components/games/ludo/LudoScreen").then((m) => m.LudoScreen), { ssr: false });
-const GamesHub = dynamic(() => import("@/components/games/GamesHub").then((m) => m.GamesHub), { ssr: false });
-const HillScreen = dynamic(() => import("@/components/games/hill/HillScreen").then((m) => m.HillScreen), { ssr: false });
-const CoopScreen = dynamic(() => import("@/components/games/coop/CoopScreen").then((m) => m.CoopScreen), { ssr: false });
-const SpyScreen = dynamic(() => import("@/components/games/spy/SpyScreen").then((m) => m.SpyScreen), { ssr: false });
-const RmcsScreen = dynamic(() => import("@/components/games/rmcs/RmcsScreen").then((m) => m.RmcsScreen), { ssr: false });
-const GaddarScreen = dynamic(() => import("@/components/games/gaddar/GaddarScreen").then((m) => m.GaddarScreen), { ssr: false });
-const NearbyScreen = dynamic(() => import("@/components/discover/NearbyScreen").then((m) => m.NearbyScreen), { ssr: false });
-const ChessHub = dynamic(() => import("@/components/games/ChessHub").then((m) => m.ChessHub), { ssr: false });
-const SarpanchScreen = dynamic(() => import("@/components/sarpanch/Sarpanch").then((m) => m.SarpanchScreen), { ssr: false });
-const ParivarCreateScreen = dynamic(() => import("@/components/parivar/ParivarServer").then((m) => m.ParivarCreateScreen), { ssr: false });
-const ParivarHome = dynamic(() => import("@/components/parivar/ParivarServer").then((m) => m.ParivarHome), { ssr: false });
-const ParivarChatScreen = dynamic(() => import("@/components/parivar/ParivarServer").then((m) => m.ParivarChatScreen), { ssr: false });
-const ParivarListScreen = dynamic(() => import("@/components/parivar/ParivarServer").then((m) => m.ParivarListScreen), { ssr: false });
-const RankingScreen = dynamic(() => import("@/components/market/RankingScreen").then((m) => m.RankingScreen), { ssr: false });
-const ShopScreen = dynamic(() => import("@/components/market/ShopScreen").then((m) => m.ShopScreen), { ssr: false });
-const BagScreen = dynamic(() => import("@/components/market/BagScreen").then((m) => m.BagScreen), { ssr: false });
-const LoveHome = dynamic(() => import("@/components/market/LoveHome").then((m) => m.LoveHome), { ssr: false });
-const JackarooScreen = dynamic(() => import("@/components/games/jackaroo/JackarooScreen").then((m) => m.JackarooScreen), { ssr: false });
-const IntimateSpace = dynamic(() => import("@/components/profile/IntimateSpace").then((m) => m.IntimateSpace), { ssr: false });
-const GiftWallScreen = dynamic(() => import("@/components/profile/UserProfile").then((m) => m.GiftWallScreen), { ssr: false });
-const GuardScreen = dynamic(() => import("@/components/profile/UserProfile").then((m) => m.GuardScreen), { ssr: false });
-const UserProfileScreen = dynamic(() => import("@/components/profile/UserProfile").then((m) => m.UserProfileScreen), { ssr: false });
-const UserRoomsScreen = dynamic(() => import("@/components/profile/UserProfile").then((m) => m.UserRoomsScreen), { ssr: false });
-const StatsScreen = dynamic(() => import("@/components/profile/StatsScreen").then((m) => m.StatsScreen), { ssr: false });
-const VisitorsScreen = dynamic(() => import("@/components/profile/VisitorsScreen").then((m) => m.VisitorsScreen), { ssr: false });
-const ChessScreen = dynamic(() => import("@/components/games/ChessScreen").then((m) => m.ChessScreen), { ssr: false });
-const CreateRoom = dynamic(() => import("@/components/rooms/CreateRoom").then((m) => m.CreateRoom), { ssr: false });
-const VipEntry = dynamic(() => import("@/components/vip/VipEntry").then((m) => m.VipEntry), { ssr: false });
-const VipBenefits = dynamic(() => import("@/components/vip/VipBenefits").then((m) => m.VipBenefits), { ssr: false });
+const ReferScreen = lazyScreen(() => import("@/components/rewards/ReferScreen").then((m) => m.ReferScreen));
+const LudoScreen = lazyScreen(() => import("@/components/games/ludo/LudoScreen").then((m) => m.LudoScreen));
+const GamesHub = lazyScreen(() => import("@/components/games/GamesHub").then((m) => m.GamesHub));
+const HillScreen = lazyScreen(() => import("@/components/games/hill/HillScreen").then((m) => m.HillScreen));
+const CoopScreen = lazyScreen(() => import("@/components/games/coop/CoopScreen").then((m) => m.CoopScreen));
+const SpyScreen = lazyScreen(() => import("@/components/games/spy/SpyScreen").then((m) => m.SpyScreen));
+const RmcsScreen = lazyScreen(() => import("@/components/games/rmcs/RmcsScreen").then((m) => m.RmcsScreen));
+const GaddarScreen = lazyScreen(() => import("@/components/games/gaddar/GaddarScreen").then((m) => m.GaddarScreen));
+const NearbyScreen = lazyScreen(() => import("@/components/discover/NearbyScreen").then((m) => m.NearbyScreen));
+const ChessHub = lazyScreen(() => import("@/components/games/ChessHub").then((m) => m.ChessHub));
+const SarpanchScreen = lazyScreen(() => import("@/components/sarpanch/Sarpanch").then((m) => m.SarpanchScreen));
+const ParivarCreateScreen = lazyScreen(() => import("@/components/parivar/ParivarServer").then((m) => m.ParivarCreateScreen));
+const ParivarHome = lazyScreen(() => import("@/components/parivar/ParivarServer").then((m) => m.ParivarHome));
+const ParivarChatScreen = lazyScreen(() => import("@/components/parivar/ParivarServer").then((m) => m.ParivarChatScreen));
+const ParivarListScreen = lazyScreen(() => import("@/components/parivar/ParivarServer").then((m) => m.ParivarListScreen));
+const RankingScreen = lazyScreen(() => import("@/components/market/RankingScreen").then((m) => m.RankingScreen));
+const ShopScreen = lazyScreen(() => import("@/components/market/ShopScreen").then((m) => m.ShopScreen));
+const BagScreen = lazyScreen(() => import("@/components/market/BagScreen").then((m) => m.BagScreen));
+const LoveHome = lazyScreen(() => import("@/components/market/LoveHome").then((m) => m.LoveHome));
+const JackarooScreen = lazyScreen(() => import("@/components/games/jackaroo/JackarooScreen").then((m) => m.JackarooScreen));
+const IntimateSpace = lazyScreen(() => import("@/components/profile/IntimateSpace").then((m) => m.IntimateSpace));
+const GiftWallScreen = lazyScreen(() => import("@/components/profile/UserProfile").then((m) => m.GiftWallScreen));
+const GuardScreen = lazyScreen(() => import("@/components/profile/UserProfile").then((m) => m.GuardScreen));
+const UserProfileScreen = lazyScreen(() => import("@/components/profile/UserProfile").then((m) => m.UserProfileScreen));
+const UserRoomsScreen = lazyScreen(() => import("@/components/profile/UserProfile").then((m) => m.UserRoomsScreen));
+const StatsScreen = lazyScreen(() => import("@/components/profile/StatsScreen").then((m) => m.StatsScreen));
+const VisitorsScreen = lazyScreen(() => import("@/components/profile/VisitorsScreen").then((m) => m.VisitorsScreen));
+const ChessScreen = lazyScreen(() => import("@/components/games/ChessScreen").then((m) => m.ChessScreen));
+const CreateRoom = lazyScreen(() => import("@/components/rooms/CreateRoom").then((m) => m.CreateRoom));
+const VipEntry = lazyScreen(() => import("@/components/vip/VipEntry").then((m) => m.VipEntry));
+const VipBenefits = lazyScreen(() => import("@/components/vip/VipBenefits").then((m) => m.VipBenefits));
+
+/** The screens people open most: their code is fetched quietly a few seconds after the app opens, so they slide in ready. */
+function ScreenPreloader() {
+  // The Bag's lists too (signed in only), so the Bag opens filled
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (readToken()) warmBag();
+    }, 12000);
+    return () => window.clearTimeout(t);
+  }, []);
+  useEffect(() => preloadScreens([UserProfileScreen, RankingScreen, ShopScreen, BagScreen, VisitorsScreen, StatsScreen, GiftWallScreen, GuardScreen, UserRoomsScreen, LoveHome, IntimateSpace, VipBenefits, VipEntry, CreateRoom, ReferScreen, NearbyScreen, GamesHub]), []);
+  return null;
+}
 
 /**
  * Desktop: a ~420px mobile app centered on a neutral backdrop with a soft shadow.
@@ -110,6 +126,7 @@ export function AppShell() {
             <MusicProvider>
               <GiftNewsProvider>
                 <NativeBridge />
+                <ScreenPreloader />
                 <BackNavigation />
                 <Frame />
               </GiftNewsProvider>
