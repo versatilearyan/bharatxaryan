@@ -42,6 +42,7 @@ import { ServerNotificationsSheet } from "./ServerNotifications";
 import { FriendButton } from "@/components/social/FriendButton";
 import { looksLikeGameCode } from "@/lib/api/invites";
 import { lazySheet } from "@/components/ui/lazySheet";
+import { isPlayApp } from "@/lib/native/bridge";
 import { ManualTopupSheet } from "@/components/market/ManualTopupSheet";
 import { CpRoomPassListener, CpRoomPassSheet } from "@/components/cp/CpRoomPass";
 import { TicketSheet } from "@/components/market/TicketSheet";
@@ -294,6 +295,9 @@ function CoinsSheetImpl({ open, onClose }: { open: boolean; onClose: () => void 
   const { coins, toast, setSheet } = useApp();
   const { coinPacks, redPackets, inventory, signedIn } = useWalletCatalog(open);
   // Manual UPI top-up (when Google Pay / Paytm doesn't like the gateway): shown when the admin switched it on. Not in the Play Store build.
+  // The Google Play app sells nothing inside it (see CheckoutSheet)
+  const [playApp, setPlayApp] = useState(false);
+  useEffect(() => setPlayApp(isPlayApp()), []);
   const [manualOn, setManualOn] = useState(false);
   const [manualName, setManualName] = useState("Mukhiya ji");
   // Online payment closed by the admin: coin packs go straight to Munshi ji
@@ -351,6 +355,11 @@ function CoinsSheetImpl({ open, onClose }: { open: boolean; onClose: () => void 
           <p className="relative mt-1 text-[11.5px] text-cream/60">Send gifts, red packets and more in any room</p>
         </div>
         {manualOn && royal?.enabled ? <RoyalPackCard info={royal} munshiName={manualName} onOpen={() => setSheet({ kind: "topup", royal: true })} /> : null}
+        {playApp ? (
+          // Google Play app: no buying inside it, and no pointer to anywhere else (Google's rule)
+          <p className="mt-4 rounded-2xl bg-surface px-4 py-5 text-center text-[12.5px] text-muted ring-1 ring-line">Coins can&apos;t be bought in this app.</p>
+        ) : (
+        <>
         <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Recharge coins</p>
         <button type="button" onClick={() => setSheet({ kind: "ticket" })} className="mt-2 w-full rounded-2xl bg-cream/[0.06] px-4 py-2.5 text-left text-[12.5px] font-semibold text-cream/80 ring-1 ring-white/10">
           Payment problem? <span className="underline">Raise a ticket</span>
@@ -403,6 +412,8 @@ function CoinsSheetImpl({ open, onClose }: { open: boolean; onClose: () => void 
         )}
         <p className="mt-2 text-[11px] text-muted">Prices include GST. You pay on PayU&apos;s secure page; coins arrive once Panchayat confirms the payment.</p>
         <RedPacketShop products={redPackets} inventory={inventory} signedIn={signedIn} onBuy={buyPacket} />
+        </>
+        )}
       </div>
     </BottomSheet>
     <CheckoutSheet item={checkout} onClose={() => setCheckout(null)} />

@@ -57,8 +57,8 @@ const inputClass = "h-11 w-full rounded-2xl border border-line bg-surface px-4 t
 export function CheckoutSheet({ item, onClose }: { item: CheckoutItem | null; onClose: () => void }) {
   const { profile, refreshCoins, toast } = useApp();
   const me = useMe();
-  // The app installed from Google Play buys with Google Play Billing only (Google's rule for digital items).
-  // The website and the app downloaded from our website pay with PayU.
+  // The app installed from Google Play sells nothing inside it (Google's rule: no PayU or UPI there, and we don't use
+  // Google Play Billing). The website and the app downloaded from our website pay with PayU / UPI.
   const [native, setNative] = useState(false);
   useEffect(() => setNative(isPlayApp()), []);
   // Manual UPI top-up for coin packs, when the admin switched it on
@@ -252,28 +252,10 @@ export function CheckoutSheet({ item, onClose }: { item: CheckoutItem | null; on
                   </motion.button>
                 </div>
               ) : native ? (
-                <>
-                  <div className="space-y-1.5 rounded-2xl bg-surface p-4 text-[13px] ring-1 ring-line">
-                    <Row k={<span className="font-bold text-cream">Price</span>} v={<span className="font-display text-[16px] font-bold text-cream">{formatInr(it.inr)}</span>} />
-                    <p className="text-[11px] text-muted">Google Play shows the final price (with taxes) before you pay.</p>
-                  </div>
-                  {playId === null ? (
-                    <p role="status" className="rounded-2xl bg-surface p-4 text-[13px] leading-snug text-cream/85 ring-1 ring-line">
-                      This isn&apos;t available in the app yet. Nothing has been charged.
-                    </p>
-                  ) : null}
-                  {error ? (
-                    <p role="alert" className="rounded-2xl bg-[#3a1418] px-3.5 py-3 text-[12.5px] text-[#ffb0b4] ring-1 ring-coral/25">
-                      {error}
-                    </p>
-                  ) : null}
-                  <motion.button type="button" whileTap={{ scale: 0.97 }} onClick={() => void payPlay()} disabled={!playId} className="flex h-13 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#f6d899] via-[#e7bc72] to-[#c9954a] font-display text-[16px] font-extrabold text-[#2a1a0c] disabled:opacity-50">
-                    {playId === undefined ? "Checking…" : `Buy with Google Play`}
-                  </motion.button>
-                  <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-cream/45">
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden /> Paid securely through Google Play
-                  </p>
-                </>
+                // Google Play app: nothing is sold inside it (no Google Play payment, no PayU, no link elsewhere)
+                <p role="status" className="rounded-2xl bg-surface p-4 text-center text-[13px] leading-snug text-cream/85 ring-1 ring-line">
+                  This can&apos;t be bought in this app. Nothing has been charged.
+                </p>
               ) : (
                 <>
                   {/* Billing details (needed by the payment gateway) */}
