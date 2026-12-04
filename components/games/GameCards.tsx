@@ -7,11 +7,13 @@ import { GameArt } from "@/components/art/GameArt";
 import { GaddarHeroArt } from "@/components/art/GaddarHero";
 import { RmcsHeroArt } from "@/components/art/GameCovers";
 import type { Game } from "@/lib/app/types";
+import { SpyHeroArt } from "@/components/games/spy/SpyArt";
 
 /** One short line for each game (the long text stays in the game's own sheet). */
 export const TAGLINE: Record<string, string> = {
   gaddar: "Gaddaar ko pehchano · 4 se 10",
   rmcs: "Chor ko pakdo · 4 ya 5",
+  spy: "Find the spy · 4 to 8 · voice",
   hill: "Akele · coins wallet me",
   jackaroo: "Patte aur goti · teams",
   ludo: "Paansa phenko, ghar pahucho",
@@ -37,11 +39,11 @@ function Status({ g, live }: { g: Game; live?: number }) {
 }
 
 /** The wide card with a big Play Now. */
-export function GameHeroCard({ g, live, onOpen, hero = "gaddar" }: { g: Game; live?: number; onOpen: () => void; hero?: "gaddar" | "rmcs" }) {
+export function GameHeroCard({ g, live, onOpen, hero = "gaddar" }: { g: Game; live?: number; onOpen: () => void; hero?: "gaddar" | "rmcs" | "spy" }) {
   return (
     <motion.button type="button" whileTap={{ scale: 0.985 }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} onClick={onOpen} aria-label={`${g.name}, ${g.players}`} className="relative mx-4 block w-[calc(100%-2rem)] overflow-hidden rounded-[26px] text-left shadow-[0_18px_40px_-18px_rgba(255,61,139,0.7)] ring-1 ring-white/25">
       <span className="relative block aspect-[16/8.2]">
-        {hero === "rmcs" ? <RmcsHeroArt /> : <GaddarHeroArt />}
+        {hero === "rmcs" ? <RmcsHeroArt /> : hero === "spy" ? <SpyHeroArt /> : <GaddarHeroArt />}
         <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
         <Status g={g} live={live} />
         <span className="absolute bottom-3 left-4 right-3 flex items-end gap-3">

@@ -65,6 +65,8 @@ export type Screen =
   | { kind: "ludo"; roomId?: string }
   | { kind: "gaddar"; roomId?: string; table?: string }
   | { kind: "rmcs"; roomId?: string; table?: string }
+  /** Spy in the Village. roomId: open that room (e.g. from an invite). */
+  | { kind: "spy"; roomId?: string }
   /** Duo Dash. code = the game code (no code: the start screen). */
   | { kind: "coop"; code?: string }
   | { kind: "hill" }

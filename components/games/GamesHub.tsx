@@ -33,7 +33,7 @@ export function GamesHub() {
   // The groups. "Trending now" is only what people are really playing this minute.
   const trending = useMemo(() => PLAYABLE.filter((g) => (live?.[g.id] ?? 0) > 0).sort((a, b) => (live?.[b.id] ?? 0) - (live?.[a.id] ?? 0)), [live]);
   const fresh = PLAYABLE.filter((g) => g.tag === "NEW");
-  const multi = PLAYABLE.filter((g) => ["coop", "gaddar", "rmcs", "ludo", "jackaroo"].includes(g.id));
+  const multi = PLAYABLE.filter((g) => ["coop", "gaddar", "spy", "rmcs", "ludo", "jackaroo"].includes(g.id));
   const quick = PLAYABLE.filter((g) => ["chess", "ludo", "hill"].includes(g.id));
   const played = recent.map(byId).filter((g): g is Game => !!g);
   const rows: { key: string; title: string; sub: string; list: Game[] }[] = [
@@ -77,6 +77,7 @@ export function GamesHub() {
         <>
           <div className="mt-4 space-y-3">
             {byId("gaddar") ? <GameHeroCard g={byId("gaddar")!} live={live?.gaddar} onOpen={() => open(byId("gaddar")!)} /> : null}
+            {byId("spy") ? <GameHeroCard g={byId("spy")!} live={live?.spy} hero="spy" onOpen={() => open(byId("spy")!)} /> : null}
             {byId("rmcs") ? <GameHeroCard g={byId("rmcs")!} live={live?.rmcs} hero="rmcs" onOpen={() => open(byId("rmcs")!)} /> : null}
           </div>
           {live === null && rows.length === 0 ? (

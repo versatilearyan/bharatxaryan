@@ -3,6 +3,7 @@ import type { GameId } from "@/lib/app/types";
 import { GaddarTileArt } from "./GaddarHero";
 import { DuoTileArt } from "./DuoDashArt";
 import { HillTileArt, ChessTileArt, JackarooTileArt, LudoTileArt, RmcsTileArt } from "./GameCovers";
+import { SpyTileArt } from "@/components/games/spy/SpyArt";
 
 /** Original illustrations for each game card. Square, full-bleed SVG. */
 export function GameArt({ id, className = "" }: { id: GameId; className?: string }) {
@@ -191,6 +192,8 @@ function renderArt(id: GameId, g: (n: string) => string, u: (n: string) => strin
       return <HillTileArt />;
     case "rmcs":
       return <RmcsTileArt />;
+    case "spy":
+      return <SpyTileArt />;
     case "coop":
       return <DuoTileArt />;
     case "jackaroo":

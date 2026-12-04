@@ -9,7 +9,7 @@ import { api } from "@/lib/api/client";
 import { readToken } from "@/lib/auth/token";
 import type { GameId } from "@/lib/app/types";
 
-const API_KEY: Partial<Record<GameId, string>> = { gaddar: "GADDAR", rmcs: "RMCS", ludo: "LUDO", jackaroo: "JACKAROO" };
+const API_KEY: Partial<Record<GameId, string>> = { gaddar: "GADDAR", rmcs: "RMCS", spy: "SPY", ludo: "LUDO", jackaroo: "JACKAROO" };
 
 export type LiveCounts = Partial<Record<GameId, number>>;
 
