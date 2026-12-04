@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { Ban, Flag, MoreVertical, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Ban, Flag, MoreVertical, Plus, ShieldCheck, X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { useApp } from "@/lib/app/store";
 import { setUserBlocked } from "@/lib/api/chat";
-import { REPORT_REASONS, getBlockedIds, sendReport, type ReportTarget } from "@/lib/api/reports";
+import { PROOF_MAX_FILES, PROOF_MAX_MB, REPORT_REASONS, getBlockedIds, sendReport, uploadProof, type ReportTarget } from "@/lib/api/reports";
+
+type Proof = { key: string; preview: string; kind: "image" | "video"; path?: string; failed?: boolean };
 
 /* A report can be started from anywhere (a profile, a chat message, a room): openReport(target). ReportHost shows the sheet once, in the app shell. */
 let current: ReportTarget | null = null;
@@ -34,16 +36,54 @@ export function ReportHost() {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [proof, setProof] = useState<Proof[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
   useEffect(() => {
     setReason("");
     setNote("");
+    setProof((old) => {
+      old.forEach((p) => URL.revokeObjectURL(p.preview));
+      return [];
+    });
   }, [t]);
+  const uploading = proof.some((p) => !p.path && !p.failed);
+  const addFiles = (files: FileList | null) => {
+    if (!files) return;
+    const room = PROOF_MAX_FILES - proof.length;
+    const list = Array.from(files).slice(0, Math.max(0, room));
+    if (files.length > room) toast(`Up to ${PROOF_MAX_FILES} files.`, "error");
+    for (const file of list) {
+      const video = file.type.startsWith("video/");
+      if (!video && !file.type.startsWith("image/")) {
+        toast("Only screenshots or videos.", "error");
+        continue;
+      }
+      if (file.size > PROOF_MAX_MB * 1024 * 1024) {
+        toast(`${file.name} is over ${PROOF_MAX_MB} MB.`, "error");
+        continue;
+      }
+      const key = `${Date.now()}-${Math.random()}`;
+      setProof((p) => [...p, { key, preview: URL.createObjectURL(file), kind: video ? "video" : "image" }]);
+      uploadProof(file)
+        .then((r) => setProof((p) => p.map((x) => (x.key === key ? { ...x, path: r.path } : x))))
+        .catch((e) => {
+          setProof((p) => p.map((x) => (x.key === key ? { ...x, failed: true } : x)));
+          toast(e instanceof Error && e.message ? e.message : "Couldn't upload the file.", "error");
+        });
+    }
+  };
+  const removeProof = (key: string) =>
+    setProof((p) => {
+      const gone = p.find((x) => x.key === key);
+      if (gone) URL.revokeObjectURL(gone.preview);
+      return p.filter((x) => x.key !== key);
+    });
   const send = async () => {
-    if (!t || !reason || busy) return;
+    if (!t || !reason || busy || uploading) return;
     setBusy(true);
     try {
-      await sendReport(t, reason, note);
-      toast("Thanks. Our team will look at your report.", "gold");
+      await sendReport(t, reason, note, proof.flatMap((p) => (p.path ? [p.path] : [])));
+      toast("Thanks. Daroga ji got your report and will look at it.", "gold");
       closeReport();
     } catch (e) {
       toast(e instanceof Error && e.message ? e.message : "Couldn't send the report. Try again.", "error");
@@ -66,8 +106,42 @@ export function ReportHost() {
           ))}
         </div>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={3} placeholder="Tell us more (optional)" aria-label="More details" className="mt-3 w-full rounded-xl bg-black/30 px-3 py-2 text-[13.5px] text-cream ring-1 ring-white/10 placeholder:text-cream/35 focus:outline-none" />
-        <button type="button" disabled={!reason || busy} onClick={() => void send()} className="mt-3 h-12 w-full rounded-full bg-gradient-to-b from-[#ffe9a8] to-[#e0a93a] font-display text-[15px] font-black text-[#4a2600] disabled:opacity-45">
-          {busy ? "Sending…" : "Send report"}
+        <p className="mt-3 text-[12px] font-extrabold uppercase tracking-wider text-cream/60">Proof (optional)</p>
+        <p className="text-[11.5px] text-cream/45">Screenshots or a short video · up to {PROOF_MAX_FILES} files, {PROOF_MAX_MB} MB each.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {proof.map((p) => (
+            <div key={p.key} className="relative h-20 w-20 overflow-hidden rounded-xl bg-black/40 ring-1 ring-white/10">
+              {p.kind === "video" ? <video src={p.preview} muted playsInline className="h-full w-full object-cover" /> : /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.preview} alt="" className="h-full w-full object-cover" />}
+              {!p.path && !p.failed ? <span className="absolute inset-0 grid place-items-center bg-black/55 text-[10.5px] font-bold text-cream">Uploading…</span> : null}
+              {p.failed ? <span className="absolute inset-0 grid place-items-center bg-red-900/70 text-[10.5px] font-bold text-cream">Failed</span> : null}
+              {p.kind === "video" && p.path ? <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 text-[9px] font-bold text-cream">VIDEO</span> : null}
+              <button type="button" aria-label="Remove" onClick={() => removeProof(p.key)} className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/75 text-cream">
+                <X size={12} />
+              </button>
+            </div>
+          ))}
+          {proof.length < PROOF_MAX_FILES ? (
+            <button type="button" onClick={() => picker.current?.click()} className="grid h-20 w-20 place-items-center rounded-xl border border-dashed border-white/20 text-cream/60">
+              <span className="flex flex-col items-center gap-1 text-[11px] font-semibold">
+                <Plus size={18} />
+                Add file
+              </span>
+            </button>
+          ) : null}
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*,video/mp4,video/quicktime,video/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        <button type="button" disabled={!reason || busy || uploading} onClick={() => void send()} className="mt-3 h-12 w-full rounded-full bg-gradient-to-b from-[#ffe9a8] to-[#e0a93a] font-display text-[15px] font-black text-[#4a2600] disabled:opacity-45">
+          {busy ? "Sending…" : uploading ? "Uploading proof…" : "Send report"}
         </button>
       </div>
     </BottomSheet>

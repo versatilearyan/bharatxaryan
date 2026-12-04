@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ban } from "lucide-react";
+import { AlertTriangle, Ban } from "lucide-react";
 import { api } from "@/lib/api/client";
 import { useApp } from "@/lib/app/store";
 
@@ -66,7 +66,54 @@ export function ObserverBan({ roomId, personId, name, onDone }: { roomId: string
       <button type="button" disabled={busy} onClick={() => void ban()} className="mt-2 h-10 w-full rounded-full bg-[#a42323] text-[13.5px] font-extrabold text-white disabled:opacity-50">
         {busy ? "Banning…" : "Ban account"}
       </button>
+      <ObserverWarn roomId={roomId} userId={userId} name={name} />
       <ObserverRestrictions roomId={roomId} userId={userId} name={name} days={days} reason={reason} />
+    </div>
+  );
+}
+
+const WARN_TEXT = "Your behaviour in the room was reported to the safety team. This is a warning: please be respectful and follow the Panchayat rules. If it happens again, your account can be muted or banned.";
+
+/** The safety team warns someone: Daroga ji sends them the warning in their Daroga ji chat. */
+function ObserverWarn({ roomId, userId, name }: { roomId: string; userId: string; name: string }) {
+  const { toast } = useApp();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(WARN_TEXT);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    try {
+      await api(`/api/v1/voice-rooms/${encodeURIComponent(roomId)}/observer/warn`, { method: "POST", auth: true, body: { user: userId, message: text.trim() } });
+      toast(`Daroga ji warned ${name}`, "gold");
+      setOpen(false);
+    } catch (e) {
+      toast(e instanceof Error && e.message ? e.message : "Couldn't send the warning. Try again.", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-3 border-t border-[#f3c4c4] pt-2.5">
+      {open ? (
+        <>
+          <p className="flex items-center gap-1.5 text-[12.5px] font-extrabold text-[#b45309]">
+            <AlertTriangle className="h-4 w-4" aria-hidden /> Warning from Daroga ji
+          </p>
+          <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 900))} rows={3} className="mt-2 w-full rounded-xl bg-white px-3 py-2 text-[13px] text-[#1f1d3a] ring-1 ring-[#e6dada] focus:outline-none" />
+          <div className="mt-2 flex gap-2">
+            <button type="button" disabled={busy || !text.trim()} onClick={() => void send()} className="h-10 flex-1 rounded-full bg-[#d97706] text-[13.5px] font-extrabold text-white disabled:opacity-50">
+              {busy ? "Sending…" : "Send warning"}
+            </button>
+            <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-full bg-white px-4 text-[13px] font-bold text-[#6d6575] ring-1 ring-[#e6dada]">
+              Cancel
+            </button>
+          </div>
+        </>
+      ) : (
+        <button type="button" onClick={() => { setText(WARN_TEXT); setOpen(true); }} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#fff4e0] text-[13.5px] font-extrabold text-[#b45309] ring-1 ring-[#f5d49a]">
+          <AlertTriangle className="h-4 w-4" aria-hidden /> Send warning
+        </button>
+      )}
     </div>
   );
 }

@@ -91,6 +91,13 @@ export type UserProfileResponse = Partial<VipProfileFields> & {
   avatarHair?: string;
   profileCompleted?: boolean;
   updatedAt?: string;
+  /** ISO country code (IN, US ...) shown on the profile, or undefined. */
+  country?: string;
+  /** Up to 5 short tags shown on the profile. */
+  tags?: string[];
+  /** Gender / date of birth changed less than 48 hours ago: when they can change again. */
+  genderLockedUntil?: string;
+  ageLockedUntil?: string;
 };
 
 /** GET /users/{id}/profile. Only what the backend sends; never assumed to have private fields. */
@@ -119,6 +126,8 @@ export type PublicUserProfile = Partial<VipProfileFields> & {
   internal?: boolean;
   /** The 7-digit ID people see and search by. */
   publicId?: string;
+  country?: string;
+  tags?: string[];
 };
 
 /** PATCH /users/me. Every field is optional; send only what changed. No image fields. */
@@ -134,8 +143,22 @@ export type UpdateProfileRequest = {
   avatarSkinTone?: string;
   avatarOutfit?: string;
   avatarHair?: string;
+  /** ISO code; "" removes it. */
+  country?: string;
+  tags?: string[];
 };
-const UPDATABLE_FIELDS = ["fullName", "gender", "dateOfBirth", "bio", "nameFont", "favoriteGames", "avatarBackground", "avatarSkinTone", "avatarOutfit", "avatarHair"] as const;
+const UPDATABLE_FIELDS = ["fullName", "gender", "dateOfBirth", "bio", "nameFont", "favoriteGames", "avatarBackground", "avatarSkinTone", "avatarOutfit", "avatarHair", "country", "tags"] as const;
+export const TAGS_MAX = 5;
+export const TAG_LEN = 16;
+
+/** { country, tags, genderLockedUntil, ageLockedUntil } sent in "extras". */
+function readExtras(v: unknown) {
+  const e = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const country = typeof e.country === "string" && /^[A-Z]{2}$/.test(e.country) ? e.country : undefined;
+  const tags = Array.isArray(e.tags) ? e.tags.filter((t): t is string => typeof t === "string" && t.trim() !== "").slice(0, TAGS_MAX) : undefined;
+  const when = (x: unknown) => (typeof x === "string" && !Number.isNaN(Date.parse(x)) ? x : undefined);
+  return { country, tags, genderLockedUntil: when(e.genderLockedUntil), ageLockedUntil: when(e.ageLockedUntil) };
+}
 
 export const FULL_NAME_MAX = 100;
 export const BIO_MAX = 120;
@@ -233,6 +256,7 @@ function readProfile(r: unknown): UserProfileResponse {
     ...readLook(d),
     profileCompleted: typeof d.profileCompleted === "boolean" ? d.profileCompleted : undefined,
     updatedAt: str(d.updatedAt),
+    ...readExtras(d.extras),
     ...readVip(d),
   };
 }
@@ -255,6 +279,8 @@ function readPublicProfile(r: unknown): PublicUserProfile {
     bannedUntil: str(d.bannedUntil),
     officialCode: str(d.officialCode),
     internal: d.internal === true,
+    country: readExtras(d.extras).country,
+    tags: readExtras(d.extras).tags,
     ...readLook(d),
     ...readVip(d),
   };
@@ -413,3 +439,12 @@ export async function deleteProfileImage(kind: MediaKind): Promise<void> {
   }
   if (obj(r).success === false) throw photoError(null, kind, true);
 }
+
+/* ---------- Changing the sign-in email ---------- */
+
+/** A 6-digit code goes to the new address. */
+export const sendEmailChangeCode = (email: string) => api<{ sent: boolean; email: string }>("/api/v1/users/me/email/code", { method: "POST", auth: true, body: { email: email.trim() } });
+
+/** Checks the code; the email changes and the server answers new sign-in tokens (the old ones were for the old email). */
+export const verifyEmailChange = (email: string, code: string) =>
+  api<{ accessToken?: string; tokenType?: string; refreshToken?: string }>("/api/v1/users/me/email/verify", { method: "POST", auth: true, body: { email: email.trim(), code: code.trim() } });

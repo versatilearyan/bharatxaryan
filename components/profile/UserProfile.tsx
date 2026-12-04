@@ -51,6 +51,7 @@ import { useParivar } from "@/lib/app/parivar-store";
 import { NewbieBadge } from "@/components/newbie/NewbieBadge";
 import { useIsNewbie, useNewbieMe } from "@/lib/app/newbie";
 import { LevelPill } from "@/components/profile/IdTags";
+import { countryName, flagOf } from "@/lib/app/countries";
 import { MyTitlesButton, WornTitles } from "@/components/profile/ProfileTitles";
 import { ProfileSafetyButton } from "@/components/safety/Safety";
 import { usePublicProfile } from "@/components/profile/usePublicProfile";
@@ -74,7 +75,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 /** Banner, avatar, name, level, VIP, charm, ID and bio. */
-export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, charmPoints, backendProfile = false, banned, officialCode, internal = false }: { personId: string; topLeft?: ReactNode; topRight?: ReactNode; vipFresh?: boolean; charmPoints?: number; backendProfile?: boolean; banned?: { until?: string } | null; officialCode?: string; /** A staff internal ID: no level, no charm. */ internal?: boolean }) {
+export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, charmPoints, backendProfile = false, banned, officialCode, internal = false, country: theirCountry, tags: theirTags }: { personId: string; topLeft?: ReactNode; topRight?: ReactNode; vipFresh?: boolean; charmPoints?: number; backendProfile?: boolean; banned?: { until?: string } | null; officialCode?: string; /** A staff internal ID: no level, no charm. */ internal?: boolean; /** Their country (ISO code) and tags, from their profile. */ country?: string; tags?: string[] }) {
   const { profile, toast, push, session } = useApp();
   const person = usePeople();
   const p = person(personId);
@@ -83,7 +84,8 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
   const [zoom, setZoom] = useState(false);
   const [zoomBroken, setZoomBroken] = useState(false);
   const [charmOpen, setCharmOpen] = useState(false);
-  const myCharm = useMe().stats.data?.charmPoints;
+  const meData = useMe();
+  const myCharm = meData.stats.data?.charmPoints;
   const closeZoom = useCallback(() => setZoom(false), []);
   const mine = personId === ME_ID;
   const meNewbie = useNewbieMe();
@@ -95,6 +97,8 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
   const bannerSrc = bannerUrl && bannerUrl !== brokenBanner ? bannerUrl : undefined;
   // Your level and charm are the backend's (GET /users/me/stats) once loaded: usePeople and CharmBadge read them
   const level = p.level;
+  const country = mine ? meData.profile.data?.country : theirCountry;
+  const tags = (mine ? meData.profile.data?.tags : theirTags) ?? [];
   return (
     <div className="relative">
       {fx.page ? (
@@ -179,9 +183,24 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
               <CharmBadge personId={personId} size="md" showCount points={backendProfile ? charmPoints : undefined} />
             </button>
           ) : null}
+          {country ? (
+            <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-1.5 py-[3px] text-[11px] font-bold leading-none text-cream" title={countryName(country)}>
+              <span className="text-[13px] leading-none">{flagOf(country)}</span>
+              {countryName(country)}
+            </span>
+          ) : null}
           {isNewbie ? <NewbieBadge className="!px-2 !py-0.5 !text-[10px]" /> : null}
           <ParivarTag personId={personId} className="!text-[11px]" />
         </div>
+        {tags.length ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {tags.map((t) => (
+              <span key={t} className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[11.5px] font-semibold text-cream/85 ring-1 ring-white/10">
+                #{t}
+              </span>
+            ))}
+          </div>
+        ) : null}
         <div className="mt-2 flex flex-col items-start gap-1.5">
           <WornTitles personId={personId} />
           {mine ? <MyTitlesButton /> : null}
@@ -762,6 +781,8 @@ export function UserProfileScreen({ personId }: { personId: string }) {
           banned={pub.data?.banned ? { until: pub.data.bannedUntil } : null}
           officialCode={pub.data?.officialCode}
           internal={pub.data?.internal === true}
+          country={pub.data?.country}
+          tags={pub.data?.tags}
           topLeft={
             <button type="button" onClick={pop} aria-label="Back" className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-cream backdrop-blur">
               <ChevronLeft className="h-6 w-6" />

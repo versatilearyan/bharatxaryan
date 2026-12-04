@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { Camera, Check, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { PersonAvatar } from "@/components/ui/PersonAvatar";
 import { Button } from "@/components/ui/kit";
@@ -12,6 +12,9 @@ import { useMe } from "@/lib/app/me-store";
 import { shrinkForUpload } from "@/lib/app/shrink-image";
 import { ImageCropper } from "@/components/ui/ImageCropper";
 import { ApiError } from "@/lib/api/client";
+import { TAGS_MAX, TAG_LEN } from "@/lib/api/users";
+import { countryList, flagOf } from "@/lib/app/countries";
+import { EmailChange } from "@/components/profile/EmailChange";
 import { API_GENDERS, MEDIA_MAX_MB, mediaFileError, type MediaKind, BIO_MAX, FAVORITE_GAMES_MAX, GENDER_LABELS, genderFromApi, validateProfileUpdate, type ApiGender, type UpdateProfileRequest } from "@/lib/api/users";
 import { MIN_AGE, ageOn } from "@/components/auth/AuthFlow";
 import type { GameId, Profile } from "@/lib/app/types";
@@ -85,6 +88,25 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
   // The backend's four genders; the app's own profile only knows male/female (for the ♂/♀ icon)
   const savedGender: ApiGender | undefined = me.profile.data?.gender ?? (profile.gender === "male" ? "MALE" : profile.gender === "female" ? "FEMALE" : undefined);
   const [gender, setGender] = useState<ApiGender | undefined>(savedGender);
+  const server0 = me.profile.data;
+  const savedCountry = server0?.country ?? "";
+  const savedTags = server0?.tags ?? [];
+  const [country, setCountry] = useState(savedCountry);
+  const [tags, setTags] = useState<string[]>(savedTags);
+  const [tagText, setTagText] = useState("");
+  /** Gender / age changed less than 48 hours ago: locked until then. */
+  const lockLeft = (until?: string) => {
+    const ms = until ? Date.parse(until) - Date.now() : 0;
+    return ms > 0 ? Math.ceil(ms / 3_600_000) : 0;
+  };
+  const genderLock = lockLeft(server0?.genderLockedUntil);
+  const ageLock = lockLeft(server0?.ageLockedUntil);
+  const addTag = () => {
+    const t = tagText.trim().replace(/\s+/g, " ").slice(0, TAG_LEN);
+    if (!t) return;
+    setTags((list) => (list.some((x) => x.toLowerCase() === t.toLowerCase()) || list.length >= TAGS_MAX ? list : [...list, t]));
+    setTagText("");
+  };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -108,6 +130,9 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
     if (open && !wasOpen.current) {
       setDraft(profile);
       setGender(savedGender);
+      setCountry(savedCountry);
+      setTags(savedTags);
+      setTagText("");
       setPending({});
       setConfirmRemove(null);
       setError("");
@@ -116,6 +141,7 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
     }
     if (!open && wasOpen.current) dropPreviews();
     wasOpen.current = open;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, profile, savedGender]);
   useEffect(() => dropPreviews, []);
 
@@ -148,6 +174,8 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
     if (draft.look.skin !== profile.look.skin) patch.avatarSkinTone = draft.look.skin;
     if (draft.look.outfit !== profile.look.outfit) patch.avatarOutfit = draft.look.outfit;
     if (draft.look.hairStyle !== profile.look.hairStyle) patch.avatarHair = String(draft.look.hairStyle);
+    if (country !== (server?.country ?? "")) patch.country = country;
+    if (!sameList(tags, server?.tags ?? [])) patch.tags = tags;
     return patch;
   };
 
@@ -200,7 +228,7 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
   const dirtyTimer = useRef<number | null>(null);
   const { photo: _dp, banner: _db, ...fields } = draft;
   void [_dp, _db];
-  const fieldsKey = JSON.stringify(fields) + (gender ?? "");
+  const fieldsKey = JSON.stringify(fields) + (gender ?? "") + country + tags.join("\n");
   useEffect(() => {
     if (!open) {
       firstRun.current = true;
@@ -433,12 +461,14 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
           {fieldErrors.fullName ? <span role="alert" className="mt-1 block text-[11.5px] font-semibold text-[#ff8a8f]">{fieldErrors.fullName}</span> : null}
         </label>
         <div>
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Gender</p>
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
+            Gender <span className="font-normal normal-case tracking-normal">{genderLock ? `· locked, can change again in ${genderLock}h` : "· locked for 48 hours after a change"}</span>
+          </p>
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Gender">
             {API_GENDERS.map((id) => {
               const on = gender === id;
               return (
-                <button key={id} type="button" role="radio" aria-checked={on} onClick={() => { setGender(id); setDraft((d) => ({ ...d, gender: genderFromApi(id) })); }} className={`h-11 rounded-2xl text-[14px] font-semibold ring-1 ${on ? "bg-gold/15 text-cream ring-gold/60" : "bg-surface text-cream/75 ring-line"}`}>
+                <button key={id} type="button" role="radio" aria-checked={on} disabled={genderLock > 0 && !on && Boolean(savedGender)} onClick={() => { setGender(id); setDraft((d) => ({ ...d, gender: genderFromApi(id) })); }} className={`h-11 rounded-2xl text-[14px] font-semibold ring-1 ${on ? "bg-gold/15 text-cream ring-gold/60" : "bg-surface text-cream/75 ring-line"} disabled:opacity-40`}>
                   {GENDER_LABELS[id]}
                 </button>
               );
@@ -447,9 +477,12 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
           {fieldErrors.gender ? <span role="alert" className="mt-1 block text-[11.5px] font-semibold text-[#ff8a8f]">{fieldErrors.gender}</span> : null}
         </div>
         <label className="block">
-          <span className="mb-2 block text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Date of birth</span>
+          <span className="mb-2 block text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
+            Date of birth <span className="font-normal normal-case tracking-normal">· only you see it · {ageLock ? `locked, can change again in ${ageLock}h` : "locked for 48 hours after a change"}</span>
+          </span>
           <input
             type="date"
+            disabled={ageLock > 0 && Boolean(profile.dob)}
             value={dob}
             min="1920-01-01"
             max={latestDob}
@@ -458,6 +491,56 @@ function EditProfileSheetImpl({ open, onClose }: { open: boolean; onClose: () =>
           />
           {dobError || fieldErrors.dateOfBirth ? <span role="alert" className="mt-1 block text-[11.5px] font-semibold text-[#ff8a8f]">{dobError || fieldErrors.dateOfBirth}</span> : null}
         </label>
+        <label className="block">
+          <span className="mb-2 block text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Country</span>
+          <select value={country} onChange={(e) => setCountry(e.target.value)} className="h-11 w-full rounded-2xl border border-line bg-surface px-3 text-[15px] text-cream [color-scheme:dark] focus:border-gold/50 focus:outline-none">
+            <option value="">Not said</option>
+            {countryList().map((c) => (
+              <option key={c.code} value={c.code}>
+                {flagOf(c.code)} {c.name}
+              </option>
+            ))}
+          </select>
+          {fieldErrors.country ? <span role="alert" className="mt-1 block text-[11.5px] font-semibold text-[#ff8a8f]">{fieldErrors.country}</span> : null}
+        </label>
+        <div>
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
+            Tags <span className="font-normal normal-case tracking-normal">{tags.length}/{TAGS_MAX}</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {tags.map((t) => (
+              <span key={t} className="flex h-8 items-center gap-1 rounded-full bg-surface pl-3 pr-1.5 text-[12.5px] font-semibold text-cream ring-1 ring-line">
+                #{t}
+                <button type="button" aria-label={`Remove ${t}`} onClick={() => setTags((l) => l.filter((x) => x !== t))} className="grid h-5 w-5 place-items-center rounded-full text-cream/60 hover:text-cream">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            ))}
+            {tags.length < TAGS_MAX ? (
+              <span className="flex h-8 items-center gap-1 rounded-full border border-dashed border-line pl-3 pr-1">
+                <input
+                  value={tagText}
+                  maxLength={TAG_LEN}
+                  onChange={(e) => setTagText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === ",") {
+                      e.preventDefault();
+                      addTag();
+                    }
+                  }}
+                  placeholder="Add tag"
+                  aria-label="New tag"
+                  className="w-24 bg-transparent text-[12.5px] text-cream placeholder:text-cream/40 focus:outline-none"
+                />
+                <button type="button" aria-label="Add tag" onClick={addTag} className="grid h-6 w-6 place-items-center rounded-full text-cream/70">
+                  <Plus className="h-4 w-4" />
+                </button>
+              </span>
+            ) : null}
+          </div>
+          {fieldErrors.tags ? <span role="alert" className="mt-1 block text-[11.5px] font-semibold text-[#ff8a8f]">{fieldErrors.tags}</span> : null}
+        </div>
+        <EmailChange />
         <div>
           <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Name font</p>
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Name font">

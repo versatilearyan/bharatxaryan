@@ -23,12 +23,23 @@ export const REPORT_REASONS: { id: string; label: string }[] = [
   { id: "OTHER", label: "Something else" },
 ];
 
-export const sendReport = (t: ReportTarget, reason: string, note: string) =>
+export const sendReport = (t: ReportTarget, reason: string, note: string, proof: string[] = []) =>
   api<{ sent: boolean; duplicate?: boolean }>("/api/v1/reports", {
     method: "POST",
     auth: true,
-    body: { targetType: t.type, userId: t.userId ? Number(t.userId) : undefined, ref: t.ref, reason, note: note.trim() || undefined, snippet: t.snippet },
+    body: { targetType: t.type, userId: t.userId ? Number(t.userId) : undefined, ref: t.ref, reason, note: note.trim() || undefined, snippet: t.snippet, proof: proof.length ? proof : undefined },
   });
+
+/** Proof for a report: up to this many screenshots / short videos, each up to PROOF_MAX_MB. */
+export const PROOF_MAX_FILES = 4;
+export const PROOF_MAX_MB = 15;
+
+/** Uploads one proof file (before the report is sent); answers the path to send with the report. */
+export const uploadProof = (file: File) => {
+  const f = new FormData();
+  f.append("file", file);
+  return api<{ path: string; url: string; kind: "image" | "video" }>("/api/v1/reports/proof", { method: "POST", auth: true, body: f, timeoutMs: 180_000 });
+};
 
 export const getBlockedIds = async (): Promise<string[]> => {
   const list = await api<unknown>("/api/v1/chat/blocks", { auth: true });
