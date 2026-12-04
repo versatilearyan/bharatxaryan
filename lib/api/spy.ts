@@ -5,6 +5,8 @@
  *   POST /api/v1/spy/rooms {mode,size,password,title} | /quick {mode} | /rooms/join {code|id,password}
  *   GET  /api/v1/spy/r/{id}                   the room as I see it (also keeps me in it)
  *   POST /api/v1/spy/r/{id}/{action}          leave sit stand ready start settings kick category done vote guess rate like chat emote throw
+ *   POST /api/v1/spy/r/{id}/admin {user,on} | guest-apply | guest {user,on} | donate {plan}; GET .../guests | .../donations
+ *   GET/POST /api/v1/spy/advanced            plans and prices / buy (or extend) my Advanced Room
  * Live: /topic/spy/t/{id} sends {k:"ping"} (fetch again) and chat/emote/throw/like events.
  */
 import { api } from "./client";
@@ -52,7 +54,7 @@ export type SpyRoom = {
   enabled: boolean;
   myWord?: string;
   noWord?: boolean;
-  me: { id: string; seat: number; owner: boolean; alive: boolean; ready: boolean; voted: string | null; catVote: string | null; rated: boolean; canGuess: boolean; canSpeak: boolean };
+  me: { id: string; seat: number; owner: boolean; admin?: boolean; manage?: boolean; alive: boolean; ready: boolean; voted: string | null; catVote: string | null; rated: boolean; canGuess: boolean; canSpeak: boolean };
   speakerSeat: number;
   seats: SpySeat[];
   outSeat?: number;
@@ -60,9 +62,54 @@ export type SpyRoom = {
   categories?: SpyCategory[];
   result?: { winner: "VILLAGERS" | "SPIES"; villagerWord: string; spyWord?: string | null; guess?: string | null; guessRight?: boolean | null; exp: number };
   chat: SpyLine[];
+  /** How many people the room holds (40, or 80 in an Advanced Room). */
+  limit?: number;
+  guestCount?: number;
+  /** My guest status here. */
+  myGuest?: "PENDING" | "GUEST" | null;
+  /** Owner/admins: people waiting to be accepted as guests. */
+  waiting?: number;
+  /** Set when this is an Advanced Room (active: its features are on right now). */
+  advanced?: SpyAdvanced;
 };
-export type SpyListRoom = { id: string; code: string; title: string; mode: SpyMode; size: number; seated: number; people: number; locked: boolean; playing: boolean; owner: string; ownerAvatar?: string; faces: string[] };
-export type SpyHome = { enabled: boolean; categories: SpyCategory[]; reward: number; online: number; rooms: number; inPlay: number; myRoom: string | null };
+export type SpyBackground = "CHAUPAL" | "SUNSET" | "MONSOON" | "FESTIVAL" | "WINTER" | "PHOTO";
+export type SpyAdvanced = {
+  active: boolean;
+  until: number;
+  announcement?: string | null;
+  background: SpyBackground;
+  photoUrl?: string | null;
+  photoPending?: string | null;
+  levelReq: number;
+  admins: string[];
+};
+export type SpyPlan = { id: string; days: number; price: number };
+export type SpyAdvancedInfo = {
+  enabled: boolean;
+  plans: SpyPlan[];
+  normalLimit: number;
+  advancedLimit: number;
+  mine?: { id: string; code: string; title: string; expiresAt: number; active: boolean };
+};
+export type SpyGuest = { id: string; name: string; avatarUrl?: string; admin: boolean; here: boolean };
+export type SpyDonation = { userId: string | null; name: string; avatarUrl?: string; days: number; coins: number; kind: "BUY" | "DONATE" | "PROLONG" | "STAFF"; at: string };
+export type SpyListRoom = {
+  id: string;
+  code: string;
+  title: string;
+  mode: SpyMode;
+  size: number;
+  seated: number;
+  people: number;
+  locked: boolean;
+  playing: boolean;
+  owner: string;
+  ownerAvatar?: string;
+  faces: string[];
+  advanced?: boolean;
+  levelReq?: number;
+};
+export type SpyHome = { enabled: boolean; categories: SpyCategory[]; reward: number; online: number; rooms: number; inPlay: number; myRoom: string | null; advanced?: SpyAdvancedInfo };
 export type SpyEvent =
   | { k: "ping"; v: number }
   | { k: "chat"; from: string; name: string; seat: number; text: string; t: number }
@@ -84,12 +131,30 @@ export const spyApi = {
   quick: (mode: SpyMode) => post<SpyRoom>("/api/v1/spy/quick", { mode }),
   join: (b: { code?: string; id?: string; password?: string }) => post<SpyRoom>("/api/v1/spy/rooms/join", b),
   view: (id: string) => api<SpyRoom>(r(id), opts),
-  people: (id: string) => api<{ people: { id: string; name: string; avatarUrl?: string; seat: number; owner: boolean }[] }>(`${r(id)}/people`, opts).then((d) => d.people ?? []),
+  people: (id: string) => api<{ people: { id: string; name: string; avatarUrl?: string; seat: number; owner: boolean; admin?: boolean; guest?: boolean }[] }>(`${r(id)}/people`, opts).then((d) => d.people ?? []),
   voice: (id: string) => api<{ url: string; room: string; token: string }>(`${r(id)}/voice`, opts),
   act: (id: string, action: string, body?: Record<string, unknown>) => post<SpyRoom>(`${r(id)}/${action}`, body),
   submit: (b: { category: string; a: string; b: string }) => post<{ ok: boolean; reward: number }>("/api/v1/spy/words", b),
   mine: () => api<{ items: SpySubmission[]; reward: number }>("/api/v1/spy/words/mine", opts),
+  advanced: () => api<SpyAdvancedInfo>("/api/v1/spy/advanced", opts),
+  buyAdvanced: (b: { plan: string; mode: SpyMode; size: number; password?: string; title?: string; room?: string }) => post<SpyRoom>("/api/v1/spy/advanced", b),
+  guests: (id: string) => api<{ guests: SpyGuest[]; waiting: SpyGuest[]; limit: number }>(`${r(id)}/guests`, opts),
+  donations: (id: string) => api<{ items: SpyDonation[] }>(`${r(id)}/donations`, opts).then((d) => d.items ?? []),
+  photo: (id: string, file: Blob) => {
+    const form = new FormData();
+    form.append("file", file, file instanceof File ? file.name : "background.jpg");
+    return api<SpyRoom>(`${r(id)}/photo`, { ...opts, method: "POST", body: form, timeoutMs: 60_000 });
+  },
 };
+
+/** Backgrounds an Advanced Room can pick (CHAUPAL is every room's). */
+export const SPY_BACKGROUNDS: { key: Exclude<SpyBackground, "PHOTO">; name: string }[] = [
+  { key: "CHAUPAL", name: "Chaupal Night" },
+  { key: "SUNSET", name: "Golden Sunset" },
+  { key: "MONSOON", name: "Monsoon Rain" },
+  { key: "FESTIVAL", name: "Festival Lights" },
+  { key: "WINTER", name: "Winter Fog" },
+];
 
 /** A live event from the room's topic, or null. */
 export function readSpyEvent(raw: unknown): SpyEvent | null {

@@ -10,7 +10,16 @@ import { Room, RoomEvent, Track, AudioPresets, type RemoteTrack } from "livekit-
 import { spyApi } from "@/lib/api/spy";
 import { duckRoomVoice } from "@/lib/app/voice-duck";
 
-export type SpyVoice = { state: "off" | "connecting" | "on" | "error"; talking: string[]; micOn: boolean };
+export type SpyVoice = {
+  state: "off" | "connecting" | "on" | "error";
+  talking: string[];
+  micOn: boolean;
+  /** The browser blocked sound until a tap: call unlock() from a tap. */
+  blocked: boolean;
+  /** Set when the mic could not be opened (no permission, no device). */
+  micError: string | null;
+  unlock: () => void;
+};
 
 const idOf = (identity: string) => (identity.startsWith("user-") ? identity.slice(5) : identity);
 
@@ -18,6 +27,8 @@ export function useSpyVoice(roomId: string | null, wantMic: boolean, speakerOn: 
   const [state, setState] = useState<SpyVoice["state"]>("off");
   const [talking, setTalking] = useState<string[]>([]);
   const [micOn, setMicOn] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
   const roomRef = useRef<(Room & { __apply?: () => void }) | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const wantRef = useRef(wantMic);
@@ -52,8 +63,21 @@ export function useSpyVoice(roomId: string | null, wantMic: boolean, speakerOn: 
       if (want !== room.localParticipant.isMicrophoneEnabled) {
         void room.localParticipant
           .setMicrophoneEnabled(want)
-          .then(sync)
-          .catch(() => undefined);
+          .then(() => {
+            setMicError(null);
+            sync();
+          })
+          .catch((e: unknown) => {
+            if (!want || cancelled) return;
+            const name = (e as { name?: string })?.name ?? "";
+            setMicError(
+              name === "NotAllowedError" || name === "SecurityError"
+                ? "Allow the microphone for Panchayat in your phone settings to talk."
+                : name === "NotFoundError"
+                  ? "No microphone was found on this device."
+                  : "Your mic couldn't start. Try again.",
+            );
+          });
       }
     };
     room.__apply = applyMic;
@@ -77,6 +101,7 @@ export function useSpyVoice(roomId: string | null, wantMic: boolean, speakerOn: 
         setState("on");
         applyMic();
       })
+      .on(RoomEvent.AudioPlaybackStatusChanged, () => !cancelled && setBlocked(!room.canPlaybackAudio))
       .on(RoomEvent.Disconnected, () => !cancelled && setState("off"));
     setState("connecting");
     const unduck = duckRoomVoice();
@@ -88,6 +113,7 @@ export function useSpyVoice(roomId: string | null, wantMic: boolean, speakerOn: 
         if (cancelled) return;
         setState("on");
         await room.startAudio().catch(() => undefined);
+        setBlocked(!room.canPlaybackAudio);
         applyMic();
         sync();
       } catch {
@@ -103,6 +129,8 @@ export function useSpyVoice(roomId: string | null, wantMic: boolean, speakerOn: 
       boxRef.current = null;
       setTalking([]);
       setMicOn(false);
+      setBlocked(false);
+      setMicError(null);
       setState("off");
     };
   }, [roomId]);
@@ -119,5 +147,14 @@ export function useSpyVoice(roomId: string | null, wantMic: boolean, speakerOn: 
     });
   }, [speakerOn]);
 
-  return { state, talking, micOn };
+  const unlock = () => {
+    const room = roomRef.current;
+    if (!room) return;
+    void room
+      .startAudio()
+      .then(() => setBlocked(!room.canPlaybackAudio))
+      .catch(() => undefined);
+  };
+
+  return { state, talking, micOn, blocked, micError, unlock };
 }

@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Crown, HelpCircle, Loader2, LogOut, Menu, Mic, MicOff, Send, Smile, ThumbsDown, ThumbsUp, UserPlus, Users, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronDown, Crown, HelpCircle, Loader2, Megaphone, Menu, Mic, MicOff, Send, ShieldCheck, Smile, ThumbsDown, ThumbsUp, UserPlus, Users, Volume2, VolumeX, X } from "lucide-react";
 import { MODE_INFO, readSpyEvent, spyApi, spyTopic, type SpyLine, type SpyRoom, type SpySeat } from "@/lib/api/spy";
 import { subscribe, useOnReconnect } from "@/lib/realtime/stomp";
 import { useApp } from "@/lib/app/store";
@@ -17,11 +17,11 @@ import { useSpyVoice } from "@/lib/games/spy-voice";
 import { sfx, wakeSound } from "@/lib/games/gaddarSound";
 import { friendsApi } from "@/lib/api/social";
 import { userPersonId } from "@/lib/app/server-rooms";
-import { ANIMATED_EMOTES, EmoteBurst, GAME_EMOTES, STICKER_EMOTES } from "@/components/rooms/Emotes";
+import { ANIMATED_EMOTES, EmoteBurst, GAME_EMOTES, STICKER_EMOTES, STICKER_MS, isSticker } from "@/components/rooms/Emotes";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ChaupalBackdrop, JasoosChacha, Marigold, Tomato } from "./SpyArt";
-import { FONT, Face, Glossy, PasswordPad, PopCard, RulesPage, SpyPage } from "./SpyParts";
-import { NumberWheel, Toggle } from "./SpyHome";
+import { FONT, Face, Glossy, PopCard, RulesPage, SpyPage } from "./SpyParts";
+import { DetailsPage } from "./SpyRoomDetails";
 
 const msgOf = (e: unknown) => (e instanceof Error && e.message ? e.message : "That didn't work.");
 type Burst = { key: number; e: string; result?: string };
@@ -88,7 +88,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
       } else if (ev.k === "emote") {
         const key = Date.now() + Math.random();
         setBursts((b) => ({ ...b, [ev.seat]: { key, e: ev.e, result: ev.result } }));
-        window.setTimeout(() => setBursts((b) => (b[ev.seat]?.key === key ? (({ [ev.seat]: _, ...rest }) => rest)(b) : b)), 2600);
+        window.setTimeout(() => setBursts((b) => (b[ev.seat]?.key === key ? (({ [ev.seat]: _, ...rest }) => rest)(b) : b)), isSticker(ev.e) ? STICKER_MS : 2600);
       } else if (ev.k === "throw") {
         if (ev.text) setChat((c) => [...c.slice(-59), { k: "throw", text: ev.text!, t: ev.t }]);
         else if (ev.kind && typeof ev.toSeat === "number") {
@@ -151,6 +151,13 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
   const autoMic = iSpeak || (room.phase === "GUESS" && me.canGuess);
   const wantMic = (room.phase === "LOBBY" || room.phase === "RESULT" ? micWanted && mySeat >= 0 : autoMic) && me.canSpeak;
   const voice = useSpyVoice(id, wantMic, speakerOn);
+  useEffect(() => {
+    if (voice.micError) toast(voice.micError, "error");
+  }, [voice.micError, toast]);
+  const adv = room.advanced;
+  const advOn = !!adv?.active;
+  const [annOpen, setAnnOpen] = useState(true);
+  useEffect(() => setAnnOpen(true), [adv?.announcement]);
 
   // Sounds on phase changes
   const lastPhase = useRef(room.phase);
@@ -239,7 +246,15 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
 
   return (
     <div ref={stageRef} className="relative h-full select-none overflow-hidden bg-[#0d2a6b] text-white">
-      <ChaupalBackdrop dim={0.15} />
+      {advOn && adv?.background === "PHOTO" && adv.photoUrl ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={adv.photoUrl} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#06102a]/55 via-[#06102a]/25 to-[#06102a]/70" />
+        </>
+      ) : (
+        <ChaupalBackdrop dim={0.15} theme={advOn ? adv?.background : "CHAUPAL"} />
+      )}
 
       {/* Top bar */}
       <header className="pt-safe relative z-20 flex items-start justify-between px-3 pt-2">
@@ -253,7 +268,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
             </span>
           ) : null}
         </div>
-        <Board title={room.title} l2={boardLine2} l3={boardLine3} highlight={!!room.myWord || !!room.noWord} />
+        <Board title={room.title} l2={boardLine2} l3={boardLine3} highlight={!!room.myWord || !!room.noWord} advanced={advOn} />
         <div className="flex w-[74px] justify-end gap-2">
           <button type="button" onClick={() => setPage("rules")} aria-label="Rules" className="grid h-10 w-10 place-items-center rounded-full bg-black/25 ring-1 ring-white/15">
             <HelpCircle className="h-5 w-5" />
@@ -264,6 +279,24 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
           </button>
         </div>
       </header>
+
+      {/* Pinned announcement (Advanced Room) */}
+      <AnimatePresence>
+        {advOn && adv?.announcement ? (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setAnnOpen((v) => !v)}
+            className="relative z-20 mx-3 mt-2 flex w-[calc(100%-1.5rem)] items-start gap-2 rounded-2xl bg-gradient-to-r from-[#ff9a1f]/90 to-[#ff5a4a]/90 px-3 py-2 text-left shadow-[0_6px_16px_-8px_rgba(0,0,0,0.6)] ring-1 ring-white/25"
+          >
+            <Megaphone className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className={`flex-1 text-[12.5px] font-semibold leading-snug ${annOpen ? "" : "line-clamp-1"}`}>{adv.announcement}</span>
+            <ChevronDown className={`mt-0.5 h-4 w-4 shrink-0 transition-transform ${annOpen ? "rotate-180" : ""}`} />
+          </motion.button>
+        ) : null}
+      </AnimatePresence>
 
       {/* Chairs and the middle of the square */}
       <div className="relative z-10 mt-2 flex justify-between px-2" style={{ height: "min(52vh, 460px)" }}>
@@ -276,6 +309,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
                 room={room}
                 side={side === 0 ? "left" : "right"}
                 talking={!!s.id && voice.talking.includes(s.id)}
+                isAdmin={advOn && !!s.id && !!adv?.admins.includes(s.id)}
                 burst={bursts[s.index]}
                 hit={hits[s.index]}
                 likes={(s.likes ?? 0) + (s.id ? (likes[s.id] ?? 0) : 0)}
@@ -311,7 +345,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
                   <Glossy tone={me.ready ? "gold" : "green"} className="h-12 w-[78%] max-w-[200px]" onClick={() => void act("ready", { ready: !me.ready })}>
                     <span className={`${FONT} text-[18px] font-extrabold`}>{me.ready ? "Cancel" : "Ready"}</span>
                   </Glossy>
-                  {me.owner && seats.filter((s) => s.id).length >= 4 && seats.filter((s) => s.id).every((s) => s.ready) && seats.some((s) => !s.id) ? (
+                  {me.manage && seats.filter((s) => s.id).length >= 4 && seats.filter((s) => s.id).every((s) => s.ready) && seats.some((s) => !s.id) ? (
                     <button type="button" onClick={() => void act("start")} className="rounded-full bg-black/30 px-4 py-1.5 text-[12.5px] font-bold ring-1 ring-white/25">
                       ▶ Start now with {seats.filter((s) => s.id).length}
                     </button>
@@ -341,11 +375,31 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
       </div>
 
       {/* Jasoos Chacha's commentary and the chat */}
-      <ChatLog lines={chat} />
+      <ChatLog lines={chat} myId={me.id} top={advOn && adv?.announcement ? 52 : 0} />
 
       {/* Bottom bar */}
+      <AnimatePresence>
+        {voice.blocked ? (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            onClick={voice.unlock}
+            className="absolute bottom-[70px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#ffd34d] px-4 py-2 text-[13.5px] font-extrabold text-[#3a2600] shadow-[0_6px_18px_-6px_rgba(0,0,0,0.6)]"
+          >
+            <Volume2 className="h-4 w-4" /> Tap to hear the room
+          </motion.button>
+        ) : null}
+      </AnimatePresence>
       <div className="absolute inset-x-0 bottom-0 z-20 flex items-center gap-2 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2">
-        <RoundBtn label={speakerOn ? "Sound on" : "Sound off"} onClick={() => setSpeakerOn((v) => !v)}>
+        <RoundBtn
+          label={speakerOn ? "Sound on" : "Sound off"}
+          onClick={() => {
+            voice.unlock();
+            setSpeakerOn((v) => !v);
+          }}
+        >
           {speakerOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
         </RoundBtn>
         {mySeat >= 0 ? (
@@ -354,6 +408,8 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
             active={voice.micOn}
             onClick={() => {
               wakeSound();
+              voice.unlock();
+              if (!me.canSpeak && (room.phase === "LOBBY" || room.phase === "RESULT")) toast("Take a chair to talk.", "default");
               if (room.phase === "LOBBY" || room.phase === "RESULT") setMicWanted((v) => !v);
               else toast(iSpeak ? "Your mic is on for your turn." : "You can talk when it's your turn.", "default");
             }}
@@ -437,6 +493,10 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
           setSeatMenu(null);
           void act("kick", { user: uid });
         }}
+        onAdmin={(uid, on) => {
+          setSeatMenu(null);
+          void act("admin", { user: uid, on });
+        }}
         onStand={() => {
           setSeatMenu(null);
           void act("stand");
@@ -453,7 +513,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
         }}
       />
 
-      <DetailsPage open={page === "details"} room={room} onClose={() => setPage(null)} act={act} onExit={() => setConfirmExit(true)} />
+      <DetailsPage open={page === "details"} room={room} onClose={() => setPage(null)} act={act} onExit={() => setConfirmExit(true)} onPeople={() => setPage("people")} onRoom={apply} />
       <PeoplePage open={page === "people"} room={room} onClose={() => setPage(null)} onKick={(uid) => void act("kick", { user: uid })} seatOf={seatOf} />
       <RulesPage open={page === "rules"} onClose={() => setPage(null)} />
 
@@ -475,14 +535,17 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
 
 /* ------------------------------------------------------------------ */
 
-function Board({ title, l2, l3, highlight }: { title: string; l2: string; l3: string; highlight: boolean }) {
+function Board({ title, l2, l3, highlight, advanced = false }: { title: string; l2: string; l3: string; highlight: boolean; advanced?: boolean }) {
   return (
     <motion.div className="relative mx-1 mt-0 min-w-0 flex-1 origin-top" initial={{ rotate: -3 }} animate={{ rotate: [-3, 1.5, -0.6, 0] }} transition={{ duration: 1.2 }}>
       <span className="absolute -top-3 left-[18%] h-5 w-[2px] bg-[#3b2410]" />
       <span className="absolute -top-3 right-[18%] h-5 w-[2px] bg-[#3b2410]" />
       <div className="rounded-2xl bg-[#3b2410] p-[3px] shadow-[0_8px_18px_rgba(0,0,0,0.45)]">
         <div className="rounded-[13px] bg-gradient-to-b from-[#c07f40] via-[#a0632c] to-[#7d4819] px-3 pb-2 pt-1.5 text-center">
-          <p className={`${FONT} truncate text-[16px] font-extrabold text-[#fff4d6] drop-shadow-[0_1px_0_#5a2a06]`}>{title}</p>
+          <p className={`${FONT} flex items-center justify-center gap-1 truncate text-[16px] font-extrabold drop-shadow-[0_1px_0_#5a2a06] ${advanced ? "text-[#ffd34d]" : "text-[#fff4d6]"}`}>
+            {advanced ? <Crown className="h-4 w-4 shrink-0 fill-[#ffd34d] text-[#c98a00]" /> : null}
+            <span className="truncate">{title}</span>
+          </p>
           <div className="mt-1 rounded-xl bg-[#5a3412]/55 px-2 py-1">
             <p className="truncate text-[12.5px] font-bold text-[#ffe9bf]">{l2}</p>
             <p className={`truncate text-[13px] font-extrabold ${highlight ? "text-[#ffd34d]" : "text-[#ffe9bf]/80"}`}>{l3}</p>
@@ -498,6 +561,7 @@ function SeatView({
   room,
   side,
   talking,
+  isAdmin = false,
   burst,
   hit,
   likes,
@@ -509,6 +573,7 @@ function SeatView({
   room: SpyRoom;
   side: "left" | "right";
   talking: boolean;
+  isAdmin?: boolean;
   burst?: Burst;
   hit?: Hit;
   likes: number;
@@ -552,6 +617,13 @@ function SeatView({
         ) : (
           <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-dashed border-white/50 bg-white/10 text-[26px] font-light text-white/70">+</span>
         )}
+        {/* owner crown / admin shield */}
+        {isOwner ? <Crown className="absolute -top-3.5 left-1/2 z-10 h-5 w-5 -translate-x-1/2 fill-[#ffd34d] text-[#c98a00] drop-shadow" /> : null}
+        {isAdmin ? (
+          <span className="absolute -bottom-1 -left-1 z-10 grid h-5 w-5 place-items-center rounded-full bg-[#2b7cf0] ring-2 ring-white">
+            <ShieldCheck className="h-3 w-3" />
+          </span>
+        ) : null}
         {/* ready tick */}
         {filled && room.phase === "LOBBY" && s.ready ? <span className="absolute -right-1 -top-1 z-10 grid h-6 w-6 place-items-center rounded-full bg-[#2fbf68] text-[13px] font-black ring-2 ring-white">✓</span> : null}
         {/* role tag once out / at the end */}
@@ -598,13 +670,13 @@ function RoundBtn({ label, onClick, children, active = false }: { label: string;
   );
 }
 
-function ChatLog({ lines }: { lines: SpyLine[] }) {
+function ChatLog({ lines, myId, top = 0 }: { lines: SpyLine[]; myId: string; top?: number }) {
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight, behavior: "smooth" });
   }, [lines.length]);
   return (
-    <div ref={box} className="no-scrollbar absolute inset-x-3 bottom-[72px] z-10 overflow-y-auto rounded-2xl bg-[#0a1d4a]/70 p-3 ring-1 ring-white/10 backdrop-blur-[2px]" style={{ top: "calc(min(52vh, 460px) + 120px)" }}>
+    <div ref={box} className="no-scrollbar absolute inset-x-3 bottom-[72px] z-10 overflow-y-auto rounded-2xl bg-[#0a1d4a]/70 p-3 ring-1 ring-white/10 backdrop-blur-[2px]" style={{ top: `calc(min(52vh, 460px) + ${120 + top}px)` }}>
       {lines.map((l, i) => (
         <p key={`${l.t}-${i}`} className="mb-1.5 text-[13.5px] leading-snug">
           {l.k === "bot" ? (
@@ -620,11 +692,11 @@ function ChatLog({ lines }: { lines: SpyLine[] }) {
           ) : l.k === "throw" ? (
             <span className="text-[#ffb3a8]">{l.text}</span>
           ) : (
-            <>
+            <span className={l.from === myId ? "inline rounded-lg bg-[#2b7cf0]/25 px-1.5 py-0.5" : ""}>
               {typeof l.seat === "number" && l.seat >= 0 ? <span className="mr-1 rounded bg-[#2b7cf0] px-1 text-[11px] font-black">{l.seat + 1}</span> : null}
-              <span className="font-semibold text-[#bcd6ff]">{l.name}: </span>
-              <span>{l.text}</span>
-            </>
+              <span className={`font-semibold ${l.from === myId ? "text-[#ffe29a]" : "text-[#bcd6ff]"}`}>{l.name}: </span>
+              <span className="break-words">{l.text}</span>
+            </span>
           )}
         </p>
       ))}
@@ -948,6 +1020,7 @@ function SeatMenu({
   onThrow,
   onProfile,
   onKick,
+  onAdmin,
   onStand,
 }: {
   room: SpyRoom;
@@ -956,10 +1029,15 @@ function SeatMenu({
   onThrow: (k: "TOMATO" | "FLOWER") => void;
   onProfile: (uid: string) => void;
   onKick: (uid: string) => void;
+  onAdmin: (uid: string, on: boolean) => void;
   onStand: () => void;
 }) {
   const s = seat !== null ? room.seats[seat] : null;
   const mine = s?.id === room.me.id;
+  const admins = room.advanced?.active ? room.advanced.admins : [];
+  const targetAdmin = !!s?.id && admins.includes(s.id);
+  const targetOwner = s?.id === room.owner;
+  const canKick = !!room.me.manage && !mine && !targetOwner && (room.me.owner || !targetAdmin);
   return (
     <BottomSheet open={!!s} onClose={onClose} title={s ? `No.${s.index + 1} ${s.name}` : ""}>
       {s?.id ? (
@@ -985,7 +1063,12 @@ function SeatMenu({
               Leave this chair
             </button>
           ) : null}
-          {!mine && room.me.owner && (room.phase === "LOBBY" || room.phase === "RESULT") ? (
+          {!mine && room.me.owner && room.advanced?.active ? (
+            <button type="button" onClick={() => onAdmin(s.id!, !targetAdmin)} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2b7cf0]/20 py-3 text-[15px] font-bold text-[#9cc8ff]">
+              <ShieldCheck className="h-5 w-5" /> {targetAdmin ? "Remove admin" : "Make room admin"}
+            </button>
+          ) : null}
+          {canKick && (room.phase === "LOBBY" || room.phase === "RESULT") ? (
             <button type="button" onClick={() => onKick(s.id!)} className="w-full rounded-2xl bg-[#f2483a]/20 py-3 text-[15px] font-bold text-[#ff8a7e]">
               Remove from room
             </button>
@@ -1034,136 +1117,8 @@ function EmoteSheet({ open, seated, onClose, onPick }: { open: boolean; seated: 
   );
 }
 
-function DetailsPage({ open, room, onClose, act, onExit }: { open: boolean; room: SpyRoom; onClose: () => void; act: (a: string, b?: Record<string, unknown>) => Promise<boolean>; onExit: () => void }) {
-  const { toast } = useApp();
-  const owner = room.me.owner;
-  const lobby = room.phase === "LOBBY";
-  const [wheel, setWheel] = useState(false);
-  const [pin, setPin] = useState(false);
-  const [catOpen, setCatOpen] = useState(false);
-  const [title, setTitle] = useState(room.title);
-  const [cats, setCats] = useState<{ key: string; name: string; icon: string }[]>([]);
-  useEffect(() => {
-    if (open) setTitle(room.title);
-  }, [open, room.title]);
-  useEffect(() => {
-    if (!catOpen || cats.length) return;
-    void spyApi
-      .home()
-      .then((h) => setCats(h.categories))
-      .catch(() => undefined);
-  }, [catOpen, cats.length]);
-  const catName = room.fixedCategory ? (room.fixedCategory === "RANDOM" ? "Random" : (cats.find((c) => c.key === room.fixedCategory)?.name ?? room.fixedCategory)) : "Players vote";
-  const rowCls = "flex min-h-[58px] w-full items-center justify-between gap-3 px-5 text-left";
-  return (
-    <SpyPage open={open} title="Room Details" onClose={onClose}>
-      <div className="divide-y divide-[#eef1f6] bg-white">
-        <div className={rowCls}>
-          <span className="text-[16px] font-semibold">Title</span>
-          {owner ? (
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value.slice(0, 30))}
-              onBlur={() => title.trim() && title !== room.title && void act("settings", { title: title.trim() })}
-              className="w-[60%] bg-transparent text-right text-[15px] text-[#6a7690] focus:outline-none"
-            />
-          ) : (
-            <span className="truncate text-[15px] text-[#6a7690]">{room.title}</span>
-          )}
-        </div>
-        <button
-          type="button"
-          className={rowCls}
-          onClick={() =>
-            void navigator.clipboard
-              ?.writeText(room.code)
-              .then(() => toast("Room ID copied", "gold"))
-              .catch(() => undefined)
-          }
-        >
-          <span className="text-[16px] font-semibold">Room ID</span>
-          <span className="font-mono text-[15px] text-[#6a7690]">{room.code} ⧉</span>
-        </button>
-        <div className={rowCls}>
-          <span className="text-[16px] font-semibold">Mode</span>
-          {owner && lobby ? (
-            <div className="flex gap-2">
-              {(["CLASSIC", "WORDLESS"] as const).map((m) => (
-                <button key={m} type="button" onClick={() => m !== room.mode && void act("settings", { mode: m })} className={`rounded-lg px-2.5 py-1 text-[13px] font-bold ring-2 ${room.mode === m ? "text-[#2b7cf0] ring-[#2b7cf0]" : "text-[#8a94a8] ring-[#dfe5ef]"}`}>
-                  {MODE_INFO[m].name}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <span className="text-[15px] text-[#6a7690]">{MODE_INFO[room.mode].name}</span>
-          )}
-        </div>
-        <button type="button" className={rowCls} disabled={!owner || !lobby} onClick={() => setWheel(true)}>
-          <span className="text-[16px] font-semibold">Players</span>
-          <span className="text-[15px] text-[#6a7690]">{room.size} ›</span>
-        </button>
-        <button type="button" className={rowCls} disabled={!owner} onClick={() => setCatOpen(true)}>
-          <span className="text-[16px] font-semibold">Category</span>
-          <span className="text-[15px] text-[#6a7690]">{catName} ›</span>
-        </button>
-        <div className={rowCls}>
-          <span className="text-[16px] font-semibold">Password {room.locked && owner && room.password ? <span className="ml-1 font-mono text-[#6a7690]">({room.password})</span> : null}</span>
-          {owner ? (
-            <Toggle
-              on={room.locked}
-              onChange={(on) => {
-                if (on) setPin(true);
-                else void act("settings", { clearPassword: true });
-              }}
-            />
-          ) : (
-            <span className="text-[15px] text-[#6a7690]">{room.locked ? "On" : "Off"}</span>
-          )}
-        </div>
-        <div className={rowCls}>
-          <span className="text-[16px] font-semibold">Current visitors</span>
-          <span className="text-[15px] text-[#6a7690]">{room.visitors}</span>
-        </div>
-      </div>
-      {!owner ? <p className="px-5 pt-3 text-[12.5px] text-[#8a94a8]">Only the room owner can change these.</p> : null}
-      <div className="p-5">
-        <button type="button" onClick={onExit} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f2483a] text-[17px] font-extrabold text-white">
-          <LogOut className="h-5 w-5" /> Exit
-        </button>
-      </div>
-      <NumberWheel open={wheel} value={room.size} onClose={() => setWheel(false)} onPick={(n) => void act("settings", { size: n })} />
-      <PasswordPad
-        open={pin}
-        title="Set a password"
-        onCancel={() => setPin(false)}
-        onDone={(p) => {
-          setPin(false);
-          void act("settings", { password: p });
-        }}
-      />
-      <BottomSheet open={catOpen} onClose={() => setCatOpen(false)} title="Category">
-        <div className="grid grid-cols-2 gap-2 px-5 pb-6">
-          {[{ key: "VOTE", name: "Players vote", icon: "🗳️" }, { key: "RANDOM", name: "Random", icon: "🎲" }, ...cats].map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              onClick={() => {
-                setCatOpen(false);
-                void act("settings", { category: c.key });
-              }}
-              className={`rounded-2xl px-3 py-3 text-[13.5px] font-bold ${(room.fixedCategory ?? "VOTE") === c.key ? "bg-[#2b7cf0] text-white" : "bg-white/10"}`}
-            >
-              {c.icon} {c.name}
-            </button>
-          ))}
-        </div>
-      </BottomSheet>
-    </SpyPage>
-  );
-}
-
 function PeoplePage({ open, room, onClose, onKick, seatOf }: { open: boolean; room: SpyRoom; onClose: () => void; onKick: (uid: string) => void; seatOf: (uid?: string) => number }) {
-  const [people, setPeople] = useState<{ id: string; name: string; avatarUrl?: string; seat: number; owner: boolean }[]>([]);
+  const [people, setPeople] = useState<{ id: string; name: string; avatarUrl?: string; seat: number; owner: boolean; admin?: boolean; guest?: boolean }[]>([]);
   useEffect(() => {
     if (!open) return;
     void spyApi
@@ -1179,9 +1134,14 @@ function PeoplePage({ open, room, onClose, onKick, seatOf }: { open: boolean; ro
             <Face name={p.name} avatarUrl={p.avatarUrl} size={46} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-bold">{p.name}</span>
-              <span className="text-[12px] text-[#8a94a8]">{p.owner ? "Owner · " : ""}{p.seat >= 0 || seatOf(p.id) >= 0 ? `Seat ${(p.seat >= 0 ? p.seat : seatOf(p.id)) + 1}` : "Visitor"}</span>
+              <span className="flex items-center gap-1.5 text-[12px] text-[#8a94a8]">
+                {p.owner ? <span className="rounded bg-[#fff1e0] px-1.5 font-bold text-[#c25a06]">Owner</span> : null}
+                {p.admin ? <span className="rounded bg-[#e6f1ff] px-1.5 font-bold text-[#1d4aa8]">Admin</span> : null}
+                {p.guest ? <span className="rounded bg-[#e3f8ea] px-1.5 font-bold text-[#16713b]">Guest</span> : null}
+                {p.seat >= 0 || seatOf(p.id) >= 0 ? `Seat ${(p.seat >= 0 ? p.seat : seatOf(p.id)) + 1}` : "Visitor"}
+              </span>
             </span>
-            {room.me.owner && p.id !== room.me.id && (room.phase === "LOBBY" || p.seat < 0) ? (
+            {room.me.manage && p.id !== room.me.id && !p.owner && (room.me.owner || !p.admin) && (room.phase === "LOBBY" || p.seat < 0) ? (
               <button type="button" onClick={() => onKick(p.id)} className="rounded-full bg-[#ffe7e5] px-3 py-1.5 text-[12.5px] font-bold text-[#b3261e]">
                 Remove
               </button>

@@ -6,11 +6,12 @@
  */
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, ChevronLeft, ChevronRight, Gift, Home, Loader2, Lock, Plus, Search, Users } from "lucide-react";
-import { MODE_INFO, spyApi, type SpyHome as SpyHomeData, type SpyListRoom, type SpyMode, type SpyRoom } from "@/lib/api/spy";
+import { BookOpen, Check, ChevronLeft, ChevronRight, Crown, Gift, Home, Loader2, Lock, Plus, Search, Users } from "lucide-react";
+import { MODE_INFO, spyApi, type SpyAdvancedInfo, type SpyHome as SpyHomeData, type SpyListRoom, type SpyMode, type SpyRoom } from "@/lib/api/spy";
 import { useApp } from "@/lib/app/store";
+import { isPlayApp } from "@/lib/native/bridge";
 import { ChaupalBackdrop, JasoosChacha, SpyLogo } from "./SpyArt";
-import { ContributePage, FONT, Face, Glossy, PasswordPad, RulesPage, SpyPage } from "./SpyParts";
+import { ContributePage, FONT, Face, Glossy, PasswordPad, PopCard, RulesPage, SpyPage } from "./SpyParts";
 
 const msgOf = (e: unknown) => (e instanceof Error && e.message ? e.message : "That didn't work.");
 
@@ -21,10 +22,14 @@ export function SpyHome({ onEnter }: { onEnter: (room: SpyRoom) => void }) {
   const [page, setPage] = useState<"search" | "create" | "rules" | "words" | null>(null);
 
   useEffect(() => {
-    void spyApi
-      .home()
-      .then(setHome)
-      .catch(() => undefined);
+    const load = () =>
+      void spyApi
+        .home()
+        .then(setHome)
+        .catch(() => undefined);
+    load();
+    const every = window.setInterval(load, 15_000);
+    return () => window.clearInterval(every);
   }, []);
 
   const quick = async (mode: SpyMode) => {
@@ -46,11 +51,13 @@ export function SpyHome({ onEnter }: { onEnter: (room: SpyRoom) => void }) {
           <button type="button" onClick={pop} aria-label="Exit" className="grid h-11 w-11 place-items-center rounded-full bg-black/25 ring-1 ring-white/15">
             <ChevronLeft className="h-6 w-6" />
           </button>
-          {home ? (
-            <span className="flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 text-[12px] font-bold ring-1 ring-white/15">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[#4dff8a]" /> {home.online} playing
-            </span>
-          ) : null}
+          <AnimatePresence>
+            {home && home.online > 0 ? (
+              <motion.span initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 text-[12px] font-bold ring-1 ring-white/15">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[#4dff8a]" /> {home.online.toLocaleString()} in the village now
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
           <button type="button" onClick={() => setPage("rules")} aria-label="Game rules" className="grid h-11 w-11 place-items-center rounded-full bg-black/25 ring-1 ring-white/15">
             <BookOpen className="h-5 w-5" />
           </button>
@@ -94,7 +101,7 @@ export function SpyHome({ onEnter }: { onEnter: (room: SpyRoom) => void }) {
       </div>
 
       <SearchPage open={page === "search"} onClose={() => setPage(null)} onEnter={onEnter} />
-      <CreatePage open={page === "create"} onClose={() => setPage(null)} onEnter={onEnter} />
+      <CreatePage open={page === "create"} onClose={() => setPage(null)} onEnter={onEnter} advanced={home?.advanced} />
       <RulesPage open={page === "rules"} onClose={() => setPage(null)} />
       <ContributePage open={page === "words"} onClose={() => setPage(null)} categories={home?.categories ?? []} reward={home?.reward ?? 0} />
     </div>
@@ -198,16 +205,27 @@ function SearchPage({ open, onClose, onEnter }: { open: boolean; onClose: () => 
           </div>
         ) : null}
         {rooms?.map((r) => (
-          <motion.button key={r.id} type="button" whileTap={{ scale: 0.98 }} onClick={() => void join(r)} className="flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-[#e8edf5]">
-            <Face name={r.owner} avatarUrl={r.ownerAvatar} size={50} />
+          <motion.button
+            key={r.id}
+            type="button"
+            whileTap={{ scale: 0.98 }}
+            onClick={() => void join(r)}
+            className={`relative flex w-full items-center gap-3 overflow-hidden rounded-2xl p-3 text-left shadow-sm ${r.advanced ? "bg-gradient-to-r from-[#fff1ee] to-white ring-2 ring-[#ff7a6b]" : "bg-white ring-1 ring-[#e8edf5]"}`}
+          >
+            {r.advanced ? <span className="absolute right-0 top-0 rounded-bl-xl bg-gradient-to-r from-[#ff5a4a] to-[#e0261a] px-2 py-0.5 text-[9.5px] font-black tracking-wide text-white">ADVANCED</span> : null}
+            <span className="relative">
+              <Face name={r.owner} avatarUrl={r.ownerAvatar} size={50} />
+              {r.advanced ? <Crown className="absolute -top-2 left-1/2 h-4 w-4 -translate-x-1/2 fill-[#ffd34d] text-[#c98a00]" /> : null}
+            </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5 truncate text-[15px] font-extrabold">
                 {r.locked ? <Lock className="h-3.5 w-3.5 shrink-0 text-[#a06a00]" /> : null}
-                <span className="truncate">{r.title}</span>
+                <span className={`truncate ${r.advanced ? "bg-gradient-to-r from-[#e0261a] to-[#ff7a12] bg-clip-text text-transparent" : ""}`}>{r.title}</span>
               </span>
               <span className="mt-0.5 flex items-center gap-2 text-[12px] text-[#6a7690]">
                 <span className={`rounded-md px-1.5 py-px text-[10.5px] font-bold text-white ${r.mode === "WORDLESS" ? "bg-[#2f8fe0]" : "bg-[#ff8a12]"}`}>{MODE_INFO[r.mode].name}</span>
                 ID {r.code}
+                {r.levelReq ? <span className="rounded-md bg-[#eef1f6] px-1.5 py-px text-[10.5px] font-bold text-[#4a5670]">Lv {r.levelReq}+</span> : null}
               </span>
             </span>
             <span className="text-right">
@@ -238,7 +256,7 @@ function SearchPage({ open, onClose, onEnter }: { open: boolean; onClose: () => 
   );
 }
 
-function CreatePage({ open, onClose, onEnter }: { open: boolean; onClose: () => void; onEnter: (r: SpyRoom) => void }) {
+function CreatePage({ open, onClose, onEnter, advanced }: { open: boolean; onClose: () => void; onEnter: (r: SpyRoom) => void; advanced?: SpyAdvancedInfo }) {
   const { toast, profile } = useApp();
   const [mode, setMode] = useState<SpyMode>("CLASSIC");
   const [size, setSize] = useState(8);
@@ -247,21 +265,61 @@ function CreatePage({ open, onClose, onEnter }: { open: boolean; onClose: () => 
   const [askPin, setAskPin] = useState(false);
   const [wheel, setWheel] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [adv, setAdv] = useState(false);
+  const [plan, setPlan] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  // The Play Store app sells nothing, so Advanced Rooms are not offered there
+  const canAdvanced = !!advanced?.enabled && advanced.plans.length > 0 && !isPlayApp();
+  const mine = advanced?.mine;
+  const chosen = advanced?.plans.find((p) => p.id === plan) ?? null;
+
+  useEffect(() => {
+    if (adv && !plan && advanced?.plans[0]) setPlan(advanced.plans[0].id);
+  }, [adv, plan, advanced]);
 
   const create = async () => {
     setBusy(true);
     try {
-      onEnter(await spyApi.create({ mode, size, password: password ?? undefined, title: title.trim() || undefined }));
+      if (adv && chosen) {
+        onEnter(await spyApi.buyAdvanced({ plan: chosen.id, mode, size, password: password ?? undefined, title: title.trim() || undefined }));
+      } else {
+        onEnter(await spyApi.create({ mode, size, password: password ?? undefined, title: title.trim() || undefined }));
+      }
+    } catch (e) {
+      toast(msgOf(e), "error");
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+  const openMine = async () => {
+    if (!mine) return;
+    setBusy(true);
+    try {
+      onEnter(await spyApi.join({ id: mine.id }));
     } catch (e) {
       toast(msgOf(e), "error");
     } finally {
       setBusy(false);
     }
   };
+  const daysLeft = mine ? Math.max(0, Math.ceil((mine.expiresAt - Date.now()) / 86_400_000)) : 0;
 
   return (
     <SpyPage open={open} title="Create Room" onClose={onClose}>
-      <div className="divide-y divide-[#eef1f6] bg-white">
+      {mine && canAdvanced ? (
+        <button type="button" onClick={() => void openMine()} className="mx-4 mt-4 flex w-[calc(100%-2rem)] items-center gap-3 rounded-2xl bg-gradient-to-r from-[#e0261a] to-[#ff7a12] p-3 text-left text-white shadow-[0_8px_20px_-8px_#e0261a]">
+          <Crown className="h-8 w-8 shrink-0 fill-[#ffd34d] text-[#ffd34d]" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-extrabold">{mine.title}</span>
+            <span className="block text-[12px] font-semibold text-white/90">
+              Your Advanced Room · {mine.active ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : "ran out"} · ID {mine.code}
+            </span>
+          </span>
+          <span className="rounded-full bg-white/20 px-3 py-1.5 text-[13px] font-extrabold">Open</span>
+        </button>
+      ) : null}
+      <div className="mt-4 divide-y divide-[#eef1f6] bg-white">
         <Row label="Mode">
           <div className="flex gap-2">
             {(["CLASSIC", "WORDLESS"] as SpyMode[]).map((m) => (
@@ -272,7 +330,7 @@ function CreatePage({ open, onClose, onEnter }: { open: boolean; onClose: () => 
           </div>
         </Row>
         <Row label="Room name">
-          <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 30))} placeholder={`${profile.name || "My"}'s room`} className="w-[60%] bg-transparent text-right text-[15px] text-[#4a5670] placeholder:text-[#a8b1c2] focus:outline-none" />
+          <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 30))} placeholder={mine && adv ? mine.title : `${profile.name || "My"}'s room`} className="w-[60%] bg-transparent text-right text-[15px] text-[#4a5670] placeholder:text-[#a8b1c2] focus:outline-none" />
         </Row>
         <Row label="Players" onClick={() => setWheel(true)}>
           <span className="flex items-center gap-1 text-[15px] text-[#6a7690]">
@@ -280,21 +338,72 @@ function CreatePage({ open, onClose, onEnter }: { open: boolean; onClose: () => 
           </span>
         </Row>
         <Row label="Password">
-          <Toggle
-            on={password !== null}
-            onChange={(on) => {
-              if (on) setAskPin(true);
-              else setPassword(null);
-            }}
-          />
+          <span className="flex items-center gap-2">
+            {password ? <span className="font-mono text-[14px] tracking-widest text-[#6a7690]">{password}</span> : null}
+            <Toggle
+              on={password !== null}
+              onChange={(on) => {
+                if (on) setAskPin(true);
+                else setPassword(null);
+              }}
+            />
+          </span>
         </Row>
+        {canAdvanced ? (
+          <Row label="Advanced Room">
+            <Toggle on={adv} onChange={setAdv} />
+          </Row>
+        ) : null}
       </div>
+
+      <AnimatePresence initial={false}>
+        {adv && canAdvanced && advanced ? (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+            <div className="mx-4 mt-4 rounded-2xl bg-gradient-to-b from-[#fff6e8] to-white p-4 ring-1 ring-[#ffd9a0]">
+              <p className={`${FONT} flex items-center gap-1.5 text-[17px] font-extrabold text-[#b3470a]`}>
+                <Crown className="h-5 w-5 fill-[#ffd34d] text-[#c98a00]" /> {mine ? "Add time to your Advanced Room" : "Advanced Room benefits"}
+              </p>
+              <ul className="mt-2 grid grid-cols-1 gap-1.5 text-[13px] text-[#4a5670]">
+                {[
+                  `Up to ${advanced.advancedLimit} members (normal rooms: ${advanced.normalLimit})`,
+                  "Red highlighted name in the room list",
+                  "4 exclusive backgrounds or your own photo",
+                  "Room announcement and up to 3 admins",
+                  "Entry level requirement",
+                  "Members can donate to keep the room going",
+                ].map((b) => (
+                  <li key={b} className="flex items-start gap-2">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#2fbf68]" />
+                    {b}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {advanced.plans.map((p) => (
+                  <button key={p.id} type="button" onClick={() => setPlan(p.id)} className={`rounded-xl px-2 py-2.5 text-center ring-2 transition ${plan === p.id ? "bg-[#fff1e0] ring-[#ff8a12]" : "bg-white ring-[#eceff4]"}`}>
+                    <span className="block text-[14px] font-extrabold text-[#1b2a4a]">{planLabel(p.days)}</span>
+                    <span className="mt-0.5 flex items-center justify-center gap-1 text-[13px] font-bold text-[#c98a00]">🪙 {p.price.toLocaleString()}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[11.5px] text-[#8a94a8]">The features stop when the time runs out. You or your members can add more time from Room Details.</p>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
       <p className="px-5 pt-3 text-[12.5px] text-[#8a94a8]">
         {mode === "CLASSIC" ? `With ${size} players: ${size >= 7 ? "2 spies" : "1 spy"} with a similar word.` : "1 spy with no word, who must guess yours."} The game starts when every chair is full and everyone is ready.
       </p>
       <div className="p-5">
-        <button type="button" disabled={busy} onClick={() => void create()} className="flex h-13 w-full items-center justify-center gap-2 rounded-full bg-[#2b9cf0] py-3.5 text-[17px] font-extrabold text-white shadow-[0_6px_20px_-6px_#2b9cf0] disabled:opacity-50">
-          {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />} Create
+        <button
+          type="button"
+          disabled={busy || (adv && !chosen)}
+          onClick={() => (adv && chosen ? setConfirm(true) : void create())}
+          className={`flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-[17px] font-extrabold text-white disabled:opacity-50 ${adv ? "bg-gradient-to-r from-[#e0261a] to-[#ff7a12] shadow-[0_6px_20px_-6px_#e0261a]" : "bg-[#2b9cf0] shadow-[0_6px_20px_-6px_#2b9cf0]"}`}
+        >
+          {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : adv ? <Crown className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
+          {adv && chosen ? `${mine ? "Add time" : "Create"} · 🪙 ${chosen.price.toLocaleString()}` : "Create"}
         </button>
       </div>
       <PasswordPad
@@ -307,8 +416,29 @@ function CreatePage({ open, onClose, onEnter }: { open: boolean; onClose: () => 
         }}
       />
       <NumberWheel open={wheel} value={size} onClose={() => setWheel(false)} onPick={setSize} />
+      <PopCard open={confirm} onClose={() => setConfirm(false)}>
+        <p className={`${FONT} text-center text-[18px] font-extrabold`}>{mine ? "Add time?" : "Create an Advanced Room?"}</p>
+        <p className="mt-1 text-center text-[13.5px] text-[#4a5670]">
+          {chosen ? `${planLabel(chosen.days)} for ${chosen.price.toLocaleString()} gold coins.` : ""} {mine ? "The time is added to your room." : "You own it until the time runs out."}
+        </p>
+        <div className="mt-4 flex gap-3">
+          <button type="button" onClick={() => setConfirm(false)} className="h-11 flex-1 rounded-full font-bold text-[#2b7cf0] ring-2 ring-[#9cc8ff]">
+            Cancel
+          </button>
+          <button type="button" disabled={busy} onClick={() => void create()} className="flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-to-r from-[#e0261a] to-[#ff7a12] font-bold text-white disabled:opacity-60">
+            {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : "Pay"}
+          </button>
+        </div>
+      </PopCard>
     </SpyPage>
   );
+}
+
+export function planLabel(days: number) {
+  if (days % 365 === 0) return days === 365 ? "1 year" : `${days / 365} years`;
+  if (days % 30 === 0) return days === 30 ? "1 month" : `${days / 30} months`;
+  if (days % 7 === 0) return days === 7 ? "1 week" : `${days / 7} weeks`;
+  return days === 1 ? "1 day" : `${days} days`;
 }
 
 function Row({ label, children, onClick }: { label: string; children: React.ReactNode; onClick?: () => void }) {
