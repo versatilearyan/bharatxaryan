@@ -344,10 +344,10 @@ export function Seat({ s, index, size = 56, gold = false, numbered = false }: { 
         >
           {frame ? (
             <>
-              {/* Animated seat frame (SVGA) fitted to the seat: the avatar shrinks into the frame's window. It moves only while
-                  this person speaks; otherwise it holds still, so a full room doesn't run every frame at once */}
+              {/* Animated seat frame (SVGA) fitted to the seat: the avatar shrinks into the frame's window. It keeps moving all
+                  the time, mic on or off (it pauses by itself only when the seat is off screen) */}
               <span className="relative grid place-items-center" style={{ width: size, height: size, marginBottom: frameFit(frame, size).drop }}>
-                <VipFrame set={frame} size={frameFit(frame, size).avatar} onError={() => setFailedFrame(frame.frame)} still={!speaking}>
+                <VipFrame set={frame} size={frameFit(frame, size).avatar} onError={() => setFailedFrame(frame.frame)} >
                   <PersonAvatar person={{ ...p, frame: "none" }} size={frameFit(frame, size).avatar} speaking={speaking} />
                 </VipFrame>
               </span>
