@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Crown, HelpCircle, Loader2, Megaphone, Menu, Mic, MicOff, Send, ShieldCheck, Smile, ThumbsDown, ThumbsUp, UserPlus, Users, Volume2, VolumeX, X } from "lucide-react";
-import { MODE_INFO, readSpyEvent, spyApi, spyTopic, type SpyLine, type SpyRoom, type SpySeat } from "@/lib/api/spy";
+import { MODE_INFO, readSpyEvent, spyApi, spyTopic, type SpyEvent, type SpyLine, type SpyRoom, type SpySeat } from "@/lib/api/spy";
 import { subscribe, useOnReconnect } from "@/lib/realtime/stomp";
 import { useApp } from "@/lib/app/store";
 import { useBackClose } from "@/lib/app/back";
@@ -51,11 +51,34 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
   const seatRefs = useRef<Record<number, HTMLElement | null>>({});
   const stageRef = useRef<HTMLDivElement | null>(null);
 
-  const apply = useCallback((r: SpyRoom) => {
-    offset.current = r.serverTime - Date.now();
-    setRoom((was) => (r.version >= was.version || r.phase !== was.phase ? r : was));
-    setChat(r.chat ?? []);
+  // Emotes and throws: each plays once, whether it came live, as the answer to my own tap, or in the room view
+  const seenFx = useRef<Set<string>>(new Set());
+  const playFx = useCallback((ev: SpyEvent | null | undefined) => {
+    if (!ev || (ev.k !== "emote" && ev.k !== "throw")) return;
+    if (ev.id) {
+      if (seenFx.current.has(ev.id)) return;
+      seenFx.current.add(ev.id);
+      if (seenFx.current.size > 200) seenFx.current = new Set([...seenFx.current].slice(-100));
+    }
+    if (ev.k === "emote") {
+      const key = Date.now() + Math.random();
+      setBursts((b) => ({ ...b, [ev.seat]: { key, e: ev.e, result: ev.result } }));
+      window.setTimeout(() => setBursts((b) => (b[ev.seat]?.key === key ? (({ [ev.seat]: _, ...rest }) => rest)(b) : b)), isSticker(ev.e) ? STICKER_MS : 2600);
+    } else if (ev.kind && typeof ev.toSeat === "number") {
+      const key = Date.now() + Math.random();
+      setFlights((f) => [...f, { key, kind: ev.kind!, fromSeat: ev.fromSeat ?? -1, toSeat: ev.toSeat! }]);
+    }
   }, []);
+
+  const apply = useCallback(
+    (r: SpyRoom) => {
+      offset.current = r.serverTime - Date.now();
+      setRoom((was) => (r.version >= was.version || r.phase !== was.phase ? r : was));
+      setChat(r.chat ?? []);
+      r.fx?.forEach(playFx);
+    },
+    [playFx],
+  );
 
   const refresh = useCallback(async () => {
     if (gone.current) return;
@@ -86,15 +109,10 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
       } else if (ev.k === "chat") {
         setChat((c) => [...c.slice(-59), { k: "chat", name: ev.name, from: ev.from, seat: ev.seat, text: ev.text, t: ev.t }]);
       } else if (ev.k === "emote") {
-        const key = Date.now() + Math.random();
-        setBursts((b) => ({ ...b, [ev.seat]: { key, e: ev.e, result: ev.result } }));
-        window.setTimeout(() => setBursts((b) => (b[ev.seat]?.key === key ? (({ [ev.seat]: _, ...rest }) => rest)(b) : b)), isSticker(ev.e) ? STICKER_MS : 2600);
+        playFx(ev);
       } else if (ev.k === "throw") {
         if (ev.text) setChat((c) => [...c.slice(-59), { k: "throw", text: ev.text!, t: ev.t }]);
-        else if (ev.kind && typeof ev.toSeat === "number") {
-          const key = Date.now() + Math.random();
-          setFlights((f) => [...f, { key, kind: ev.kind!, fromSeat: ev.fromSeat ?? -1, toSeat: ev.toSeat! }]);
-        }
+        else playFx(ev);
       } else if (ev.k === "like") {
         setLikes((l) => ({ ...l, [ev.to]: (l[ev.to] ?? 0) + 1 }));
       }
@@ -103,7 +121,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
       off();
       if (timer) window.clearTimeout(timer);
     };
-  }, [id, refresh]);
+  }, [id, refresh, playFx]);
   useOnReconnect(() => void refresh());
 
   // Heartbeat (the server drops someone not seen for 45 s) and a ticking clock
@@ -200,7 +218,11 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
     const target = seats[seat]?.id;
     if (!target) return;
     wakeSound();
-    await act("throw", { target, kind });
+    try {
+      playFx((await spyApi.act(id, "throw", { target, kind })) as unknown as SpyEvent);
+    } catch (e) {
+      toast(msgOf(e), "error");
+    }
   };
 
   const sendChat = async () => {
@@ -509,7 +531,11 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
         onClose={() => setEmoteOpen(false)}
         onPick={(e) => {
           setEmoteOpen(false);
-          void act("emote", { e });
+          wakeSound();
+          void spyApi
+            .act(id, "emote", { e })
+            .then((ev) => playFx(ev as unknown as SpyEvent))
+            .catch((err) => toast(msgOf(err), "error"));
         }}
       />
 

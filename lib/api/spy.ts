@@ -69,6 +69,8 @@ export type SpyRoom = {
   myGuest?: "PENDING" | "GUEST" | null;
   /** Owner/admins: people waiting to be accepted as guests. */
   waiting?: number;
+  /** Emotes and throws of the last few seconds (seen again here if the live connection missed them). */
+  fx?: SpyEvent[];
   /** Set when this is an Advanced Room (active: its features are on right now). */
   advanced?: SpyAdvanced;
 };
@@ -113,8 +115,8 @@ export type SpyHome = { enabled: boolean; categories: SpyCategory[]; reward: num
 export type SpyEvent =
   | { k: "ping"; v: number }
   | { k: "chat"; from: string; name: string; seat: number; text: string; t: number }
-  | { k: "emote"; from: string; seat: number; e: string; result?: string }
-  | { k: "throw"; from?: string; fromSeat?: number; to?: string; toSeat?: number; kind?: "TOMATO" | "FLOWER"; text?: string; t: number }
+  | { k: "emote"; id?: string; t?: number; from: string; seat: number; e: string; result?: string }
+  | { k: "throw"; id?: string; from?: string; fromSeat?: number; to?: string; toSeat?: number; kind?: "TOMATO" | "FLOWER"; text?: string; t: number }
   | { k: "like"; from: string; to: string };
 export type SpySubmission = { id: number; category: string; a: string; b: string; status: "PENDING" | "APPROVED" | "REJECTED"; reward: number; note?: string; createdAt: string };
 
