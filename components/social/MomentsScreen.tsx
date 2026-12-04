@@ -110,7 +110,7 @@ export function MomentsScreen({ personId, embedded = false }: { personId?: strin
   };
 
   return (
-    <div className="relative flex h-full flex-col bg-[radial-gradient(130%_55%_at_50%_0%,#4a1626_0%,#2a1430_42%,#141018_100%)]">
+    <div className="lt relative flex h-full flex-col bg-[radial-gradient(130%_55%_at_50%_0%,#4a1626_0%,#2a1430_42%,#141018_100%)] in-data-[theme=light]:bg-[linear-gradient(180deg,#ffffff_0%,#f4f4f2_100%)]">
       {embedded ? null : <Toran />}
       <header className={`relative flex items-center gap-2 px-3 pb-2 ${embedded ? "justify-end pt-2" : "pt-[calc(var(--st)+10px)]"}`}>
         {embedded ? null : (
@@ -118,7 +118,7 @@ export function MomentsScreen({ personId, embedded = false }: { personId?: strin
             <button type="button" onClick={pop} aria-label="Back" className="grid h-10 w-10 place-items-center rounded-full text-cream">
               <ChevronLeft className="h-6 w-6" />
             </button>
-            <h1 className="flex-1 bg-gradient-to-r from-[#fff1c9] via-gold to-[#ffb37a] bg-clip-text font-display text-[22px] font-extrabold text-transparent">Moments</h1>
+            <h1 className="flex-1 bg-gradient-to-r from-[#fff1c9] via-gold to-[#ffb37a] in-data-[theme=light]:from-[#0b0b0c] in-data-[theme=light]:via-[#0b0b0c] in-data-[theme=light]:to-[#b3832c] bg-clip-text font-display text-[22px] font-extrabold text-transparent">Moments</h1>
           </>
         )}
         {!uid ? (

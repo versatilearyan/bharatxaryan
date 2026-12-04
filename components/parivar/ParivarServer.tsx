@@ -252,7 +252,7 @@ export function ParivarListScreen({ embedded = false }: { embedded?: boolean } =
             })}
           </ul>
           {!mine && cards ? (
-            <div className="mx-4 mt-4 flex items-center gap-3 rounded-[24px] bg-gradient-to-r from-[#3a1622] to-[#1c1019] p-4 ring-1 ring-gold/25">
+            <div className="dk mx-4 mt-4 flex items-center gap-3 rounded-[24px] bg-gradient-to-r from-[#3a1622] to-[#1c1019] in-data-[theme=light]:from-[#141416] in-data-[theme=light]:to-[#0b0b0c] p-4 ring-1 ring-gold/25">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold ring-1 ring-gold/30">
                 <Plus className="h-6 w-6" aria-hidden />
               </span>

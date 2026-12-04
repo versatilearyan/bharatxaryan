@@ -12,6 +12,7 @@ import { VersionGuard } from "@/components/system/VersionGuard";
 import { MaintenanceGuard, AnnouncementBanner } from "@/components/system/MaintenanceGuard";
 import { SITE } from "@/lib/site";
 import { GRAPHICS_HEAD_SCRIPT } from "@/lib/app/graphics-head";
+import { THEME_HEAD_SCRIPT } from "@/lib/app/theme-head";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -52,8 +53,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: GRAPHICS_HEAD_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_HEAD_SCRIPT }} />
       </head>
-      <body>
+      <body className="lt">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-cream focus:px-4 focus:py-2 focus:text-ink"

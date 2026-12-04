@@ -25,7 +25,7 @@ export function BottomNav() {
 
   return (
     <nav aria-label="Main" className="pb-safe pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pb-2">
-      <ul className="pointer-events-auto grid h-[66px] grid-cols-5 rounded-[26px] bg-[#1c0d14]/92 px-1 ring-1 ring-gold/25 backdrop-blur-xl shadow-[0_18px_40px_-14px_rgba(231,188,114,0.4)]">
+      <ul className="dk pointer-events-auto grid h-[66px] grid-cols-5 rounded-[26px] bg-[#1c0d14]/92 px-1 in-data-[theme=light]:bg-[#0b0b0c] in-data-[theme=light]:shadow-[0_12px_30px_-10px_rgba(0,0,0,0.45)] ring-1 ring-gold/25 backdrop-blur-xl shadow-[0_18px_40px_-14px_rgba(231,188,114,0.4)]">
         {TABS.map(({ id, label, icon: Icon }) => {
           const active = tab === id;
           return (

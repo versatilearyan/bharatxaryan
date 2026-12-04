@@ -34,7 +34,7 @@ export function AppDownloadBanner() {
     </span>
   );
   return (
-    <div role="status" aria-label={soon ? `${message}. ${soon}` : message} className="px-3 pb-2">
+    <div role="status" aria-label={soon ? `${message}. ${soon}` : message} className="dk px-3 pb-2">
       <div className="relative flex h-[34px] items-center overflow-hidden rounded-full bg-[linear-gradient(90deg,rgb(76_24_140/0.96),rgb(132_40_160/0.92)_55%,rgb(190_60_140/0.88))] pl-3 pr-1 shadow-[0_4px_16px_-4px_rgb(150_60_220/0.7)] ring-1 ring-[#f6d899]/55">
         <span className="foil-shimmer animate-shimmer pointer-events-none absolute inset-0 opacity-20" aria-hidden />
         <div className="relative min-w-0 flex-1 overflow-hidden text-[11.5px] font-bold text-white drop-shadow-[0_1px_1px_rgb(40_0_60/0.6)]">

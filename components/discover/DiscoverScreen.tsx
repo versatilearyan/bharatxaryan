@@ -92,9 +92,9 @@ export function DiscoverScreen() {
 
   return (
     <div className="aurora flex h-full flex-col">
-      <header className="pt-safe relative z-20 shrink-0 bg-gradient-to-b from-[#0a0712]/80 to-[#0a0712]/40 backdrop-blur-xl">
+      <header className="lt-head pt-safe relative z-20 shrink-0 bg-gradient-to-b from-[#0a0712]/80 to-[#0a0712]/40 backdrop-blur-xl">
         <div className="flex h-14 items-center px-4">
-          <h1 className="bg-gradient-to-r from-[#fff1c9] via-gold to-[#ffb37a] bg-clip-text font-display text-[26px] font-extrabold text-transparent">Discover</h1>
+          <h1 className="bg-gradient-to-r from-[#fff1c9] via-gold to-[#ffb37a] in-data-[theme=light]:from-[#0b0b0c] in-data-[theme=light]:via-[#0b0b0c] in-data-[theme=light]:to-[#b3832c] bg-clip-text font-display text-[26px] font-extrabold text-transparent">Discover</h1>
         </div>
         <div role="tablist" aria-label="Discover" className="flex gap-5 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
           {TABS.map((t) => {

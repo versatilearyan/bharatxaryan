@@ -115,7 +115,7 @@ export function SpyPromo() {
     push({ kind: "spy" });
   };
   return (
-    <motion.section initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 240, damping: 22 }} className="relative mx-4 mt-4" aria-label="Featured game: Spy in the Village">
+    <motion.section initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 240, damping: 22 }} className="dk relative mx-4 mt-4" aria-label="Featured game: Spy in the Village">
       {/* glow round the frame: a shadow, not a big blurred layer (that cost a lot of GPU memory on iPhones) */}
       <span className="pointer-events-none absolute inset-0 rounded-[30px] shadow-[0_0_26px_2px_rgba(255,120,40,0.55)]" aria-hidden />
       {/* gold frame: a moving gradient border */}

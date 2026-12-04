@@ -67,7 +67,7 @@ export function RoomTopBar({ s, onMenu, onLeave }: { s: RoomSession; onMenu: () 
   };
 
   return (
-    <header className="pt-safe relative z-20">
+    <header className="dk pt-safe relative z-20">
       <div className="flex h-14 items-center gap-1.5 px-2.5">
         <IconButton label="Minimise room" onClick={minimizeRoom} className="!h-9 !w-9 shrink-0 !bg-black/30 backdrop-blur">
           <ChevronDown className="h-5 w-5" />

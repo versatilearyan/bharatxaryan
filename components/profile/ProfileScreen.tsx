@@ -3,7 +3,8 @@
 import { BagIcon, RankingIcon, ShopIcon, VisitorsIcon } from "@/components/art/ProfileIcons";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, ChevronRight, Crown, Download, Eye, FileText, Gift, Sparkles, Info, MessageCircle, Pencil, RotateCw, LogOut, Gamepad2, Settings, Shield, Smartphone, Trash2, Volume2 } from "lucide-react";
+import { Bell, ChevronRight, Crown, Download, Eye, FileText, Gift, Sparkles, Info, MessageCircle, Pencil, RotateCw, LogOut, Gamepad2, Settings, Shield, Smartphone, Trash2, Volume2, Moon, Sun } from "lucide-react";
+import { useTheme, type ThemeChoice } from "@/lib/app/theme";
 import { ProfileCard } from "@/components/profile/ProfileCard";
 import { api } from "@/lib/api/client";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -73,7 +74,7 @@ export function ProfileScreen() {
   const account = (
     <section className="mt-5" aria-label="My account">
       <div className="mx-4 grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => setSheet({ kind: "coins" })} className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#3a2a12] to-[#1c140b] p-3.5 text-left ring-1 ring-gold/30 shadow-[0_14px_30px_-18px_rgb(0_0_0/0.9)]">
+        <button type="button" onClick={() => setSheet({ kind: "coins" })} className="dk relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#3a2a12] to-[#1c140b] in-data-[theme=light]:from-[#1a1712] in-data-[theme=light]:to-[#0b0b0c] p-3.5 text-left ring-1 ring-gold/30 shadow-[0_14px_30px_-18px_rgb(0_0_0/0.9)]">
           <span className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-gold/20 blur-2xl" aria-hidden />
           <span className="relative flex items-center gap-1.5 text-[11.5px] font-bold text-gold">
             <Coin className="h-4 w-4" /> Wallet
@@ -81,7 +82,7 @@ export function ProfileScreen() {
           <span className="relative mt-1 block truncate font-display text-[24px] font-black leading-tight text-cream">{formatCoins(coins)}</span>
           <span className="relative mt-1.5 inline-flex items-center rounded-full bg-gradient-to-b from-[#f6d899] to-[#d9a84f] px-2.5 py-0.5 text-[11px] font-extrabold text-[#2a1a0c]">Top up</span>
         </button>
-        <button type="button" onClick={() => push({ kind: "vip-benefits" })} className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#5a1a28] to-[#1a0b11] p-3.5 text-left ring-1 ring-gold/40 shadow-[0_14px_30px_-18px_rgb(0_0_0/0.9)]">
+        <button type="button" onClick={() => push({ kind: "vip-benefits" })} className="dk relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#5a1a28] to-[#1a0b11] in-data-[theme=light]:from-[#141416] in-data-[theme=light]:to-[#0b0b0c] p-3.5 text-left ring-1 ring-gold/40 shadow-[0_14px_30px_-18px_rgb(0_0_0/0.9)]">
           <span className="foil-shimmer animate-shimmer pointer-events-none absolute inset-0 opacity-30" aria-hidden />
           <span className="relative flex items-center gap-1.5 text-[11.5px] font-bold text-gold">
             <Crown className="h-4 w-4" /> VIP
@@ -207,6 +208,7 @@ export function ProfileScreen() {
             />
           </Group>
           <Group title="Display">
+            <ThemeRow />
             <GraphicsRow />
           </Group>
           <Group title="Privacy & safety">
@@ -296,6 +298,36 @@ function LinkRow({ href, icon, label }: { href: string; icon: React.ReactNode; l
 }
 
 /** Graphics: Auto (the phone decides), HD, or Smooth (battery saver). Voice quality never changes with this. */
+function ThemeRow() {
+  const [theme, set] = useTheme();
+  const opts: { id: ThemeChoice; label: string; icon: React.ReactNode }[] = [
+    { id: "dark", label: "Dark", icon: <Moon className="h-3.5 w-3.5" /> },
+    { id: "light", label: "Light", icon: <Sun className="h-3.5 w-3.5" /> },
+    { id: "system", label: "System", icon: <Smartphone className="h-3.5 w-3.5" /> },
+  ];
+  return (
+    <div className="border-b border-line px-4 py-3 last:border-b-0">
+      <div className="flex items-center gap-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-cream/[0.07] text-cream/85">
+          {theme === "light" ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-medium text-cream">Theme</span>
+          <span className="block text-[11.5px] text-muted">{theme === "dark" ? "Dark: raat jaisa, aankhon ko aaram" : theme === "light" ? "Light: saaf, safed aur roshan" : "Phone ki setting ke hisaab se"}</span>
+        </span>
+      </div>
+      <div role="radiogroup" aria-label="Theme" className="mt-2.5 grid grid-cols-3 gap-1 rounded-full bg-cream/[0.06] p-1 ring-1 ring-gold/20">
+        {opts.map((o) => (
+          <button key={o.id} type="button" role="radio" aria-checked={theme === o.id} onClick={() => set(o.id)} className={`flex h-8 items-center justify-center gap-1.5 rounded-full text-[12.5px] font-bold transition-colors ${theme === o.id ? "bg-gradient-to-b from-[#f6d899] to-[#d9a84f] text-[#2a1a0c]" : "text-cream/70"}`}>
+            {o.icon}
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function GraphicsRow() {
   const { mode } = useGraphics();
   const opts: { id: GraphicsMode; label: string }[] = [
@@ -314,7 +346,7 @@ function GraphicsRow() {
           <span className="block text-[11.5px] text-muted">{mode === "auto" ? "Phone ke hisaab se, bina lag" : mode === "hd" ? "Har phone par full quality" : "Battery saver: chalti sajawat ruk jaati hai"}</span>
         </span>
       </div>
-      <div role="radiogroup" aria-label="Graphics" className="mt-2.5 grid grid-cols-3 gap-1 rounded-full bg-black/30 p-1 ring-1 ring-gold/20">
+      <div role="radiogroup" aria-label="Graphics" className="mt-2.5 grid grid-cols-3 gap-1 rounded-full bg-cream/[0.06] p-1 ring-1 ring-gold/20">
         {opts.map((o) => (
           <button key={o.id} type="button" role="radio" aria-checked={mode === o.id} onClick={() => setGraphicsMode(o.id)} className={`h-8 rounded-full text-[12.5px] font-bold transition-colors ${mode === o.id ? "bg-gradient-to-b from-[#f6d899] to-[#d9a84f] text-[#2a1a0c]" : "text-cream/70"}`}>
             {o.label}

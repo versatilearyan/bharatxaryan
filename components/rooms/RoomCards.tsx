@@ -165,7 +165,7 @@ export function RoomCard({ room, wide = false }: { room: Room; wide?: boolean })
       whileHover={{ y: -2 }}
       whileTap={{ scale: 0.97 }}
       onClick={() => openRoom(room.id)}
-      className={`group relative shrink-0 overflow-hidden rounded-3xl text-left ring-1 ${room.vip ? "ring-gold/40" : "ring-line"} ${wide ? "w-full" : "w-[168px]"}`}
+      className={`dk group relative shrink-0 overflow-hidden rounded-3xl text-left ring-1 ${room.vip ? "ring-gold/40" : "ring-line"} ${wide ? "w-full" : "w-[168px]"}`}
       aria-label={`${room.name}, ${ROOM_TYPE_LABEL[room.type]} room hosted by ${host.name}${room.server ? "" : `, ${room.members} people`}`}
     >
       <span className={`block ${wide ? "aspect-[16/9]" : "aspect-[4/5]"}`}>

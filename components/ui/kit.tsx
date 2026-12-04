@@ -82,7 +82,7 @@ export function IconButton({
 
 export function ScreenHeader({ title, onBack, right, sub }: { title: ReactNode; onBack?: () => void; right?: ReactNode; sub?: ReactNode }) {
   return (
-    <header className="pt-safe sticky top-0 z-20 bg-[#0d0818]/80 backdrop-blur-xl">
+    <header className="lt-head pt-safe sticky top-0 z-20 bg-[#0d0818]/80 backdrop-blur-xl">
       <div className="flex h-14 items-center gap-2 px-3">
         {onBack ? (
           <IconButton label="Back" onClick={onBack} className="!bg-transparent">

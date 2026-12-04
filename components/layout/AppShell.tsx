@@ -207,7 +207,7 @@ function Tabs() {
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={tab}
-        className="absolute inset-0 z-[1]"
+        className="lt absolute inset-0 z-[1]"
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -4 }}
@@ -293,25 +293,25 @@ function ScreenView({ screen }: { screen: Screen }) {
     case "moments":
       return <MomentsScreen personId={screen.personId} />;
     case "jackaroo":
-      return <JackarooScreen roomId={screen.roomId} />;
+      return <div className="dk contents"><JackarooScreen roomId={screen.roomId} /></div>;
     case "sarpanch":
       return <SarpanchScreen />;
     case "nearby":
       return <NearbyScreen />;
     case "ludo":
-      return <LudoScreen roomId={screen.roomId} />;
+      return <div className="dk contents"><LudoScreen roomId={screen.roomId} /></div>;
     case "games":
       return <GamesHub />;
     case "hill":
-      return <HillScreen />;
+      return <div className="dk contents"><HillScreen /></div>;
     case "spy":
-      return <SpyScreen roomId={screen.roomId} />;
+      return <div className="dk contents"><SpyScreen roomId={screen.roomId} /></div>;
     case "rmcs":
-      return <RmcsScreen roomId={screen.roomId} table={screen.table} />;
+      return <div className="dk contents"><RmcsScreen roomId={screen.roomId} table={screen.table} /></div>;
     case "coop":
-      return <CoopScreen code={screen.code} />;
+      return <div className="dk contents"><CoopScreen code={screen.code} /></div>;
     case "gaddar":
-      return <GaddarScreen roomId={screen.roomId} table={screen.table} />;
+      return <div className="dk contents"><GaddarScreen roomId={screen.roomId} table={screen.table} /></div>;
     case "refer":
       return <ReferScreen />;
   }

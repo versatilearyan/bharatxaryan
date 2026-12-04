@@ -34,14 +34,15 @@ const LOOK: Record<BackdropVariant, string> = {
 };
 
 /** The same background as plain CSS, for a screen whose own root is the scrolling element. */
-export const backdropStyle = (variant: BackdropVariant): CSSProperties => ({ background: LOOK[variant], backgroundAttachment: "local" });
+// "--pn-bd" lets the light theme swap the picture for plain white (see globals.css)
+export const backdropStyle = (variant: BackdropVariant): CSSProperties => ({ ["--pn-bd" as string]: "1", background: LOOK[variant], backgroundAttachment: "local" });
 
 const STARS: [number, number][] = [[10, 6], [26, 12], [44, 5], [62, 14], [78, 8], [90, 18]];
 
 export function PanchayatBackground({ variant = "home", className = "" }: { variant?: BackdropVariant; className?: string }) {
   const style: CSSProperties = { background: LOOK[variant] };
   return (
-    <div className={`pointer-events-none absolute inset-0 z-0 overflow-hidden ${className}`} style={style} aria-hidden>
+    <div className={`pn-bg pointer-events-none absolute inset-0 z-0 overflow-hidden ${className}`} data-v={variant} style={style} aria-hidden>
       {variant === "home" ? (
         <>
           {STARS.map(([x, y], i) => (

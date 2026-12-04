@@ -68,7 +68,7 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
 
       <RoomTopBar s={s} onMenu={() => s.setPanel("online")} />
 
-      <div className="relative z-10 flex items-center justify-between gap-2 px-4 pt-1">
+      <div className="dk relative z-10 flex items-center justify-between gap-2 px-4 pt-1">
         <p className="min-w-0 truncate text-[12px] text-cream/70">
           {s.room.official ? <OfficialBadge full className="mr-1.5 align-middle" /> : null}
           {s.room.officialPk ? <OfficialPkBadge full title={s.room.officialPkTitle} className="mr-1.5 align-middle" /> : null}
@@ -85,10 +85,10 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
       <div ref={seatsRef} className={`relative z-10 shrink-0 ${pkOn ? "mt-1.5" : "mt-2"}`}>
         {musicOff ? null : <MusicPill className="absolute right-2 top-6 z-20" onlyMe={s.musicOnlyMe} requestCount={s.canModerate ? songs.requests.length : 0} onOpen={() => setSheet("music")} />}
         {s.roomOpen ? (
-          <>
+          <div className="dk contents">
             {/* Slightly smaller seats leave more room for the chat */}
             {couple ? <CoupleStage s={s} scale={seatScale} onScene={() => setSheet("scene")} onInvite={() => setSheet("invite")} /> : arena ? <PkArena s={s} gold={vip} scale={seatScale} /> : s.room.newbie ? <NewbieSeatLayout s={s} scale={seatScale} /> : <SeatLayout s={s} gold={vip} scale={seatScale} />}
-          </>
+          </div>
         ) : (
           <ClosedRoomCard s={s} />
         )}

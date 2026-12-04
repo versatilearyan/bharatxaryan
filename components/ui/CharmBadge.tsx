@@ -170,7 +170,7 @@ export function CharmBadge({ personId, size = "sm", showName = false, light = fa
     if (!showCount) return null;
     return (
       <span
-        className={`inline-flex shrink-0 items-center rounded-full align-middle font-extrabold leading-none ${size === "md" ? "px-2.5 py-1 text-[11.5px]" : "px-1.5 py-[3px] text-[10px]"}`}
+        className={`${light ? "" : "lt-charm "}inline-flex shrink-0 items-center rounded-full align-middle font-extrabold leading-none ${size === "md" ? "px-2.5 py-1 text-[11.5px]" : "px-1.5 py-[3px] text-[10px]"}`}
         style={{ background: light ? "#fdf3dc" : "rgb(255 255 255 / 0.08)", color: light ? "#b07a1e" : "#f3e6cf", boxShadow: light ? undefined : "inset 0 0 0 1px rgb(255 255 255 / 0.12)" }}
         title={`Charm · ${c.points.toLocaleString("en-IN")} points (Star 1 at 1,000)`}
       >

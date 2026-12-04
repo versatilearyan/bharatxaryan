@@ -81,7 +81,7 @@ export function IntimateSpace({ personId }: { personId: string }) {
   };
 
   return (
-    <div className="app-scroll h-full pb-safe" style={{ background: "linear-gradient(180deg, #3a1f5c 0%, #1c1230 40%, #111114 100%)" }}>
+    <div className="bff-page app-scroll h-full pb-safe" style={{ background: "linear-gradient(180deg, #3a1f5c 0%, #1c1230 40%, #111114 100%)" }}>
       <ScreenHeader title={mine ? "My BFF" : `${name}'s BFF`} onBack={pop} />
 
       <div className="flex flex-col items-center px-4 text-center">
@@ -220,7 +220,7 @@ function TagCard({ tag, viewer }: { tag: Tag; viewer: string }) {
 
   return (
     <article className="relative overflow-hidden rounded-3xl p-[1.5px]" style={{ background: `linear-gradient(135deg, ${c.from}, #e7bc72 45%, ${c.to})`, boxShadow: `0 10px 30px -12px ${c.glow}88` }}>
-     <div className="relative overflow-hidden rounded-[22px]" style={{ background: `radial-gradient(120% 80% at 50% 0%, ${c.from}40, transparent 60%), linear-gradient(165deg, ${c.to}66, #17151d 58%)` }}>
+     <div className="bff-card relative overflow-hidden rounded-[22px]" style={{ ["--bff-from" as string]: c.from, ["--bff-to" as string]: c.to, background: `radial-gradient(120% 80% at 50% 0%, ${c.from}40, transparent 60%), linear-gradient(165deg, ${c.to}66, #17151d 58%)` }}>
       {/* A slow shine across the card */}
       <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/10 to-transparent" animate={{ x: ["0%", "450%"] }} transition={{ duration: 3.6, repeat: Infinity, repeatDelay: 2.4, ease: "easeInOut" }} />
       {lv.level >= 5 ? <span aria-hidden className="pointer-events-none absolute right-3 top-3 text-[13px]">{lv.level >= 10 ? "👑" : "✨"}</span> : null}

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./light-auto.css";
 
 /* ------------------------------------------------------------------
    Panchayat design tokens
@@ -448,4 +449,157 @@ html[data-lite] .pn-skeleton, html[data-lite] .pn-glow-gold { animation: none; }
 }
 html[data-calm] .foil-shimmer::before {
   animation: none !important;
+}
+
+/* ------------------------------------------------------------------
+   Light theme (Profile → Theme). Only surfaces marked .lt turn light: Home, Chat, Discover, Profile, the tab bar,
+   sheets and list screens. Voice rooms, games and celebration popups keep their dark stage. .dk inside a light
+   area keeps a piece dark (game cards, banners drawn for a dark background).
+   ------------------------------------------------------------------ */
+html[data-theme="light"] .lt {
+  --color-ink: #f4f4f2;
+  --color-ink-2: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f1ef;
+  --color-line: rgb(0 0 0 / 0.08);
+  --color-line-strong: rgb(0 0 0 / 0.16);
+  --color-cream: #0b0b0c;
+  --color-muted: #6e6e73;
+  --color-gold: #b3832c;
+  --color-speak: #1fa463;
+  color-scheme: light;
+  color: var(--color-cream);
+}
+html[data-theme="light"] .lt .dk {
+  --color-ink: #050507;
+  --color-ink-2: #0c0b10;
+  --color-surface: #15131a;
+  --color-surface-2: #201d27;
+  --color-line: rgb(255 241 213 / 0.09);
+  --color-line-strong: rgb(255 241 213 / 0.16);
+  --color-cream: #fff1d5;
+  --color-muted: #aaa6b0;
+  --color-gold: #e7bc72;
+  --color-speak: #6fe0a6;
+  color-scheme: dark;
+  color: var(--color-cream);
+}
+html[data-theme="light"] body,
+html[data-theme="light"] #main {
+  background: #f4f4f2;
+}
+html[data-theme="light"] .lt .pn-card {
+  background: linear-gradient(160deg, #ffffff, #fafafa);
+  border-color: rgb(0 0 0 / 0.1);
+  box-shadow: 0 6px 18px -10px rgb(0 0 0 / 0.25), inset 0 1px 0 #ffffff;
+}
+/* Light theme: the screen backdrops become warm paper with one soft colour wash */
+html[data-theme="light"] .pn-bg { background: radial-gradient(70% 22% at 50% 0%, rgb(212 170 90 / 0.16), transparent 72%), linear-gradient(180deg, #ffffff 0%, #f4f4f2 100%) !important; }
+html[data-theme="light"] .pn-bg > * { display: none; }
+html[data-theme="light"] .lt .lt-head { background: rgb(255 255 255 / 0.92) !important; box-shadow: 0 1px 0 rgb(0 0 0 / 0.06); }
+html[data-theme="light"] .lt .pn-glass:not([class*="!bg-"]),
+html[data-theme="light"] .lt .glass3d:not([class*="!bg-"]) {
+  background: linear-gradient(160deg, #ffffff, #f7f7f6);
+  border: 1px solid rgb(0 0 0 / 0.1);
+  box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.3), inset 0 1px 0 #ffffff;
+}
+html[data-theme="light"] .lt .pn-card-gold {
+  background: linear-gradient(160deg, #fff8e8, #fbefd6);
+  border-color: rgb(176 122 38 / 0.45);
+  box-shadow: 0 8px 22px -12px rgb(176 122 38 / 0.45), inset 0 1px 0 #ffffff;
+}
+html[data-theme="light"] .lt .pn-card-plum {
+  background: linear-gradient(160deg, #f7efff, #efe3f8);
+  border-color: rgb(140 80 180 / 0.25);
+  box-shadow: 0 8px 22px -12px rgb(90 40 120 / 0.3), inset 0 1px 0 #ffffff;
+}
+/* Common dark card colours, mapped to light cards */
+html[data-theme="light"] .lt .bg-\[\#1c1118\]\/90,
+html[data-theme="light"] .lt [class*="from-[#2c1622]/95"] {
+  background-color: #ffffff !important;
+  background-image: linear-gradient(160deg, #ffffff, #fafafa) !important;
+  --tw-ring-color: rgb(0 0 0 / 0.09);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 10px 26px -18px rgb(0 0 0 / 0.35) !important;
+}
+html[data-theme="light"] .lt :not(.dk *).text-foil {
+  background-image: linear-gradient(100deg, #8a5a1c 0%, #b07a26 40%, #c9954a 60%, #8a5a1c 100%);
+}
+
+/* Black + white + gold: black accents on white */
+html[data-theme="light"] .lt .lt-black {
+  background: #0b0b0c !important;
+  color: #ffffff;
+}
+html[data-theme="light"] .lt .text-foil:not(.dk *) {
+  background-image: linear-gradient(100deg, #7a5313 0%, #b3832c 45%, #d2a24f 60%, #7a5313 100%);
+}
+/* Moments, comments, Parivar: the common dark pieces on a light page */
+html[data-theme="light"] .lt :not(.dk *).bg-black\/35,
+html[data-theme="light"] .lt :not(.dk *).bg-black\/25,
+html[data-theme="light"] .lt [class*="from-[#2c1622]/80"],
+html[data-theme="light"] .lt .bg-\[\#3a1d2c\]\/70 {
+  background-color: #f1f1ef !important;
+  background-image: none !important;
+}
+html[data-theme="light"] .lt [class*="from-[#1b1020]"] {
+  background-image: none !important;
+  background-color: #ffffff !important;
+}
+html[data-theme="light"] .lt :not(.dk *).lt-charm { background: #f1f1ef !important; color: #0b0b0c !important; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08) !important; }
+/* Light theme, everywhere: see-through white and black layers that were made for a dark page */
+html[data-theme="light"] .lt :not(.dk, .dk *):is([class~="bg-white/5"], [class~="bg-white/10"], [class~="bg-white/[0.03]"], [class~="bg-white/[0.04]"], [class~="bg-white/[0.05]"], [class~="bg-white/[0.06]"], [class~="bg-white/[0.07]"], [class~="bg-white/[0.08]"], [class~="bg-white/15"], [class~="bg-cream/[0.07]"], [class~="bg-cream/[0.08]"], [class~="bg-cream/10"]) {
+  background-color: rgb(0 0 0 / 0.05);
+}
+html[data-theme="light"] .lt :not(.dk, .dk *):is([class~="bg-black/20"], [class~="bg-black/25"], [class~="bg-black/30"], [class~="bg-black/35"], [class~="bg-black/40"]):not(.fixed) {
+  background-color: rgb(0 0 0 / 0.05);
+}
+html[data-theme="light"] .lt :not(.dk, .dk *):is([class~="ring-white/5"], [class~="ring-white/10"], [class~="ring-white/15"], [class~="ring-white/[0.06]"], [class~="ring-white/[0.07]"], [class~="ring-white/[0.08]"]) {
+  --tw-ring-color: rgb(0 0 0 / 0.08);
+}
+html[data-theme="light"] .lt :not(.dk, .dk *):is([class~="border-white/5"], [class~="border-white/10"], [class~="border-white/15"], [class~="border-white/[0.06]"], [class~="border-white/[0.08]"]) {
+  border-color: rgb(0 0 0 / 0.08);
+}
+html[data-theme="light"] [style*="--pn-bd"] { background: radial-gradient(70% 22% at 50% 0%, rgb(212 170 90 / 0.14), transparent 72%), linear-gradient(180deg, #ffffff 0%, #f4f4f2 100%) !important; }
+
+/* ---------- Light theme polish: white, black and gold ---------- */
+/* Pages: clean white with a soft gold dawn at the top */
+html[data-theme="light"] .pn-bg,
+html[data-theme="light"] [style*="--pn-bd"] {
+  background:
+    radial-gradient(60% 18% at 15% 0%, rgb(232 190 110 / 0.20), transparent 70%),
+    radial-gradient(50% 16% at 95% 2%, rgb(255 214 150 / 0.18), transparent 70%),
+    linear-gradient(180deg, #ffffff 0%, #fbfaf7 40%, #f3f2ef 100%) !important;
+}
+/* Frosted headers with a thin gold line */
+html[data-theme="light"] .lt .lt-head {
+  background: rgb(255 255 255 / 0.78) !important;
+  -webkit-backdrop-filter: saturate(1.4) blur(16px);
+  backdrop-filter: saturate(1.4) blur(16px);
+  box-shadow: 0 1px 0 rgb(179 131 44 / 0.18);
+}
+/* Cards: white with a soft lift */
+html[data-theme="light"] .lt .pn-card,
+html[data-theme="light"] .lt .bg-\[\#1c1118\]\/90,
+html[data-theme="light"] .lt [class*="from-[#2c1622]/95"] {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 0 #ffffff inset, 0 12px 30px -18px rgb(60 40 10 / 0.32) !important;
+}
+/* Black bottom bar gets a gold edge */
+html[data-theme="light"] nav[aria-label="Main"] ul {
+  box-shadow: 0 0 0 1px rgb(212 170 90 / 0.35), 0 14px 34px -12px rgb(0 0 0 / 0.5) !important;
+}
+/* Thin see-through white lines from the dark look */
+html[data-theme="light"] .lt :not(.dk, .dk *):is([class~="border-white/20"], [class~="border-white/25"]) { border-color: rgb(0 0 0 / 0.12); }
+html[data-theme="light"] .lt :not(.dk, .dk *):is([class~="bg-white/15"], [class~="bg-white/20"]) { background-color: rgb(0 0 0 / 0.07); }
+
+/* BFF space: soft lilac and gold */
+html[data-theme="light"] .bff-page {
+  background:
+    radial-gradient(80% 26% at 50% 0%, rgb(190 150 255 / 0.30), transparent 72%),
+    radial-gradient(60% 20% at 100% 10%, rgb(255 170 200 / 0.22), transparent 70%),
+    linear-gradient(180deg, #faf7ff 0%, #ffffff 40%, #f6f5f2 100%) !important;
+}
+html[data-theme="light"] .bff-card {
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--bff-from) 26%, transparent), transparent 62%),
+    linear-gradient(165deg, color-mix(in srgb, var(--bff-to) 14%, #ffffff), #ffffff 60%) !important;
 }

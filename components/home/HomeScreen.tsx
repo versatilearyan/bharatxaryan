@@ -61,7 +61,7 @@ function Greeting() {
   return (
     <section className="px-4 pt-1" aria-label="Welcome">
       <h1 className="font-display text-[26px] font-black leading-tight tracking-tight text-cream">
-        {when}, <span className="bg-gradient-to-r from-[#ffd86b] via-[#ff9ad5] to-[#b9a3ff] bg-clip-text text-transparent">{first}</span> 🙏
+        {when}, <span className="bg-gradient-to-r from-[#ffd86b] via-[#ff9ad5] to-[#b9a3ff] in-data-[theme=light]:from-[#8a5a14] in-data-[theme=light]:via-[#b3832c] in-data-[theme=light]:to-[#8a5a14] bg-clip-text text-transparent">{first}</span> 🙏
       </h1>
       <p className="mt-1 text-[13px] text-cream/65">Aaj kya karein? Gaddaar pakdo ya kisi room me baat karo.</p>
       {/* Ranking · Tasks · Friends right under the greeting */}
@@ -110,7 +110,7 @@ function TopBar() {
   // Signed in: new likes / comments / replies on your Moments plus unread messages; otherwise the sample list
   const unread = session ? activity.fresh + chats : notices.filter((n) => !n.read).length;
   return (
-    <header className="pt-safe sticky top-0 z-20 bg-gradient-to-b from-[#160b1e]/95 via-[#160b1e]/85 to-[#160b1e]/40 backdrop-blur-xl">
+    <header className="lt-head pt-safe sticky top-0 z-20 bg-gradient-to-b from-[#160b1e]/95 via-[#160b1e]/85 to-[#160b1e]/40 backdrop-blur-xl">
       <div className="flex h-[60px] items-center gap-2 px-4">
         <span className="-ml-1 pt-1.5">
           <Logo size="1.2rem" sizes="160px" />
