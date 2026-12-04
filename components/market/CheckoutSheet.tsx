@@ -31,7 +31,7 @@ import { readToken } from "@/lib/auth/token";
 import { BILLING_FIELDS, billingErrors, cleanBilling, EMPTY_BILLING, splitName, type BillingDetails } from "@/lib/payments/billing";
 import { ACTIVE_GATEWAY, checkoutProblem, goToCheckout } from "@/lib/payments/gateway";
 import { savePending } from "@/lib/payments/pending";
-import { isNativeApp } from "@/lib/native/bridge";
+import { isNativeApp, isPlayApp } from "@/lib/native/bridge";
 import { buyWithGooglePlay, playProductFor } from "@/lib/native/play";
 import { useMe } from "@/lib/app/me-store";
 import { manualTopupApi } from "@/lib/api/manual-topup";
@@ -57,8 +57,10 @@ const inputClass = "h-11 w-full rounded-2xl border border-line bg-surface px-4 t
 export function CheckoutSheet({ item, onClose }: { item: CheckoutItem | null; onClose: () => void }) {
   const { profile, refreshCoins, toast } = useApp();
   const me = useMe();
-  // Every payment goes through PayU: on the website and in every app build (Google Play Billing is not used).
-  const native = false;
+  // The app installed from Google Play buys with Google Play Billing only (Google's rule for digital items).
+  // The website and the app downloaded from our website pay with PayU.
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(isPlayApp()), []);
   // Manual UPI top-up for coin packs, when the admin switched it on
   const { setSheet } = useApp();
   const [manualOn, setManualOn] = useState(false);

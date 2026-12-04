@@ -6,6 +6,7 @@
  *   POST /api/v1/manual-topup/requests/{id}/cancel
  *   GET  /api/v1/manual-topup/mine
  */
+import { isPlayApp } from "@/lib/native/bridge";
 import { api } from "./client";
 
 type Obj = Record<string, unknown>;
@@ -83,6 +84,8 @@ function readRequest(raw: unknown): TopupRequest | null {
 
 export const manualTopupApi = {
   info: async (): Promise<TopupInfo> => {
+    // Never in the Google Play app (Google Play Billing only there)
+    if (isPlayApp()) return { enabled: false, name: "Mukhiya ji", gatewayClosed: false } as TopupInfo;
     const d = obj(await api<unknown>("/api/v1/manual-topup/info", opts));
     return { enabled: d?.enabled === true, name: str(d?.name) ?? "Mukhiya ji", upiId: str(d?.upiId), payeeName: str(d?.payeeName), qrUrl: str(d?.qrUrl), note: str(d?.note), gatewayClosed: d?.gatewayClosed === true };
   },
@@ -92,6 +95,7 @@ export const manualTopupApi = {
     return r;
   },
   royal: async (): Promise<RoyalInfo> => {
+    if (isPlayApp()) return { enabled: false } as RoyalInfo;
     const d = obj(await api<unknown>("/api/v1/manual-topup/royal", opts));
     const my = d?.myTitle;
     return {

@@ -24,6 +24,14 @@ export function isNativeApp(): boolean {
   return typeof window !== "undefined" && Boolean(window.ReactNativeWebView) && /PanchayatApp\//.test(navigator.userAgent);
 }
 
+/**
+ * The app installed from Google Play (its user agent says PanchayatPlay). Google's rule: digital items bought there go
+ * through Google Play Billing only, so PayU and the manual UPI top-up are never offered in it.
+ */
+export function isPlayApp(): boolean {
+  return isNativeApp() && /PanchayatPlay/.test(navigator.userAgent);
+}
+
 function install() {
   if (installed || typeof window === "undefined") return;
   installed = true;
