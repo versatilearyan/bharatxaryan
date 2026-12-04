@@ -240,7 +240,7 @@ export function ProfileScreen() {
             </div>
           </Group>
           <Group title="About">
-            {!native ? <LinkRow href="/download" icon={<Download className="h-4.5 w-4.5" />} label="Download the Android app (soon on Google Play)" /> : null}
+            {!native ? <LinkRow href="/download" icon={<Download className="h-4.5 w-4.5" />} label="Get the app on Google Play" /> : null}
             <LinkRow href="/about" icon={<Info className="h-4.5 w-4.5" />} label="About Panchayat" />
             <LinkRow href="/privacy" icon={<Shield className="h-4.5 w-4.5" />} label="Privacy Policy" />
             <LinkRow href="/terms" icon={<FileText className="h-4.5 w-4.5" />} label="Terms of Service" />

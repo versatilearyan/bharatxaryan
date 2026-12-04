@@ -6,7 +6,7 @@ import { Logo } from "@/components/brand/Logo";
 import { VoiceRing } from "@/components/mock/VoiceRing";
 import { GameGlyph } from "@/components/mock/GameTile";
 import { LinkButton } from "@/components/ui/Button";
-import { PlayStoreSoon } from "@/components/sections/PlayStoreSoon";
+import { GooglePlayBadge } from "@/components/sections/GooglePlayBadge";
 import { ComingSoonBadge } from "@/components/ui/ComingSoonBadge";
 import { FloatingIcon } from "@/components/ui/FloatingIcon";
 
@@ -69,7 +69,7 @@ export function HeroSection() {
             </LinkButton>
           </motion.div>
           <motion.div variants={item} className="mt-6 max-w-[34rem]">
-            <PlayStoreSoon />
+            <GooglePlayBadge height={58} />
           </motion.div>
         </motion.div>
 
