@@ -487,8 +487,8 @@ function GiftWarmup() {
       .filter((g) => g.svga?.src)
       .sort((a, b) => b.cost - a.cost)
       // These are the biggest, full-screen gifts, kept decoded in memory until sent: light pages (weak phones, the app,
-      // iPhones) keep only the top 2; the rest load when sent, a moment later
-      .slice(0, isLite() ? 2 : 8)
+      // iPhones) keep the top 4; the rest load when sent (from the phone's own copy, so quickly)
+      .slice(0, isLite() ? 4 : 8)
       .map((g) => g.svga!.src);
     const idle = (f: () => void) => ((window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 400)))(f, { timeout: 3000 });
     // Then every other gift is downloaded onto the phone (download only, nothing decoded, so no memory), smallest

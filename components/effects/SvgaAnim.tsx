@@ -12,7 +12,7 @@ type Video = Awaited<ReturnType<import("svga").Parser["load"]>>;
 type Lane = { parser: import("svga").Parser | null; queue: Promise<unknown>; waiting: number };
 const lanes: Lane[] = [];
 function laneCount() {
-  return typeof document !== "undefined" && document.documentElement.hasAttribute("data-lite") ? 1 : 3;
+  return typeof document !== "undefined" && document.documentElement.hasAttribute("data-lite") ? 2 : 3;
 }
 /** The line with the fewest files waiting. */
 function pickLane(): Lane {
@@ -37,7 +37,11 @@ export function preloadSvga(src: string) {
  */
 function cacheLimit() {
   const lite = typeof document !== "undefined" && document.documentElement.hasAttribute("data-lite");
-  return lite ? 6 : 16;
+  // Enough that a Bag, a Shop page or a room's gifts stay ready when you come back (no second wait); older ones go
+  // first, and their pictures are freed at once (see closeVideo), so memory still stays bounded
+  // iPhone Safari closes a page that holds much memory far sooner than Android: it keeps fewer
+  const ios = typeof navigator !== "undefined" && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  return ios ? 8 : lite ? 14 : 30;
 }
 
 /**
