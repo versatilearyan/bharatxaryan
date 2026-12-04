@@ -1338,7 +1338,8 @@ export function MicOrderBar({ s }: { s: RoomSession }) {
   // With mic order on the queue is always reachable (join it, or see who's waiting)
   if (!s.micOrder && count === 0 && !mine) return null;
   return (
-    <div className="mt-2 flex justify-center">
+    // relative z-10: drawn above the room's background decorations (they hid it before)
+    <div className="relative z-10 mt-2 flex justify-center">
       <button
         type="button"
         onClick={() => s.setQueueOpen(true)}

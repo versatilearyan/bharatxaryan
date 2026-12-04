@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { isCalm, isLite } from "@/lib/app/graphics";
-import { fileUrl, warm } from "@/lib/app/svga-store";
+import { fileKey, fileUrl, warm } from "@/lib/app/svga-store";
 
 type Video = Awaited<ReturnType<import("svga").Parser["load"]>>;
 
@@ -74,10 +74,12 @@ function evict(keep: string) {
 }
 
 function acquire(src: string) {
+  src = fileKey(src);
   users.set(src, (users.get(src) ?? 0) + 1);
 }
 
 function release(src: string) {
+  src = fileKey(src);
   const n = (users.get(src) ?? 1) - 1;
   if (n > 0) {
     users.set(src, n);
@@ -103,11 +105,13 @@ function freeCanvas(c: HTMLCanvasElement | OffscreenCanvas | null | undefined) {
 }
 
 async function load(src: string) {
-  let p = cache.get(src);
+  // The same file under a newly signed link (links are re-signed daily) is still the same file: keyed without the signature
+  const key = fileKey(src);
+  let p = cache.get(key);
   if (p) {
     // Most recently used goes to the end, so the oldest is first in line to be dropped
-    cache.delete(src);
-    cache.set(src, p);
+    cache.delete(key);
+    cache.set(key, p);
   } else {
     // The file comes from the phone's own store when it was downloaded before (no wait for the internet); the
     // download starts now, while an earlier file may still be parsing
@@ -131,9 +135,9 @@ async function load(src: string) {
     lane.queue = p.catch(() => undefined).finally(() => {
       lane.waiting--;
     });
-    p.catch(() => cache.delete(src));
-    cache.set(src, p);
-    evict(src);
+    p.catch(() => cache.delete(key));
+    cache.set(key, p);
+    evict(key);
   }
   return p;
 }

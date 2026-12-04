@@ -9,14 +9,16 @@
  */
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import dynamic from "next/dynamic";
+import { lazyScreen } from "@/lib/app/lazyScreen";
 import { momentsApi } from "@/lib/api/social";
 import { readToken } from "@/lib/auth/token";
 import { MomentsScreen } from "@/components/social/MomentsScreen";
 import { NoticeFeed } from "./NoticeFeed";
 import { BillboardFeed } from "./BillboardFeed";
 
-const ParivarTab = dynamic(() => import("@/components/parivar/ParivarServer").then((m) => () => <m.ParivarListScreen embedded />), { ssr: false });
+const ParivarTab = lazyScreen(() => import("@/components/parivar/ParivarServer").then((m) => function ParivarTabInner() {
+  return <m.ParivarListScreen embedded />;
+}));
 
 type DTab = "notice" | "billboard" | "moments" | "parivar";
 const TAB_KEY = "panchayat.discover.tab";
