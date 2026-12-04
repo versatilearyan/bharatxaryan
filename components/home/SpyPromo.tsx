@@ -11,6 +11,10 @@ import { Flame, Play, Search } from "lucide-react";
 import { ChaupalBackdrop, JasoosChacha } from "@/components/games/spy/SpyArt";
 import { rememberPlayed } from "@/lib/games/live";
 import { useApp } from "@/lib/app/store";
+import { useGraphics } from "@/lib/app/graphics";
+
+/** iPhones close a page that uses a lot of memory: the card holds still there (and on light/smooth graphics). */
+const isIos = () => typeof navigator !== "undefined" && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
 const OUT = "#1a0b12";
 
@@ -69,7 +73,7 @@ function Villager({ x, kind }: { x: number; kind: "pagdi" | "dupatta" | "cap" | 
   );
 }
 
-function LineUp() {
+function LineUp({ still }: { still: boolean }) {
   const id = useId().replace(/:/g, "");
   return (
     <svg viewBox="0 0 260 124" className="h-full w-full" aria-hidden>
@@ -80,7 +84,7 @@ function LineUp() {
         </radialGradient>
       </defs>
       {/* the spotlight sweeping along the line */}
-      <motion.ellipse cy="70" rx="40" ry="62" fill={`url(#spot${id})`} animate={{ cx: [40, 220, 40] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} />
+      {still ? <ellipse cx="160" cy="70" rx="40" ry="62" fill={`url(#spot${id})`} /> : <motion.ellipse cy="70" rx="40" ry="62" fill={`url(#spot${id})`} animate={{ cx: [40, 220, 40] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} />}
       <Villager x={36} kind="pagdi" />
       <Villager x={98} kind="dupatta" />
       <Villager x={160} kind="spy" />
@@ -102,36 +106,44 @@ function Corner({ className }: { className: string }) {
 
 export function SpyPromo() {
   const { push } = useApp();
+  const g = useGraphics();
+  // Held still on iPhones and light/smooth graphics: no endless loops, no big moving layers
+  const still = g.lite || g.calm || isIos();
+  const loop = <T,>(v: T) => (still ? undefined : v);
   const open = () => {
     rememberPlayed("spy");
     push({ kind: "spy" });
   };
   return (
     <motion.section initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 240, damping: 22 }} className="relative mx-4 mt-4" aria-label="Featured game: Spy in the Village">
-      {/* glow round the frame */}
-      <motion.span className="pointer-events-none absolute -inset-1.5 rounded-[32px] bg-gradient-to-r from-[#ffb21e] via-[#ff3b3b] to-[#3b6fd0] blur-xl" animate={{ opacity: [0.35, 0.85, 0.35] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }} aria-hidden />
+      {/* glow round the frame: a shadow, not a big blurred layer (that cost a lot of GPU memory on iPhones) */}
+      <span className="pointer-events-none absolute inset-0 rounded-[30px] shadow-[0_0_26px_2px_rgba(255,120,40,0.55)]" aria-hidden />
       {/* gold frame: a moving gradient border */}
       <div className="relative overflow-hidden rounded-[30px] p-[3px]">
-        <motion.span className="absolute -inset-[60%] bg-[conic-gradient(from_0deg,#7a4a08,#ffe08a,#c98a1e,#fff6cf,#7a4a08,#ffd24a,#7a4a08)]" animate={{ rotate: 360 }} transition={{ duration: 6, repeat: Infinity, ease: "linear" }} aria-hidden />
+        {still ? (
+          <span className="absolute inset-0 bg-gradient-to-br from-[#ffe08a] via-[#c98a1e] to-[#ffd24a]" aria-hidden />
+        ) : (
+          <motion.span className="absolute -inset-[60%] bg-[conic-gradient(from_0deg,#7a4a08,#ffe08a,#c98a1e,#fff6cf,#7a4a08,#ffd24a,#7a4a08)]" animate={{ rotate: 360 }} transition={{ duration: 6, repeat: Infinity, ease: "linear" }} aria-hidden />
+        )}
         <div role="button" tabIndex={0} onClick={open} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && open()} className="relative block h-[212px] w-full cursor-pointer overflow-hidden rounded-[27px] text-left">
           <span className="absolute inset-0">
             <ChaupalBackdrop dim={0.25} />
           </span>
           <span className="absolute inset-0 bg-gradient-to-r from-[#07112b]/95 via-[#07112b]/60 to-transparent" />
           <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/55 to-transparent" />
-          <span className="foil-shimmer animate-shimmer pointer-events-none absolute inset-0 opacity-20" aria-hidden />
+          {still ? null : <span className="foil-shimmer animate-shimmer pointer-events-none absolute inset-0 opacity-20" aria-hidden />}
 
           {/* line-up across the bottom right, Chacha on the far right */}
           <span className="absolute bottom-0 right-[70px] block h-[104px] w-[200px] opacity-95">
-            <LineUp />
+            <LineUp still={still} />
           </span>
-          <motion.span className="absolute -bottom-3 -right-2 block" animate={{ rotate: [-3, 3, -3], y: [0, -3, 0] }} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}>
+          <motion.span className="absolute -bottom-3 -right-2 block" animate={loop({ rotate: [-3, 3, -3], y: [0, -3, 0] })} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}>
             <JasoosChacha pose="magnifier" size={118} />
           </motion.span>
 
           <span className="absolute left-0 top-0 flex w-[64%] flex-col p-4">
             <span className="flex items-center gap-1.5">
-              <motion.span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#ff3b3b] to-[#ff8a1f] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-[0_0_12px_rgba(255,80,40,0.8)]" animate={{ scale: [1, 1.1, 1] }} transition={{ duration: 1.1, repeat: Infinity }}>
+              <motion.span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#ff3b3b] to-[#ff8a1f] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-[0_0_12px_rgba(255,80,40,0.8)]" animate={loop({ scale: [1, 1.1, 1] })} transition={{ duration: 1.1, repeat: Infinity }}>
                 <Flame className="h-3 w-3 fill-white" aria-hidden /> Hot
               </motion.span>
               <span className="rounded-full bg-[#c6ff3d] px-2 py-0.5 text-[10px] font-black uppercase text-[#14210a]">New</span>

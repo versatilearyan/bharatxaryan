@@ -85,6 +85,9 @@ export function lazyScreen<P extends object>(loader: Loader<P>, opts: { quiet?: 
 
 /** Fetches these screens' code one after another once the phone is idle, so they open without a wait. */
 export function preloadScreens(screens: { preload: () => Promise<unknown> }[], delayMs = 8000) {
+  // iPhones (and light graphics) keep memory low: only the first three are fetched ahead there
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (ios || document.documentElement.hasAttribute("data-lite")) screens = screens.slice(0, 3);
   const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   const t = window.setTimeout(() => {
     const run = async () => {

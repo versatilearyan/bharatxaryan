@@ -41,6 +41,8 @@ export function RoomOverlays({ s }: { s: RoomSession }) {
   const [giftTo, setGiftTo] = useState<string | null>(null);
   // The gift panel's code downloads as soon as you're in a room, so it opens at once when you tap Gift
   useEffect(() => {
+    // Not on iPhones / light graphics: there memory matters more than the first open
+    if (/iPhone|iPad|iPod/i.test(navigator.userAgent) || document.documentElement.hasAttribute("data-lite")) return;
     const t = window.setTimeout(() => void GiftPanel.preload(), 2500);
     return () => window.clearTimeout(t);
   }, []);
