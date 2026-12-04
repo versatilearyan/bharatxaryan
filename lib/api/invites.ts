@@ -10,7 +10,7 @@ import { api } from "./client";
 export const INVITE_MARK = "::invite::";
 
 export type ChatInvite = {
-  /** TABLE: a game with no voice room (Gaon ka Gaddaar, Raja Mantri Chor Sipahi), joined by its code. */
+  /** TABLE: a game with no voice room (Gaon ka Gaddaar, Raja Mantri Chor Sipahi, Spy in the Village), joined by its code. */
   kind: "ROOM" | "GAME" | "TABLE";
   roomId: string;
   roomName: string;
@@ -73,7 +73,7 @@ export async function sendInvite(conversationId: string, kind: "ROOM" | "GAME", 
 }
 
 /** Invite to a table that has no voice room: it arrives in the chat as a card with the code and Join. */
-export async function sendTableInvite(conversationId: string, game: "GADDAR" | "RMCS", code: string) {
+export async function sendTableInvite(conversationId: string, game: "GADDAR" | "RMCS" | "SPY", code: string) {
   await api<unknown>(`/api/v1/chat/conversations/${encodeURIComponent(conversationId)}/invites`, { ...opts, method: "POST", body: { kind: "TABLE", game, code } });
 }
 

@@ -8,6 +8,7 @@ import { friendsApi, type FriendCard } from "@/lib/api/social";
 import { gameByCode, sendInvite, sendTableInvite, type ChatInvite } from "@/lib/api/invites";
 import { gaddarTables } from "@/lib/api/gaddar";
 import { rmcsTables } from "@/lib/api/rmcs";
+import { spyApi } from "@/lib/api/spy";
 import { getRoomById, rememberRoomPassword } from "@/lib/api/voice-rooms";
 import { useChat } from "@/lib/app/chat-store";
 import { serverRoomAppId, useServerRooms } from "@/lib/app/server-rooms";
@@ -76,8 +77,14 @@ export function useJoinGameByCode() {
 /** Join a table that has no voice room, from an invite card's code. */
 function useJoinTable() {
   const { push, toast } = useApp();
-  return async (game: string | undefined, code: string) => {
+  return async (game: string | undefined, code: string, pass?: string) => {
     try {
+      if (game === "SPY") {
+        // Spy in the Village: the card's pass opens a locked room without its password
+        const r = await spyApi.join({ code, password: pass });
+        push({ kind: "spy", roomId: r.id });
+        return;
+      }
       if (game === "RMCS") {
         const t = await rmcsTables.join(code);
         push({ kind: "rmcs", table: t.roomId });
@@ -93,6 +100,54 @@ function useJoinTable() {
 
 /** The invite card for a table game, in the Panchayat colours: maroon, marigold and gold. */
 function TableInviteCard({ inv, mine }: { inv: ChatInvite; mine: boolean }) {
+  if (inv.game === "SPY") return <SpyInviteCard inv={inv} mine={mine} />;
+  return <GameTableInviteCard inv={inv} mine={mine} />;
+}
+
+/** Spy in the Village: night-blue chaupal card with the room's name, mode and Room ID. */
+function SpyInviteCard({ inv, mine }: { inv: ChatInvite; mine: boolean }) {
+  const joinTable = useJoinTable();
+  const [busy, setBusy] = useState(false);
+  const expired = inv.expiresAt !== undefined && inv.expiresAt < Date.now();
+  const mode = inv.status === "WORDLESS" ? "Wordless Spy" : "Who's the Spy";
+  return (
+    <div className="w-[250px] overflow-hidden rounded-2xl bg-gradient-to-b from-[#173a7a] to-[#0b1f4d] ring-1 ring-[#ffd34d]/40">
+      <div className="relative h-[92px] overflow-hidden bg-gradient-to-br from-[#0d2a6b] via-[#1d4aa8] to-[#3b6fd0]">
+        <span className="absolute right-3 top-3 h-7 w-7 rounded-full bg-[#fff6d8] shadow-[0_0_22px_#ffd77a]" aria-hidden />
+        <span className="absolute -bottom-3 -left-2 text-[64px]" aria-hidden>
+          🕵️
+        </span>
+        <span className="absolute left-2 top-2 rounded-full bg-black/45 px-2 py-0.5 text-[10.5px] font-extrabold text-[#ffe9a8] backdrop-blur">🎮 SPY IN THE VILLAGE</span>
+        <span className="absolute bottom-1.5 left-[64px] right-2.5 truncate font-display text-[16px] font-black text-white drop-shadow">{inv.roomName}</span>
+      </div>
+      <div className="px-3 pb-3 pt-2 text-[12px] text-white/80">
+        <p className="flex items-center justify-between gap-2">
+          <span className="rounded-md bg-[#ff8a12] px-1.5 py-px text-[10.5px] font-bold text-white">{mode}</span>
+          <span>
+            Room ID <b className="font-mono text-[14px] tracking-[0.15em] text-[#ffd34d]">{inv.gameCode}</b>
+          </span>
+        </p>
+        {mine ? (
+          <p className="mt-1.5 text-center text-[11px] text-white/55">You sent this invite</p>
+        ) : (
+          <button
+            type="button"
+            disabled={busy || expired || !inv.gameCode}
+            onClick={() => {
+              setBusy(true);
+              void joinTable("SPY", inv.gameCode ?? "", inv.invite).finally(() => setBusy(false));
+            }}
+            className="mt-2 h-10 w-full rounded-full bg-gradient-to-b from-[#ffc24a] to-[#ff8a12] text-[13.5px] font-black text-white shadow-[0_3px_0_#9a4a06] disabled:opacity-50"
+          >
+            {expired ? "Invite expired" : busy ? "Joining…" : "Join the game"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GameTableInviteCard({ inv, mine }: { inv: ChatInvite; mine: boolean }) {
   const joinTable = useJoinTable();
   const [busy, setBusy] = useState(false);
   const expired = inv.expiresAt !== undefined && inv.expiresAt < Date.now();
@@ -193,7 +248,7 @@ export function InviteCard({ inv, mine }: { inv: ChatInvite; mine: boolean }) {
  * Invite people to a room or a game table: your chats (people and groups)
  * and your friends. The invite arrives in their chat as a card with Join.
  */
-function ChatInviteSheetImpl({ open, onClose, kind, roomId, gameId, code, title, table }: { open: boolean; onClose: () => void; kind: "ROOM" | "GAME"; roomId: string; gameId?: string; code?: string; title: string; table?: "GADDAR" | "RMCS" }) {
+function ChatInviteSheetImpl({ open, onClose, kind, roomId, gameId, code, title, table }: { open: boolean; onClose: () => void; kind: "ROOM" | "GAME"; roomId: string; gameId?: string; code?: string; title: string; table?: "GADDAR" | "RMCS" | "SPY" }) {
   const { toast } = useApp();
   const chat = useChat();
   const [friends, setFriends] = useState<FriendCard[]>([]);

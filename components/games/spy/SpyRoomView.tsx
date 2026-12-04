@@ -22,6 +22,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ChaupalBackdrop, JasoosChacha, Marigold, Tomato } from "./SpyArt";
 import { FONT, Face, Glossy, PopCard, RulesPage, SpyPage } from "./SpyParts";
 import { DetailsPage } from "./SpyRoomDetails";
+import { ChatInviteSheet } from "@/components/social/Invites";
 
 const msgOf = (e: unknown) => (e instanceof Error && e.message ? e.message : "That didn't work.");
 type Burst = { key: number; e: string; result?: string };
@@ -232,18 +233,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
     await act("chat", { text: t });
   };
 
-  const invite = async () => {
-    const line = `Join my Spy in the Village room "${room.title}" on Panchayat! Room ID: ${room.code}${room.locked && room.password ? ` (password ${room.password})` : ""}`;
-    try {
-      if (navigator.share) await navigator.share({ text: line });
-      else {
-        await navigator.clipboard.writeText(line);
-        toast("Room ID copied. Send it to your friends!", "gold");
-      }
-    } catch {
-      // cancelled
-    }
-  };
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   const seatOf = (uid?: string) => seats.findIndex((s) => s.id && s.id === uid);
   const boardLine2 = room.phase === "LOBBY" ? `Room ID: ${room.code}` : room.category ? `Category: ${room.category}` : "Category: ...";
@@ -267,7 +257,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
   }, [room.phase, room.startAt, room.size, seats, timer, speaker, mySeat, me.alive, me.voted]);
 
   return (
-    <div ref={stageRef} className="relative h-full select-none overflow-hidden bg-[#0d2a6b] text-white">
+    <div ref={stageRef} className="relative flex h-full select-none flex-col overflow-hidden bg-[#0d2a6b] text-white">
       {advOn && adv?.background === "PHOTO" && adv.photoUrl ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -321,7 +311,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
       </AnimatePresence>
 
       {/* Chairs and the middle of the square */}
-      <div className="relative z-10 mt-2 flex justify-between px-2" style={{ height: "min(52vh, 460px)" }}>
+      <div className="relative z-10 mt-2 flex shrink-0 justify-between px-2" style={{ height: "min(50vh, 440px)" }}>
         {[seats.slice(0, half), seats.slice(half)].map((col, side) => (
           <div key={side} className="flex w-[86px] flex-col justify-around">
             {col.map((s) => (
@@ -361,7 +351,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
             {room.phase === "LOBBY" ? (
               mySeat >= 0 ? (
                 <>
-                  <Glossy tone="sky" className="h-12 w-[78%] max-w-[200px]" onClick={() => void invite()}>
+                  <Glossy tone="sky" className="h-12 w-[78%] max-w-[200px]" onClick={() => setInviteOpen(true)}>
                     <span className={`${FONT} text-[18px] font-extrabold`}>Invite</span>
                   </Glossy>
                   <Glossy tone={me.ready ? "gold" : "green"} className="h-12 w-[78%] max-w-[200px]" onClick={() => void act("ready", { ready: !me.ready })}>
@@ -397,7 +387,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
       </div>
 
       {/* Jasoos Chacha's commentary and the chat */}
-      <ChatLog lines={chat} myId={me.id} top={advOn && adv?.announcement ? 52 : 0} />
+      <ChatLog lines={chat} myId={me.id} />
 
       {/* Bottom bar */}
       <AnimatePresence>
@@ -414,7 +404,7 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
           </motion.button>
         ) : null}
       </AnimatePresence>
-      <div className="absolute inset-x-0 bottom-0 z-20 flex items-center gap-2 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2">
+      <div className="relative z-20 flex shrink-0 items-center gap-2 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2">
         <RoundBtn
           label={speakerOn ? "Sound on" : "Sound off"}
           onClick={() => {
@@ -524,6 +514,8 @@ export function SpyRoomView({ initial, onLeft }: { initial: SpyRoom; onLeft: () 
           void act("stand");
         }}
       />
+
+      <ChatInviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} kind="GAME" roomId="" code={room.code} title="Invite friends" table="SPY" />
 
       <EmoteSheet
         open={emoteOpen}
@@ -696,13 +688,13 @@ function RoundBtn({ label, onClick, children, active = false }: { label: string;
   );
 }
 
-function ChatLog({ lines, myId, top = 0 }: { lines: SpyLine[]; myId: string; top?: number }) {
+function ChatLog({ lines, myId }: { lines: SpyLine[]; myId: string }) {
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight, behavior: "smooth" });
   }, [lines.length]);
   return (
-    <div ref={box} className="no-scrollbar absolute inset-x-3 bottom-[72px] z-10 overflow-y-auto rounded-2xl bg-[#0a1d4a]/70 p-3 ring-1 ring-white/10 backdrop-blur-[2px]" style={{ top: `calc(min(52vh, 460px) + ${120 + top}px)` }}>
+    <div ref={box} className="no-scrollbar relative z-10 mx-3 mt-1 min-h-[72px] flex-1 overflow-y-auto rounded-2xl bg-[#0a1d4a]/70 p-3 ring-1 ring-white/10 backdrop-blur-[2px]">
       {lines.map((l, i) => (
         <p key={`${l.t}-${i}`} className="mb-1.5 text-[13.5px] leading-snug">
           {l.k === "bot" ? (
