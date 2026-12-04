@@ -9,6 +9,7 @@ import { Coin } from "@/components/ui/kit";
 import { COMBO_MS, useApp, type GiftCombo, type GiftFx } from "@/lib/app/store";
 import { MotionOn } from "@/components/ui/MotionOn";
 import { isLite } from "@/lib/app/graphics";
+import { prefetch } from "@/lib/app/svga-store";
 
 /**
  * Plays the gift animation above everything in the app.
@@ -490,8 +491,20 @@ function GiftWarmup() {
       .slice(0, isLite() ? 2 : 8)
       .map((g) => g.svga!.src);
     const idle = (f: () => void) => ((window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 400)))(f, { timeout: 3000 });
+    // Then every other gift is downloaded onto the phone (download only, nothing decoded, so no memory), smallest
+    // first: the next time anyone sends it, it plays at once, even after the app was closed
+    let stopFetch = () => undefined as void;
+    const rest = giftsOnSale()
+      .filter((g) => g.svga?.src)
+      .sort((a, b) => a.cost - b.cost)
+      .map((g) => g.svga!.src)
+      .filter((s) => !list.includes(s));
     const next = (i: number) => {
-      if (stop || i >= list.length) return;
+      if (stop) return;
+      if (i >= list.length) {
+        stopFetch = prefetch(rest);
+        return;
+      }
       idle(() => {
         if (stop) return;
         preloadSvga(list[i])
@@ -503,6 +516,7 @@ function GiftWarmup() {
     const t = window.setTimeout(() => next(0), 4000);
     return () => {
       stop = true;
+      stopFetch();
       window.clearTimeout(t);
     };
   }, [activeRoomId]);

@@ -2,15 +2,24 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { isCalm, isLite } from "@/lib/app/graphics";
+import { fileUrl, warm } from "@/lib/app/svga-store";
 
 type Video = Awaited<ReturnType<import("svga").Parser["load"]>>;
 
-// One parser for the app, and each file is downloaded and parsed only once.
-// The parser can't handle two files at the same time (the second one never
-// resolves), so loads wait their turn.
-let parser: import("svga").Parser | null = null;
+// Each file is downloaded and parsed only once. One parser can't handle two files at the same time (the second one
+// never resolves), so there are a few parsers, each with its own line: on a normal phone 3 files are read at once
+// (a Bag or Shop full of animations fills in 3x faster), on a weak phone 1 (less memory at a time).
+type Lane = { parser: import("svga").Parser | null; queue: Promise<unknown>; waiting: number };
+const lanes: Lane[] = [];
+function laneCount() {
+  return typeof document !== "undefined" && document.documentElement.hasAttribute("data-lite") ? 1 : 3;
+}
+/** The line with the fewest files waiting. */
+function pickLane(): Lane {
+  while (lanes.length < laneCount()) lanes.push({ parser: null, queue: Promise.resolve(), waiting: 0 });
+  return lanes.slice(0, laneCount()).reduce((a, b) => (b.waiting < a.waiting ? b : a));
+}
 const cache = new Map<string, Promise<Video>>();
-let queue: Promise<unknown> = Promise.resolve();
 
 /** Download and parse a file ahead of time, so it can play the moment it's shown. */
 export function preloadSvga(src: string) {
@@ -96,13 +105,28 @@ async function load(src: string) {
     cache.delete(src);
     cache.set(src, p);
   } else {
-    p = queue.then(() =>
-      import("svga").then(({ Parser }) => {
-        parser ??= new Parser();
-        return parser.load(src);
+    // The file comes from the phone's own store when it was downloaded before (no wait for the internet); the
+    // download starts now, while an earlier file may still be parsing
+    const file = fileUrl(src);
+    const lane = pickLane();
+    lane.waiting++;
+    p = lane.queue.then(() =>
+      Promise.all([import("svga"), file]).then(async ([{ Parser }, f]) => {
+        const parser = (lane.parser ??= new Parser());
+        try {
+          return await parser.load(f.url);
+        } catch (e) {
+          // The local copy didn't read: the normal link once more
+          if (f.url !== src) return parser.load(src);
+          throw e;
+        } finally {
+          f.done();
+        }
       }),
     );
-    queue = p.catch(() => undefined);
+    lane.queue = p.catch(() => undefined).finally(() => {
+      lane.waiting--;
+    });
     p.catch(() => cache.delete(src));
     cache.set(src, p);
     evict(src);
@@ -400,8 +424,33 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
     let stopWatch = () => {};
     const canvasEl = ref.current;
     acquire(src);
+    // Cards far below the screen (a long Bag or Shop) wait until they come near it, so the ones you see load first
+    const near = (): Promise<void> =>
+      !observe || typeof IntersectionObserver === "undefined" || !canvasEl
+        ? Promise.resolve()
+        : new Promise((resolve) => {
+            // Meanwhile its file downloads to the phone in the background, so it shows at once when reached
+            warm(src);
+            const io = new IntersectionObserver(
+              (entries) => {
+                if (entries.some((e) => e.isIntersecting)) {
+                  io.disconnect();
+                  resolve();
+                }
+              },
+              { rootMargin: "400px 0px" },
+            );
+            io.observe(canvasEl);
+            const prev = stopWatch;
+            stopWatch = () => {
+              io.disconnect();
+              prev();
+            };
+          });
     (async () => {
       try {
+        await near();
+        if (cancelled) return;
         const [{ Player }, parsed] = await Promise.all([import("svga"), load(src)]);
         const video = fill ? await filled(parsed, fill) : parsed;
         if (cancelled || !ref.current) return;

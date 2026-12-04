@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
     const revalidate = [{ key: "Cache-Control", value: "public, max-age=3600, must-revalidate" }];
     // The big animation files (VIP frames are 6-11 MB each) are used straight from the browser's cache for a day, and
     // for a week after that while the browser checks for a new copy in the background, so rooms don't wait on them
-    const heavy = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
+    const heavy = [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }];
     return [
       ...["backgrounds", "brand", "charm", "rings", "ranking", "audio", "chess"].map((d) => ({ source: `/${d}/:path*`, headers: revalidate })),
       ...["effects", "gifts", "frames"].map((d) => ({ source: `/${d}/:path*`, headers: heavy })),
