@@ -51,13 +51,6 @@ export function SpyHome({ onEnter }: { onEnter: (room: SpyRoom) => void }) {
           <button type="button" onClick={pop} aria-label="Exit" className="grid h-11 w-11 place-items-center rounded-full bg-black/25 ring-1 ring-white/15">
             <ChevronLeft className="h-6 w-6" />
           </button>
-          <AnimatePresence>
-            {home && home.online > 0 ? (
-              <motion.span initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 text-[12px] font-bold ring-1 ring-white/15">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[#4dff8a]" /> {home.online.toLocaleString()} in the village now
-              </motion.span>
-            ) : null}
-          </AnimatePresence>
           <button type="button" onClick={() => setPage("rules")} aria-label="Game rules" className="grid h-11 w-11 place-items-center rounded-full bg-black/25 ring-1 ring-white/15">
             <BookOpen className="h-5 w-5" />
           </button>
