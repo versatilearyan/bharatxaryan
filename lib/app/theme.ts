@@ -22,7 +22,7 @@ function apply(c: ThemeChoice) {
   const t = resolve(c);
   document.documentElement.setAttribute("data-theme", t);
   // Phone status bar / browser bar colour
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f7f4ee" : "#050507");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#ecebe6" : "#050507");
 }
 
 export function readTheme(): ThemeChoice {

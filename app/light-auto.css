@@ -72,7 +72,7 @@ html[data-theme="light"] .lt :not(.dk, .dk *):is(
 [class~="bg-[#5a2a2a]"],
 [class~="bg-[#5a3412]/55"]
 ) {
-  background-color: #ffffff;
+  background-color: #f8f7f3;
 }
 html[data-theme="light"] .lt :not(.dk, .dk *):is(
 [class~="from-[#06102a]/55"],
@@ -143,7 +143,7 @@ html[data-theme="light"] .lt :not(.dk, .dk *):is(
 [class~="from-[#5a2a3a]"],
 [class~="from-[#5b1230]"]
 ) {
-  background-image: linear-gradient(160deg, #ffffff, #f7f7f6);
+  background-image: linear-gradient(160deg, #f9f8f5, #f1f0eb);
 }
 /* the big ones are cards: a soft lift */
 html[data-theme="light"] .lt :not(.dk, .dk *):is(

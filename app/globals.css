@@ -457,10 +457,10 @@ html[data-calm] .foil-shimmer::before {
    area keeps a piece dark (game cards, banners drawn for a dark background).
    ------------------------------------------------------------------ */
 html[data-theme="light"] .lt:not(.dk *) {
-  --color-ink: #f4f4f2;
-  --color-ink-2: #ffffff;
-  --color-surface: #ffffff;
-  --color-surface-2: #f1f1ef;
+  --color-ink: #ecebe6;
+  --color-ink-2: #f6f5f1;
+  --color-surface: #f8f7f3;
+  --color-surface-2: #e9e8e2;
   --color-line: rgb(0 0 0 / 0.08);
   --color-line-strong: rgb(0 0 0 / 0.16);
   --color-cream: #0b0b0c;
@@ -486,20 +486,20 @@ html[data-theme="light"] .lt .dk {
 }
 html[data-theme="light"] body,
 html[data-theme="light"] #main {
-  background: #f4f4f2;
+  background: #ecebe6;
 }
 html[data-theme="light"] .lt .pn-card:not(.dk *) {
-  background: linear-gradient(160deg, #ffffff, #fafafa);
+  background: linear-gradient(160deg, #f9f8f5, #f1f0eb);
   border-color: rgb(0 0 0 / 0.1);
   box-shadow: 0 6px 18px -10px rgb(0 0 0 / 0.25), inset 0 1px 0 #ffffff;
 }
 /* Light theme: the screen backdrops become warm paper with one soft colour wash */
-html[data-theme="light"] .pn-bg { background: radial-gradient(70% 22% at 50% 0%, rgb(212 170 90 / 0.16), transparent 72%), linear-gradient(180deg, #ffffff 0%, #f4f4f2 100%) !important; }
+html[data-theme="light"] .pn-bg { background: radial-gradient(70% 22% at 50% 0%, rgb(212 170 90 / 0.16), transparent 72%), linear-gradient(180deg, #f5f3ee 0%, #ecebe6 100%) !important; }
 html[data-theme="light"] .pn-bg > * { display: none; }
-html[data-theme="light"] .lt .lt-head:not(.dk *) { background: rgb(255 255 255 / 0.92) !important; box-shadow: 0 1px 0 rgb(0 0 0 / 0.06); }
+html[data-theme="light"] .lt .lt-head:not(.dk *) { background: rgb(240 238 232 / 0.9) !important; box-shadow: 0 1px 0 rgb(0 0 0 / 0.06); }
 html[data-theme="light"] .lt .pn-glass:not([class*="!bg-"]):not(.dk *),
 html[data-theme="light"] .lt .glass3d:not([class*="!bg-"]):not(.dk *) {
-  background: linear-gradient(160deg, #ffffff, #f7f7f6);
+  background: linear-gradient(160deg, #f9f8f5, #f1f0eb);
   border: 1px solid rgb(0 0 0 / 0.1);
   box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.3), inset 0 1px 0 #ffffff;
 }
@@ -516,8 +516,8 @@ html[data-theme="light"] .lt .pn-card-plum:not(.dk *) {
 /* Common dark card colours, mapped to light cards */
 html[data-theme="light"] .lt .bg-\[\#1c1118\]\/90:not(.dk *),
 html[data-theme="light"] .lt [class*="from-[#2c1622]/95"]:not(.dk *) {
-  background-color: #ffffff !important;
-  background-image: linear-gradient(160deg, #ffffff, #fafafa) !important;
+  background-color: #f8f7f3 !important;
+  background-image: linear-gradient(160deg, #f9f8f5, #f1f0eb) !important;
   --tw-ring-color: rgb(0 0 0 / 0.09);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 10px 26px -18px rgb(0 0 0 / 0.35) !important;
 }
@@ -538,14 +538,14 @@ html[data-theme="light"] .lt :not(.dk *).bg-black\/35,
 html[data-theme="light"] .lt :not(.dk *).bg-black\/25,
 html[data-theme="light"] .lt [class*="from-[#2c1622]/80"]:not(.dk *),
 html[data-theme="light"] .lt .bg-\[\#3a1d2c\]\/70:not(.dk *) {
-  background-color: #f1f1ef !important;
+  background-color: #e6e5df !important;
   background-image: none !important;
 }
 html[data-theme="light"] .lt [class*="from-[#1b1020]"]:not(.dk *) {
   background-image: none !important;
-  background-color: #ffffff !important;
+  background-color: #f8f7f3 !important;
 }
-html[data-theme="light"] .lt :not(.dk *).lt-charm { background: #f1f1ef !important; color: #0b0b0c !important; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08) !important; }
+html[data-theme="light"] .lt :not(.dk *).lt-charm { background: #e6e5df !important; color: #0b0b0c !important; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08) !important; }
 /* Light theme, everywhere: see-through white and black layers that were made for a dark page */
 html[data-theme="light"] .lt :not(.dk, .dk *):is([class~="bg-white/5"], [class~="bg-white/10"], [class~="bg-white/[0.03]"], [class~="bg-white/[0.04]"], [class~="bg-white/[0.05]"], [class~="bg-white/[0.06]"], [class~="bg-white/[0.07]"], [class~="bg-white/[0.08]"], [class~="bg-white/15"], [class~="bg-cream/[0.07]"], [class~="bg-cream/[0.08]"], [class~="bg-cream/10"]) {
   background-color: rgb(0 0 0 / 0.05);
@@ -559,7 +559,7 @@ html[data-theme="light"] .lt :not(.dk, .dk *):is([class~="ring-white/5"], [class
 html[data-theme="light"] .lt :not(.dk, .dk *):is([class~="border-white/5"], [class~="border-white/10"], [class~="border-white/15"], [class~="border-white/[0.06]"], [class~="border-white/[0.08]"]) {
   border-color: rgb(0 0 0 / 0.08);
 }
-html[data-theme="light"] [style*="--pn-bd"] { background: radial-gradient(70% 22% at 50% 0%, rgb(212 170 90 / 0.14), transparent 72%), linear-gradient(180deg, #ffffff 0%, #f4f4f2 100%) !important; }
+html[data-theme="light"] [style*="--pn-bd"] { background: radial-gradient(70% 22% at 50% 0%, rgb(212 170 90 / 0.14), transparent 72%), linear-gradient(180deg, #f5f3ee 0%, #ecebe6 100%) !important; }
 
 /* ---------- Light theme polish: white, black and gold ---------- */
 /* Pages: clean white with a soft gold dawn at the top */
@@ -568,11 +568,11 @@ html[data-theme="light"] [style*="--pn-bd"] {
   background:
     radial-gradient(60% 18% at 15% 0%, rgb(232 190 110 / 0.20), transparent 70%),
     radial-gradient(50% 16% at 95% 2%, rgb(255 214 150 / 0.18), transparent 70%),
-    linear-gradient(180deg, #ffffff 0%, #fbfaf7 40%, #f3f2ef 100%) !important;
+    linear-gradient(180deg, #f5f3ee 0%, #f0eee9 40%, #e7e5df 100%) !important;
 }
 /* Frosted headers with a thin gold line */
 html[data-theme="light"] .lt .lt-head:not(.dk *) {
-  background: rgb(255 255 255 / 0.78) !important;
+  background: rgb(240 238 232 / 0.85) !important;
   -webkit-backdrop-filter: saturate(1.4) blur(16px);
   backdrop-filter: saturate(1.4) blur(16px);
   box-shadow: 0 1px 0 rgb(179 131 44 / 0.18);
@@ -596,10 +596,10 @@ html[data-theme="light"] .bff-page {
   background:
     radial-gradient(80% 26% at 50% 0%, rgb(190 150 255 / 0.30), transparent 72%),
     radial-gradient(60% 20% at 100% 10%, rgb(255 170 200 / 0.22), transparent 70%),
-    linear-gradient(180deg, #faf7ff 0%, #ffffff 40%, #f6f5f2 100%) !important;
+    linear-gradient(180deg, #f1ecf6 0%, #f4f2ee 40%, #f6f5f2 100%) !important;
 }
 html[data-theme="light"] .bff-card {
   background:
     radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--bff-from) 26%, transparent), transparent 62%),
-    linear-gradient(165deg, color-mix(in srgb, var(--bff-to) 14%, #ffffff), #ffffff 60%) !important;
+    linear-gradient(165deg, color-mix(in srgb, var(--bff-to) 14%, #f8f7f3), #f6f5f1 60%) !important;
 }
