@@ -1,5 +1,6 @@
 "use client";
 
+import { DarkZone } from "@/lib/app/darkZone";
 import { ReferralCapture } from "@/components/rewards/ReferralCapture";
 import { WelcomeGift } from "@/components/rewards/WelcomeGift";
 import { DailyGift } from "@/components/rewards/DailyGift";
@@ -293,26 +294,35 @@ function ScreenView({ screen }: { screen: Screen }) {
     case "moments":
       return <MomentsScreen personId={screen.personId} />;
     case "jackaroo":
-      return <div className="dk contents"><JackarooScreen roomId={screen.roomId} /></div>;
+      return <DarkStage><JackarooScreen roomId={screen.roomId} /></DarkStage>;
     case "sarpanch":
       return <SarpanchScreen />;
     case "nearby":
       return <NearbyScreen />;
     case "ludo":
-      return <div className="dk contents"><LudoScreen roomId={screen.roomId} /></div>;
+      return <DarkStage><LudoScreen roomId={screen.roomId} /></DarkStage>;
     case "games":
       return <GamesHub />;
     case "hill":
-      return <div className="dk contents"><HillScreen /></div>;
+      return <DarkStage><HillScreen /></DarkStage>;
     case "spy":
-      return <div className="dk contents"><SpyScreen roomId={screen.roomId} /></div>;
+      return <DarkStage><SpyScreen roomId={screen.roomId} /></DarkStage>;
     case "rmcs":
-      return <div className="dk contents"><RmcsScreen roomId={screen.roomId} table={screen.table} /></div>;
+      return <DarkStage><RmcsScreen roomId={screen.roomId} table={screen.table} /></DarkStage>;
     case "coop":
-      return <div className="dk contents"><CoopScreen code={screen.code} /></div>;
+      return <DarkStage><CoopScreen code={screen.code} /></DarkStage>;
     case "gaddar":
-      return <div className="dk contents"><GaddarScreen roomId={screen.roomId} table={screen.table} /></div>;
+      return <DarkStage><GaddarScreen roomId={screen.roomId} table={screen.table} /></DarkStage>;
     case "refer":
       return <ReferScreen />;
   }
+}
+
+/** A game table keeps its own dark look in the light theme, sheets included. */
+function DarkStage({ children }: { children: React.ReactNode }) {
+  return (
+    <DarkZone.Provider value={true}>
+      <div className="dk contents">{children}</div>
+    </DarkZone.Provider>
+  );
 }

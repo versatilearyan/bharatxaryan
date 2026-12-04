@@ -115,7 +115,7 @@ export function RoomRow({ room }: { room: Room }) {
         </span>
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted">
           {/* "Live" is only the default category of a new room: it says nothing, so it isn't shown */}
-          {room.category && room.category !== "Live" ? <span className="rounded-md bg-[#3a2f6e]/70 px-1.5 py-0.5 font-semibold text-[#c9b8ff]">{room.category}</span> : null}
+          {room.category && room.category !== "Live" ? <span className="rounded-md bg-[#3a2f6e]/70 in-data-[theme=light]:bg-[#ece6ff] px-1.5 py-0.5 font-semibold text-[#c9b8ff]">{room.category}</span> : null}
           {room.permanent ? (
             <RoomLevelBadge level={roomLevelOf(room).level} size={22} />
           ) : (

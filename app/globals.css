@@ -456,7 +456,7 @@ html[data-calm] .foil-shimmer::before {
    sheets and list screens. Voice rooms, games and celebration popups keep their dark stage. .dk inside a light
    area keeps a piece dark (game cards, banners drawn for a dark background).
    ------------------------------------------------------------------ */
-html[data-theme="light"] .lt {
+html[data-theme="light"] .lt:not(.dk *) {
   --color-ink: #f4f4f2;
   --color-ink-2: #ffffff;
   --color-surface: #ffffff;
@@ -488,7 +488,7 @@ html[data-theme="light"] body,
 html[data-theme="light"] #main {
   background: #f4f4f2;
 }
-html[data-theme="light"] .lt .pn-card {
+html[data-theme="light"] .lt .pn-card:not(.dk *) {
   background: linear-gradient(160deg, #ffffff, #fafafa);
   border-color: rgb(0 0 0 / 0.1);
   box-shadow: 0 6px 18px -10px rgb(0 0 0 / 0.25), inset 0 1px 0 #ffffff;
@@ -496,26 +496,26 @@ html[data-theme="light"] .lt .pn-card {
 /* Light theme: the screen backdrops become warm paper with one soft colour wash */
 html[data-theme="light"] .pn-bg { background: radial-gradient(70% 22% at 50% 0%, rgb(212 170 90 / 0.16), transparent 72%), linear-gradient(180deg, #ffffff 0%, #f4f4f2 100%) !important; }
 html[data-theme="light"] .pn-bg > * { display: none; }
-html[data-theme="light"] .lt .lt-head { background: rgb(255 255 255 / 0.92) !important; box-shadow: 0 1px 0 rgb(0 0 0 / 0.06); }
-html[data-theme="light"] .lt .pn-glass:not([class*="!bg-"]),
-html[data-theme="light"] .lt .glass3d:not([class*="!bg-"]) {
+html[data-theme="light"] .lt .lt-head:not(.dk *) { background: rgb(255 255 255 / 0.92) !important; box-shadow: 0 1px 0 rgb(0 0 0 / 0.06); }
+html[data-theme="light"] .lt .pn-glass:not([class*="!bg-"]):not(.dk *),
+html[data-theme="light"] .lt .glass3d:not([class*="!bg-"]):not(.dk *) {
   background: linear-gradient(160deg, #ffffff, #f7f7f6);
   border: 1px solid rgb(0 0 0 / 0.1);
   box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.3), inset 0 1px 0 #ffffff;
 }
-html[data-theme="light"] .lt .pn-card-gold {
+html[data-theme="light"] .lt .pn-card-gold:not(.dk *) {
   background: linear-gradient(160deg, #fff8e8, #fbefd6);
   border-color: rgb(176 122 38 / 0.45);
   box-shadow: 0 8px 22px -12px rgb(176 122 38 / 0.45), inset 0 1px 0 #ffffff;
 }
-html[data-theme="light"] .lt .pn-card-plum {
+html[data-theme="light"] .lt .pn-card-plum:not(.dk *) {
   background: linear-gradient(160deg, #f7efff, #efe3f8);
   border-color: rgb(140 80 180 / 0.25);
   box-shadow: 0 8px 22px -12px rgb(90 40 120 / 0.3), inset 0 1px 0 #ffffff;
 }
 /* Common dark card colours, mapped to light cards */
-html[data-theme="light"] .lt .bg-\[\#1c1118\]\/90,
-html[data-theme="light"] .lt [class*="from-[#2c1622]/95"] {
+html[data-theme="light"] .lt .bg-\[\#1c1118\]\/90:not(.dk *),
+html[data-theme="light"] .lt [class*="from-[#2c1622]/95"]:not(.dk *) {
   background-color: #ffffff !important;
   background-image: linear-gradient(160deg, #ffffff, #fafafa) !important;
   --tw-ring-color: rgb(0 0 0 / 0.09);
@@ -526,7 +526,7 @@ html[data-theme="light"] .lt :not(.dk *).text-foil {
 }
 
 /* Black + white + gold: black accents on white */
-html[data-theme="light"] .lt .lt-black {
+html[data-theme="light"] .lt .lt-black:not(.dk *) {
   background: #0b0b0c !important;
   color: #ffffff;
 }
@@ -536,12 +536,12 @@ html[data-theme="light"] .lt .text-foil:not(.dk *) {
 /* Moments, comments, Parivar: the common dark pieces on a light page */
 html[data-theme="light"] .lt :not(.dk *).bg-black\/35,
 html[data-theme="light"] .lt :not(.dk *).bg-black\/25,
-html[data-theme="light"] .lt [class*="from-[#2c1622]/80"],
-html[data-theme="light"] .lt .bg-\[\#3a1d2c\]\/70 {
+html[data-theme="light"] .lt [class*="from-[#2c1622]/80"]:not(.dk *),
+html[data-theme="light"] .lt .bg-\[\#3a1d2c\]\/70:not(.dk *) {
   background-color: #f1f1ef !important;
   background-image: none !important;
 }
-html[data-theme="light"] .lt [class*="from-[#1b1020]"] {
+html[data-theme="light"] .lt [class*="from-[#1b1020]"]:not(.dk *) {
   background-image: none !important;
   background-color: #ffffff !important;
 }
@@ -571,16 +571,16 @@ html[data-theme="light"] [style*="--pn-bd"] {
     linear-gradient(180deg, #ffffff 0%, #fbfaf7 40%, #f3f2ef 100%) !important;
 }
 /* Frosted headers with a thin gold line */
-html[data-theme="light"] .lt .lt-head {
+html[data-theme="light"] .lt .lt-head:not(.dk *) {
   background: rgb(255 255 255 / 0.78) !important;
   -webkit-backdrop-filter: saturate(1.4) blur(16px);
   backdrop-filter: saturate(1.4) blur(16px);
   box-shadow: 0 1px 0 rgb(179 131 44 / 0.18);
 }
 /* Cards: white with a soft lift */
-html[data-theme="light"] .lt .pn-card,
-html[data-theme="light"] .lt .bg-\[\#1c1118\]\/90,
-html[data-theme="light"] .lt [class*="from-[#2c1622]/95"] {
+html[data-theme="light"] .lt .pn-card:not(.dk *),
+html[data-theme="light"] .lt .bg-\[\#1c1118\]\/90:not(.dk *),
+html[data-theme="light"] .lt [class*="from-[#2c1622]/95"]:not(.dk *) {
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 0 #ffffff inset, 0 12px 30px -18px rgb(60 40 10 / 0.32) !important;
 }
 /* Black bottom bar gets a gold edge */

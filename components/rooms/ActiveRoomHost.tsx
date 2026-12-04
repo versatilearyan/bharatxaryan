@@ -1,5 +1,6 @@
 "use client";
 
+import { DarkZone } from "@/lib/app/darkZone";
 import { NameText } from "@/components/ui/NameText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { publishActiveVoice } from "@/lib/app/active-voice";
@@ -94,9 +95,9 @@ function ActiveRoom({ room }: { room: Room }) {
   useEffect(() => () => publishActiveVoice(null), []);
 
   return (
-    <>
+    <DarkZone.Provider value={true}>
       <motion.section
-        className="absolute inset-0 z-[45] bg-ink"
+        className="dk absolute inset-0 z-[45] bg-ink"
         initial={{ y: "100%" }}
         animate={{ y: roomOpen ? 0 : "100%" }}
         transition={{ type: "spring", stiffness: 340, damping: 38 }}
@@ -135,7 +136,7 @@ function ActiveRoom({ room }: { room: Room }) {
           Stay and keep fighting
         </button>
       </Modal>
-    </>
+    </DarkZone.Provider>
   );
 }
 

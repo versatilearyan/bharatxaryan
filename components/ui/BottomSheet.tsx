@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { X } from "lucide-react";
 import { useBackClose } from "@/lib/app/back";
 import { MotionOn } from "@/components/ui/MotionOn";
+import { useDarkZone } from "@/lib/app/darkZone";
 
 type Props = {
   open: boolean;
@@ -26,6 +27,7 @@ type Props = {
 function BottomSheetInner({ open, onClose, title, children, className = "", tall = false, headerRight }: Props) {
   const titleId = useId();
   const drag = useDragControls();
+  const dark = useDarkZone();
   useBackClose(open, onClose);
   // The sheet is drawn in the app frame itself, so it always sits above the bottom navigation, whichever screen opened it
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -52,7 +54,7 @@ function BottomSheetInner({ open, onClose, title, children, className = "", tall
             onClick={onClose}
           />
           <motion.div
-            className={`lt relative flex flex-col rounded-t-[28px] border-t border-line-strong bg-ink-2 shadow-[0_-20px_60px_rgb(0_0_0/0.5)] ${tall ? "max-h-[88%]" : "max-h-[78%]"} ${className}`}
+            className={`${dark ? "dk " : ""}relative flex flex-col rounded-t-[28px] border-t border-line-strong bg-ink-2 shadow-[0_-20px_60px_rgb(0_0_0/0.5)] ${tall ? "max-h-[88%]" : "max-h-[78%]"} ${className}`}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
