@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Crown, Gift as GiftIcon } from "lucide-react";
 import { SvgaAnim } from "@/components/effects/SvgaAnim";
 import type { RewardItem } from "@/lib/api/dailyLogin";
@@ -7,6 +8,8 @@ import { daysText } from "@/lib/api/dailyLogin";
 
 /** The picture of a reward item: its animation (SVGA / MP4), else its picture, else an icon. */
 export function RewardItemArt({ item, className = "h-12 w-12" }: { item: RewardItem; className?: string }) {
+  // A picture that fails to load shows the gift icon, not a broken image
+  const [broken, setBroken] = useState(false);
   if (item.type === "VIP")
     return (
       <span className={`grid place-items-center rounded-full bg-gradient-to-b from-[#f6d899] to-[#b7791f] ${className}`}>
@@ -19,9 +22,9 @@ export function RewardItemArt({ item, className = "h-12 w-12" }: { item: RewardI
         <SvgaAnim src={item.animation} className="absolute inset-0 h-full w-full" />
       </span>
     );
-  if (item.image)
+  if (item.image && !broken)
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={item.image} alt="" loading="lazy" className={`object-contain ${className}`} />;
+    return <img src={item.image} alt="" loading="lazy" onError={() => setBroken(true)} className={`object-contain ${className}`} />;
   return (
     <span className={`grid place-items-center ${className}`}>
       <GiftIcon className="h-2/3 w-2/3 text-gold" aria-hidden />

@@ -1,7 +1,5 @@
 "use client";
 
-import { getDailyLogin } from "@/lib/api/dailyLogin";
-import { OPEN_DAILY_LOGIN } from "@/components/rewards/DailyLogin";
 import { eventCenterOn } from "@/lib/api/events";
 import { Hut3D, Mic3D } from "@/components/art/Icons3D";
 import { RoomCover } from "@/components/rooms/RoomCover";
@@ -156,34 +154,7 @@ function Shortcuts() {
   const online = PEOPLE.filter((p) => p.online && profile.following.includes(p.id));
   // Friend requests waiting for you: a count on Friends, and it opens straight to Requests
   const requests = useActivity().friends?.incomingCount ?? 0;
-  // Daily login: a shortcut while the admin has it on, with a dot when today's reward is waiting
-  const [daily, setDaily] = useState<{ on: boolean; waiting: boolean }>({ on: false, waiting: false });
-  useEffect(() => {
-    let live = true;
-    const t = window.setTimeout(() => {
-      getDailyLogin()
-        .then((s) => live && setDaily({ on: s.enabled, waiting: s.enabled && !s.claimedToday }))
-        .catch(() => undefined);
-    }, 1500);
-    return () => {
-      live = false;
-      window.clearTimeout(t);
-    };
-  }, []);
   const items = [
-    ...(daily.on
-      ? [
-          {
-            label: "Daily",
-            onClick: () => {
-              window.dispatchEvent(new Event(OPEN_DAILY_LOGIN));
-              setDaily((d) => ({ ...d, waiting: false }));
-            },
-            art: <span className="grid h-[66px] w-[66px] place-items-center text-[38px]" aria-hidden>🎁</span>,
-            dot: daily.waiting,
-          },
-        ]
-      : []),
     ...(eventsOn
       ? [
           {

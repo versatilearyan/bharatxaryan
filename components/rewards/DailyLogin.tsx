@@ -109,97 +109,65 @@ export function DailyLoginPrompt() {
   const countdown = useCountdown(state?.nextDayAt);
   const days = state?.days ?? [];
   const today = days.find((d) => d.day === state?.today);
-  const upcoming = days.filter((d) => d.state === "UPCOMING");
-
+  
   return (
     <AnimatePresence>
       {open && state?.enabled && today ? (
-        <motion.div className="fixed inset-0 z-[96] grid place-items-center bg-black/75 px-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-label="Daily login rewards">
+        <motion.div className="fixed inset-0 z-[96] grid place-items-center bg-black/70 px-6 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} role="dialog" aria-label="Daily login rewards">
           <motion.div
-            initial={{ scale: 0.88, y: 24, opacity: 0 }}
+            initial={{ scale: 0.85, y: 20, opacity: 0 }}
             animate={{ scale: 1, y: 0, opacity: 1 }}
-            exit={{ scale: 0.92, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 260, damping: 24 }}
-            className="relative max-h-[88vh] w-full max-w-[380px] overflow-y-auto rounded-[28px] bg-gradient-to-b from-[#3d1424] via-[#22101a] to-[#140a10] p-5 ring-1 ring-gold/40 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.8)]"
+            exit={{ scale: 0.9, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 24 }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-[320px] overflow-hidden rounded-[24px] bg-[#1a0d14] p-3.5 pt-4 ring-1 ring-gold/35 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9)]"
           >
-            <button type="button" onClick={close} aria-label="Close" className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full bg-white/10 text-cream">
-              <X className="h-5 w-5" />
+            {/* soft gold light behind the header */}
+            <span className="pointer-events-none absolute -top-16 left-1/2 h-32 w-56 -translate-x-1/2 rounded-full bg-gold/25 blur-3xl" aria-hidden />
+            <button type="button" onClick={close} aria-label="Close" className="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full bg-white/10 text-cream/80">
+              <X className="h-4 w-4" />
             </button>
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-gold/80">Daily login</p>
-            <h2 className="mt-1 font-display text-[26px] font-extrabold leading-tight text-cream">
-              {state.claimedToday ? (
-                <>Day {today.day} claimed ✓</>
-              ) : (
-                <>
-                  Day <span className="text-foil">{today.day}</span> is ready
-                </>
-              )}
-            </h2>
-            <p className="mt-0.5 text-[12.5px] text-muted">New day at 12:00 AM · in {countdown}</p>
 
-            <Steps days={days} />
-
-            <div className="mt-4 rounded-3xl bg-gradient-to-b from-gold/15 to-gold/[0.03] p-4 ring-1 ring-gold/35">
-              {today.coins > 0 ? (
-                <div className="flex items-center gap-3">
-                  <Coin className="h-12 w-12" />
-                  <div>
-                    <p className="font-display text-[30px] font-extrabold leading-none text-foil">{today.coins.toLocaleString("en-IN")}</p>
-                    <p className="mt-1 text-[11px] font-bold uppercase tracking-widest text-muted">Coins</p>
-                  </div>
-                </div>
-              ) : null}
-              {today.items.length ? (
-                <div className={`grid gap-2 ${today.coins > 0 ? "mt-3" : ""} ${today.items.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
-                  {today.items.map((it, i) => (
-                    <div key={i} className="flex flex-col items-center gap-1.5 rounded-2xl bg-black/30 px-2 py-3 text-center ring-1 ring-white/10">
-                      <RewardItemArt item={it} className="h-16 w-16" />
-                      <p className="max-w-full truncate text-[13px] font-bold text-cream">{it.name}</p>
-                      <p className="text-[11px] text-muted">{rewardItemLabel(it)}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
+            <div className="relative text-center">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-gold/80">Daily check-in</p>
+              <h2 className="mt-0.5 font-display text-[20px] font-extrabold leading-tight text-cream">
+                {state.claimedToday ? <>Day {today.day} claimed ✓</> : <>Day <span className="text-foil">{today.day}</span> reward is ready</>}
+              </h2>
             </div>
 
-            {upcoming.length ? (
-              <>
-                <div className="mt-4 flex items-baseline justify-between">
-                  <p className="text-[12px] font-extrabold uppercase tracking-widest text-cream/80">Coming up</p>
-                  <p className="text-[11px] text-muted">miss a day, lose that day</p>
-                </div>
-                <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
-                  {upcoming.map((d) => (
-                    <div key={d.day} className={`flex w-[92px] shrink-0 flex-col items-center gap-1 rounded-2xl px-2 py-2.5 ring-1 ${d.day === 7 ? "bg-gold/10 ring-gold/50" : "bg-white/[0.04] ring-white/10"}`}>
-                      <p className={`text-[11px] font-extrabold uppercase tracking-wider ${d.day === 7 ? "text-gold" : "text-muted"}`}>Day {d.day}</p>
-                      {d.items[0] ? <RewardItemArt item={d.items[0]} className="h-11 w-11" /> : <Coin className="h-9 w-9" />}
-                      {d.coins > 0 ? (
-                        <p className="flex items-center gap-1 text-[12.5px] font-bold text-cream">
-                          <Coin className="h-3.5 w-3.5" />
-                          {short(d.coins)}
-                        </p>
-                      ) : null}
-                      {d.items.length > 1 ? <p className="text-[10.5px] text-muted">+{d.items.length - 1} more</p> : null}
-                    </div>
-                  ))}
-                </div>
-              </>
+            <div className="relative mt-3 grid grid-cols-4 gap-1.5">
+              {days.map((d) => (
+                <DayTile key={d.day} d={d} wide={d.day === 7} />
+              ))}
+            </div>
+
+            {today.items.length ? (
+              <p className="relative mt-2.5 truncate text-center text-[11.5px] text-muted">
+                Today: {today.coins > 0 ? <span className="font-bold text-cream">{today.coins.toLocaleString("en-IN")} coins</span> : null}
+                {today.items.map((it, i) => (
+                  <span key={i}>
+                    {today.coins > 0 || i > 0 ? " + " : ""}
+                    <span className="font-bold text-cream">{it.name}</span> <span>({rewardItemLabel(it)})</span>
+                  </span>
+                ))}
+              </p>
             ) : null}
 
             {state.claimedToday ? (
-              <button type="button" onClick={close} className="mt-5 h-13 w-full rounded-full bg-white/10 py-3.5 text-[15px] font-bold text-cream ring-1 ring-white/15">
-                {justClaimed ? "Done · see you tomorrow" : `Come back in ${countdown}`}
+              <button type="button" onClick={close} className="relative mt-3 w-full rounded-full bg-white/10 py-2.5 text-[13.5px] font-bold text-cream ring-1 ring-white/15">
+                {justClaimed ? "Done · see you tomorrow" : `Next reward in ${countdown}`}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => void claim()}
                 disabled={busy}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#f6d899] via-[#e7bc72] to-[#c9954a] py-3.5 text-[16px] font-extrabold text-[#2a1a0c] shadow-[0_10px_30px_-8px_rgba(231,188,114,0.6)] disabled:opacity-70"
+                className="relative mt-3 flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-[#f6d899] via-[#e7bc72] to-[#c9954a] py-2.5 text-[14.5px] font-extrabold text-[#2a1a0c] shadow-[0_8px_24px_-8px_rgba(231,188,114,0.7)] disabled:opacity-70"
               >
-                {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : null} Claim day {today.day}
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Claim
               </button>
             )}
+            <p className="relative mt-1.5 text-center text-[10px] text-muted/80">Miss a day, lose that day · resets at 12:00 AM</p>
           </motion.div>
         </motion.div>
       ) : null}
@@ -207,30 +175,47 @@ export function DailyLoginPrompt() {
   );
 }
 
-/** Day 1-7 dots: claimed ✓, missed ✗, today glowing, day 7 a star. */
-function Steps({ days }: { days: DailyLoginDay[] }) {
+/** One day of the week: its reward, and claimed ✓ / missed ✗ / today glowing. Day 7 takes two columns. */
+function DayTile({ d, wide }: { d: DailyLoginDay; wide: boolean }) {
+  const today = d.state === "TODAY";
+  const done = d.state === "CLAIMED";
+  const missed = d.state === "MISSED";
+  const item = d.items[0];
   return (
-    <div className="mt-4 flex items-start justify-between">
-      {days.map((d, i) => {
-        const last = i === days.length - 1;
-        const tone =
-          d.state === "CLAIMED"
-            ? "bg-gold text-ink ring-gold"
-            : d.state === "MISSED"
-              ? "bg-transparent text-muted ring-white/20"
-              : d.state === "TODAY"
-                ? "bg-cream text-[#3d1424] ring-gold shadow-[0_0_18px_4px_rgba(231,188,114,0.55)]"
-                : "bg-white/[0.06] text-cream/70 ring-white/15";
-        return (
-          <div key={d.day} className="relative flex flex-1 flex-col items-center">
-            {!last ? <span className={`absolute left-1/2 top-[15px] h-0.5 w-full ${d.state === "CLAIMED" ? "bg-gold/70" : "bg-white/12"}`} aria-hidden /> : null}
-            <span className={`relative grid h-8 w-8 place-items-center rounded-full text-[13px] font-extrabold ring-2 ${tone}`}>
-              {d.state === "CLAIMED" ? <Check className="h-4 w-4" strokeWidth={3} /> : d.state === "MISSED" ? <X className="h-4 w-4" /> : d.day === 7 ? <Star className="h-4 w-4" /> : d.day}
-            </span>
-            <span className={`mt-1 text-[10.5px] font-semibold ${d.state === "TODAY" ? "text-cream" : d.state === "MISSED" ? "text-muted line-through" : "text-muted"}`}>{d.state === "TODAY" ? "Today" : `Day ${d.day}`}</span>
-          </div>
-        );
-      })}
+    <div
+      className={`relative flex flex-col items-center justify-between rounded-xl px-1 pb-1.5 pt-1 ${wide ? "col-span-2" : ""} ${
+        today
+          ? "bg-gradient-to-b from-gold/30 to-gold/[0.06] ring-[1.5px] ring-gold shadow-[0_0_16px_-2px_rgba(231,188,114,0.6)]"
+          : wide
+            ? "bg-gradient-to-b from-[#4a2030] to-[#2a121c] ring-1 ring-gold/40"
+            : "bg-white/[0.05] ring-1 ring-white/10"
+      } ${missed ? "opacity-45 grayscale" : ""}`}
+    >
+      <p className={`text-[9.5px] font-extrabold uppercase tracking-wider ${today ? "text-gold" : "text-muted"}`}>{today ? "Today" : `Day ${d.day}`}</p>
+      <div className={`my-0.5 flex items-center justify-center ${wide ? "gap-1" : ""} ${done ? "opacity-50" : ""}`}>
+        {item ? <RewardItemArt item={item} className="h-9 w-9" /> : <Coin className="h-7 w-7" />}
+        {wide && item && d.coins > 0 ? <Coin className="h-6 w-6" /> : null}
+      </div>
+      <p className="flex items-center gap-0.5 text-[10.5px] font-bold leading-none text-cream">
+        {d.coins > 0 ? (
+          <>
+            <Coin className="h-2.5 w-2.5" />
+            {short(d.coins)}
+          </>
+        ) : (
+          <span className="truncate">{item?.name ?? ""}</span>
+        )}
+        {d.items.length > (d.coins > 0 ? 0 : 1) ? <span className="text-muted">+{d.coins > 0 ? d.items.length : d.items.length - 1}</span> : null}
+      </p>
+      {done ? (
+        <span className="absolute inset-0 grid place-items-center">
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-gold text-ink shadow">
+            <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
+          </span>
+        </span>
+      ) : null}
+      {missed ? <X className="absolute right-1 top-1 h-3 w-3 text-muted" /> : null}
+      {wide && !today && !done && !missed ? <Star className="absolute right-1 top-1 h-3 w-3 fill-gold text-gold" /> : null}
     </div>
   );
 }
