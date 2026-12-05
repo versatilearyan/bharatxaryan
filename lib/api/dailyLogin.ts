@@ -28,8 +28,8 @@ export type DailyLoginState = {
   claimed?: { day: number; coins: number; items: RewardItem[] };
 };
 
-export const getDailyLogin = () => api<DailyLoginState>("/api/v1/daily-login");
-export const claimDailyLogin = () => api<DailyLoginState>("/api/v1/daily-login/claim", { method: "POST" });
+export const getDailyLogin = () => api<DailyLoginState>("/api/v1/daily-login", { auth: true });
+export const claimDailyLogin = () => api<DailyLoginState>("/api/v1/daily-login/claim", { method: "POST", auth: true });
 
 /** "7 days", "Forever", or nothing. */
 export function daysText(d?: number | null) {
