@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { GiftArt } from "@/components/art/GiftArt";
-import { SvgaAnim, preloadSvga, releaseVideo } from "@/components/effects/SvgaAnim";
+import { SvgaAnim, isIos, preloadSvga, releaseVideo } from "@/components/effects/SvgaAnim";
 import { giftById, giftsOnSale } from "@/lib/app/data";
 import { Coin } from "@/components/ui/kit";
 import { COMBO_MS, useApp, type GiftCombo, type GiftFx } from "@/lib/app/store";
@@ -486,9 +486,10 @@ function GiftWarmup() {
     const list = giftsOnSale()
       .filter((g) => g.svga?.src)
       .sort((a, b) => b.cost - a.cost)
-      // These are the biggest, full-screen gifts, kept decoded in memory until sent: light pages (weak phones, the app,
-      // iPhones) keep the top 4; the rest load when sent (from the phone's own copy, so quickly)
-      .slice(0, isLite() ? 4 : 8)
+      // These are the biggest, full-screen gifts, kept decoded in memory until sent: light pages (weak phones,
+      // the app) keep the top 4; the rest load when sent (from the phone's own copy, so quickly). iPhones keep none:
+      // four of them decoded took ~600 MB, and Safari closes the page ("A problem repeatedly occurred")
+      .slice(0, isIos() ? 0 : isLite() ? 4 : 8)
       .map((g) => g.svga!.src);
     const idle = (f: () => void) => ((window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 400)))(f, { timeout: 3000 });
     // Then every other gift is downloaded onto the phone (download only, nothing decoded, so no memory), smallest

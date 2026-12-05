@@ -145,6 +145,9 @@ export async function fileUrl(src: string): Promise<{ url: string; done: () => v
 
 /** Is the phone short of data or on a slow line (under ~1.5 Mbit/s)? Then nothing is fetched ahead. */
 function frugal() {
+  // iPhone: no downloading ahead in the background (each file passes through memory on its way to the store, and
+  // Safari closes a page that holds much memory far sooner than Android); files download when they're shown
+  if (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return true;
   const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number } }).connection;
   return !!c && (c.saveData === true || c.effectiveType === "2g" || c.effectiveType === "slow-2g" || (typeof c.downlink === "number" && c.downlink > 0 && c.downlink < 1.5));
 }

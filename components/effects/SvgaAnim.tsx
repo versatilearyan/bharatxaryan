@@ -12,7 +12,12 @@ type Video = Awaited<ReturnType<import("svga").Parser["load"]>>;
 type Lane = { parser: import("svga").Parser | null; queue: Promise<unknown>; waiting: number };
 const lanes: Lane[] = [];
 function laneCount() {
+  // iPhone: one file at a time, so only one file's pictures are being unpacked at any moment (see shrink)
+  if (isIos()) return 1;
   return typeof document !== "undefined" && document.documentElement.hasAttribute("data-lite") ? 2 : 3;
+}
+export function isIos() {
+  return typeof navigator !== "undefined" && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 }
 /** The line with the fewest files waiting. */
 function pickLane(): Lane {
@@ -26,6 +31,9 @@ export function preloadSvga(src: string) {
   // Videos and pictures are fetched by the browser itself; only SVGA needs parsing ahead
   const path = src.split(/[?#]/)[0].toLowerCase();
   if (path.endsWith(".mp4") || /\.(png|jpe?g|webp|gif|avif)$/.test(path)) return Promise.resolve(undefined);
+  // iPhone: only downloaded ahead, not unpacked. Unpacked here it would be kept at full size (the size it's shown at
+  // isn't known yet), next to the smaller copy made when it plays: hundreds of MB for one big gift
+  if (isIos()) return fileUrl(src).then((f) => void f.done());
   return load(src);
 }
 
@@ -59,6 +67,7 @@ function closeVideo(p: Promise<Video>) {
   p.then((v) => {
     for (const img of Object.values((v as unknown as { images?: Record<string, unknown> }).images ?? {})) {
       if (img && typeof (img as ImageBitmap).close === "function") (img as ImageBitmap).close();
+      else if (img && typeof (img as HTMLCanvasElement).getContext === "function") freeCanvas(img as HTMLCanvasElement);
     }
   }).catch(() => undefined);
 }
@@ -104,9 +113,106 @@ function freeCanvas(c: HTMLCanvasElement | OffscreenCanvas | null | undefined) {
   }
 }
 
-async function load(src: string) {
+/**
+ * The size an animation's pictures are kept at, in screen pixels for its longer side, or 0 for as made.
+ * A VIP frame is made 750+ px wide with every picture at that size (50+ MB unpacked) but shown on a seat about 70 px
+ * wide: on a light page (every iPhone, weaker phones) the pictures are shrunk to the size they're shown at, in a few
+ * steps so one shrunk copy serves every place of about that size. Same look on screen, a small part of the memory.
+ */
+export function keepSize(shownCssPx: number) {
+  if (!isLite() || !shownCssPx) return 0;
+  const need = shownCssPx * Math.min(window.devicePixelRatio || 1, 2);
+  for (const step of [192, 320, 512, 768]) if (need <= step) return step;
+  // iPhone, full-screen gifts and entries: a big gift is 100+ pictures as large as the screen (one unpacked at full
+  // size took ~1 GB, and Safari closed the page). Kept at about 1.5x the screen's points: a little softer, a fraction
+  // of the memory
+  return isIos() ? 1280 : 0;
+}
+
+let resizeWorks: boolean | undefined;
+
+/** A picture still packed as PNG text (iPhone parser, see load): its bytes, width and height (read from its header). */
+function packed(b64: string): { bytes: Uint8Array<ArrayBuffer>; w: number; h: number } | null {
+  try {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (bytes.length < 24 || bytes[1] !== 0x50) return null;
+    const dv = new DataView(bytes.buffer);
+    return { bytes, w: dv.getUint32(16), h: dv.getUint32(20) };
+  } catch {
+    return null;
+  }
+}
+
+async function shrink(v: Video, px: number): Promise<Video> {
+  const size = (v as unknown as { size?: { width: number; height: number } }).size;
+  const images = (v as unknown as { images?: Record<string, unknown> }).images;
+  if (!px || !size || !images) return v;
+  const k = px / Math.max(size.width, size.height);
+  // Packed pictures that stay as made are left packed: the player turns them into normal pictures, which the
+  // browser may unpack and drop again as it needs
+  if (!(k < 0.85)) return v;
+  // One picture at a time, so only one is ever unpacked at full size
+  for (const [name, img] of Object.entries(images)) {
+    const pk = typeof img === "string" ? packed(img) : null;
+    const bmp = (pk ? null : img) as ImageBitmap | null;
+    const fw = pk ? pk.w : bmp && typeof bmp.width === "number" ? bmp.width : 0;
+    const fh = pk ? pk.h : bmp ? bmp.height : 0;
+    if (fw < 8 || !fh) continue;
+    const w = Math.max(1, Math.round(fw * k));
+    const h = Math.max(1, Math.round(fh * k));
+    const blob = pk ? new Blob([pk.bytes], { type: "image/png" }) : null;
+    let full: ImageBitmap | null = null;
+    try {
+      // Resized straight from the file or picture where the browser can (no full-size copy on the way)
+      let small: unknown = null;
+      if (resizeWorks !== false && typeof createImageBitmap === "function") {
+        try {
+          small = await createImageBitmap((blob ?? bmp) as ImageBitmapSource, { resizeWidth: w, resizeHeight: h, resizeQuality: "high" });
+          if ((small as ImageBitmap).width !== w) {
+            (small as ImageBitmap).close();
+            small = null;
+            resizeWorks = false;
+          } else resizeWorks = true;
+        } catch {
+          small = null;
+          resizeWorks = false;
+        }
+      }
+      if (!small) {
+        // Otherwise drawn smaller on a canvas kept in normal memory (willReadFrequently), then kept as a bitmap, not a
+        // canvas (Safari limits how much canvas memory a page may hold in all)
+        const source = blob ? (full = await createImageBitmap(blob)) : bmp;
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        if (!ctx) continue;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(source as CanvasImageSource, 0, 0, w, h);
+        small = c;
+        try {
+          small = await createImageBitmap(c);
+          freeCanvas(c);
+        } catch {
+          small = c;
+        }
+      }
+      images[name] = small;
+      if (bmp && typeof bmp.close === "function") bmp.close();
+    } catch {
+      /* keep the original */
+    } finally {
+      full?.close();
+    }
+  }
+  return v;
+}
+
+async function load(src: string, px = 0) {
   // The same file under a newly signed link (links are re-signed daily) is still the same file: keyed without the signature
-  const key = fileKey(src);
+  const key = px ? `${fileKey(src)}@${px}` : fileKey(src);
   let p = cache.get(key);
   if (p) {
     // Most recently used goes to the end, so the oldest is first in line to be dropped
@@ -120,12 +226,14 @@ async function load(src: string) {
     lane.waiting++;
     p = lane.queue.then(() =>
       Promise.all([import("svga"), file]).then(async ([{ Parser }, f]) => {
-        const parser = (lane.parser ??= new Parser());
+        // iPhone: pictures come packed and are unpacked one by one at the size they're kept at (see shrink), not all at
+        // full size at once (a big gift: ~300 MB of pictures, ~1 GB in the browser, before being shrunk)
+        const parser = (lane.parser ??= new Parser(isIos() ? { isDisableImageBitmapShim: true } : undefined));
         try {
-          return await parser.load(f.url);
+          return await shrink(await parser.load(f.url), px);
         } catch (e) {
           // The local copy didn't read: the normal link once more
-          if (f.url !== src) return parser.load(src);
+          if (f.url !== src) return shrink(await parser.load(src), px);
           throw e;
         } finally {
           f.done();
@@ -402,6 +510,32 @@ function ImageAnim({ src, loop = 0, className = "", style, onEnd, onReady, onErr
  * is fully drawn), then holds there; when `still` turns off it plays on. Used for seat frames of people who
  * aren't speaking, so a full room doesn't run 8-10 big animations at once.
  */
+/**
+ * iPhone: small looping decorations (VIP frames, badges, chat bubbles, small tiles) show as a still picture taken
+ * from the animation itself, then the animation is freed. Playing, one VIP frame holds 40-60 MB even shrunk; a still
+ * picture about 0.1 MB, so a full room of VIP seats no longer makes Safari close the page ("A problem repeatedly
+ * occurred"). Big moments (gift and entry effects) still play. One picture per file and size, kept for the visit.
+ */
+const stills = new Map<string, string>();
+function keepStill(key: string, url: string) {
+  stills.set(key, url);
+  if (stills.size > 300) {
+    const first = stills.keys().next().value as string;
+    URL.revokeObjectURL(stills.get(first)!);
+    stills.delete(first);
+  }
+}
+function stillOnly(px: number, loop: number, fill?: SvgaFill) {
+  return isIos() && px > 0 && px <= 320 && loop === 0 && !fill;
+}
+/** Drops a parsed file from memory now if nothing else is showing it (after its still picture was taken). */
+function forget(key: string) {
+  const p = cache.get(key);
+  if (!p || (users.get(key) ?? 0) > 0) return;
+  cache.delete(key);
+  closeVideo(p);
+}
+
 function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onError, observe = true, fill, still = false }: { src: string; loop?: number; className?: string; style?: CSSProperties; onEnd?: () => void; onReady?: () => void; onError?: () => void; observe?: boolean; fill?: SvgaFill; still?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
@@ -411,6 +545,7 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
   readyRef.current = onReady;
   const errorRef = useRef(onError);
   errorRef.current = onError;
+  const [stillUrl, setStillUrl] = useState<string | null>(null);
   const stillRef = useRef(still);
   stillRef.current = still;
   const playerRef = useRef<import("svga").Player | null>(null);
@@ -431,7 +566,34 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
     let cancelled = false;
     let stopWatch = () => {};
     const canvasEl = ref.current;
-    acquire(src);
+    // Shown small (seat frames, badges, Bag tiles): keep its pictures small too (light page only, see keepSize)
+    const px = canvasEl ? keepSize(Math.max(canvasEl.clientWidth, canvasEl.clientHeight, canvasEl.parentElement?.clientWidth ?? 0)) : 0;
+    // The same key the cache uses (load), so a shrunk copy is freed when its last animation goes
+    const useKey = px ? `${fileKey(src)}@${px}` : src;
+    const snap = stillOnly(px, loop, fill);
+    if (snap && stills.has(useKey)) {
+      setStillUrl(stills.get(useKey)!);
+      return;
+    }
+    setStillUrl(null);
+    acquire(useKey);
+    let freed = false;
+    function freeAll() {
+      if (freed) return;
+      freed = true;
+      stopWatch();
+      playerRef.current = null;
+      heldRef.current = false;
+      const ofs = (player as unknown as { ofsCanvas?: HTMLCanvasElement | OffscreenCanvas } | null)?.ofsCanvas;
+      player?.destroy();
+      // Free the pixels now: the canvas on the page and the player's own drawing surface
+      freeCanvas(canvasEl);
+      freeCanvas(ofs);
+      release(useKey);
+      // iPhone: a gift or entry that played once is freed when it ends (the next one unpacks it again from the phone's
+      // copy), so a run of big gifts never piles up in memory
+      if (snap || (isIos() && loop > 0)) forget(fileKey(useKey));
+    }
     // Cards far below the screen (a long Bag or Shop) wait until they come near it, so the ones you see load first
     const near = (): Promise<void> =>
       !observe || typeof IntersectionObserver === "undefined" || !canvasEl
@@ -459,13 +621,29 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
       try {
         await near();
         if (cancelled) return;
-        const [{ Player }, parsed] = await Promise.all([import("svga"), load(src)]);
+        const [{ Player }, parsed] = await Promise.all([import("svga"), load(src, px)]);
         const video = fill ? await filled(parsed, fill) : parsed;
         if (cancelled || !ref.current) return;
         player = new Player({ container: ref.current, loop, isUseIntersectionObserver: observe });
         player.onEnd = () => endRef.current?.();
         const pl = player;
+        let snapped = false;
         pl.onProcess = () => {
+          if (snap && !snapped && (pl as unknown as { isBeIntersection?: boolean }).isBeIntersection !== false && pl.currentFrame >= Math.floor(pl.totalFrames / 2)) {
+            snapped = true;
+            pl.pause();
+            const c = ref.current;
+            if (!c) return;
+            c.toBlob((blob) => {
+              if (!blob || cancelled) return;
+              const url = URL.createObjectURL(blob);
+              keepStill(useKey, url);
+              setStillUrl(url);
+              // The still picture is up: free the animation now, not when this leaves the screen
+              freeAll();
+            }, "image/png");
+            return;
+          }
           // Hold only on a frame that was really drawn (off screen the player skips drawing, and the canvas would stay empty)
           const drawn = (pl as unknown as { isBeIntersection?: boolean }).isBeIntersection !== false;
           if (stillRef.current && !heldRef.current && drawn && pl.currentFrame >= Math.floor(pl.totalFrames / 2)) {
@@ -502,19 +680,13 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
     })();
     return () => {
       cancelled = true;
-      stopWatch();
-      playerRef.current = null;
-      heldRef.current = false;
-      const ofs = (player as unknown as { ofsCanvas?: HTMLCanvasElement | OffscreenCanvas } | null)?.ofsCanvas;
-      player?.destroy();
-      // Free the pixels now: the canvas on the page and the player's own drawing surface
-      freeCanvas(canvasEl);
-      freeCanvas(ofs);
-      release(src);
+      freeAll();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, loop, observe, fill?.photo, fill?.name, fill?.slot]);
 
   if (failed) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  if (stillUrl) return <img src={stillUrl} className={className} style={style} alt="" aria-hidden draggable={false} />;
   return <canvas ref={ref} className={className} style={style} aria-hidden />;
 }
