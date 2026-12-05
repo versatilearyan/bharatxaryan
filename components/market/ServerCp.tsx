@@ -668,6 +668,8 @@ export function CpProposalPrompt() {
       [toast],
     ),
   );
+  // Hooks first, every render: an early return before this made React crash ("Rendered more hooks") when a proposal arrived
+  useBackClose(Boolean(p) && !yay, () => setP(null));
   if (!session || (!p && !yay)) return null;
   const answer = (yes: boolean) => {
     if (!p) return;
@@ -683,7 +685,6 @@ export function CpProposalPrompt() {
       })
       .finally(() => setBusy(false));
   };
-  useBackClose(Boolean(p) && !yay, () => setP(null));
   return (
     <AnimatePresence>
       {yay ? (

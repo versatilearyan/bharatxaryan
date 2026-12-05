@@ -256,8 +256,9 @@ function ActiveNow() {
     const gone = people.some((p) => presence[p.userId] && presence[p.userId].online === false);
     if (gone) setPeople((list) => (list ?? []).filter((p) => presence[p.userId]?.online !== false));
   }, [presence, people]);
-  if (!people || people.length === 0) return null;
+  // Hooks before the early return: called after it, React crashed when the first friend came online
   const goToRoom = useGoToRoom();
+  if (!people || people.length === 0) return null;
   const join = (p: ActivePerson) => {
     if (p.room) void goToRoom(p.room.roomId);
   };
