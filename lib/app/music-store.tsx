@@ -40,6 +40,9 @@ function needsCors(song?: Song) {
   }
 }
 
+/** Identifies a song in the room's now-playing messages (they carry no sender or id). */
+const songKey = (title: string, artist: string) => JSON.stringify([title, artist]);
+
 function useMusicState() {
   const { activeRoomId, toast, signedIn } = useApp();
   const [favourites, setFavourites] = useState<string[]>([]);
@@ -140,12 +143,33 @@ function useMusicState() {
   /** The song that could not be sent into the call (the host of the file refused the request), so it plays only here. */
   const [onlyHere, setOnlyHere] = useState<string | null>(null);
 
+  /* ---- One song at a time in a room (owner, 2026-12-07): someone else's song on air blocks starting yours, and a
+   * song someone else starts stops yours. The music topic carries no sender, so the songs I announced lately tell
+   * mine from theirs. ---- */
+  /** The song (id) my audio actually started; only then is it announced to the room. */
+  const [startedId, setStartedId] = useState<string | null>(null);
+  const currentIdRef = useRef<string | undefined>(undefined);
+  currentIdRef.current = current?.id;
+  const nowPlayingRef = useRef<RoomNowPlaying | null>(null);
+  const sentByMe = useRef<string[]>([]);
+  const othersOnAir = useCallback(() => {
+    const np = nowPlayingRef.current;
+    return !!np && np.playing && !sentByMe.current.includes(songKey(np.title, np.artist));
+  }, []);
+  const onAirWarning = useCallback(() => {
+    const np = nowPlayingRef.current;
+    toast(`🎵 "${np?.title ?? "A song"}" abhi chal raha hai. Uske khatam hone ke baad apna gaana chalao.`, "error");
+  }, [toast]);
+
   useEffect(() => {
     const a = new Audio();
     audio.current = a;
     a.ontimeupdate = () => setPos(a.currentTime);
     a.onpause = () => setPlaying(false);
-    a.onplay = () => setPlaying(true);
+    a.onplay = () => {
+      setPlaying(true);
+      setStartedId(currentIdRef.current ?? null);
+    };
     return () => {
       a.pause();
       audio.current = null;
@@ -187,10 +211,17 @@ function useMusicState() {
       }
     };
     setOnlyHere(null);
+    setStartedId(null);
     a.src = src;
     setPos(0);
+    // Someone else's song is on air: yours waits (loaded, not playing) until theirs ends
+    if (othersOnAir()) {
+      setPlaying(false);
+      onAirWarning();
+      return;
+    }
     a.play().catch(() => setPlaying(false));
-  }, [src, cors, currentId, toast]);
+  }, [src, cors, currentId, toast, othersOnAir, onAirWarning]);
 
   const next = useCallback(() => {
     setIndex((i) => (queue.length ? (i + 1) % queue.length : 0));
@@ -232,16 +263,22 @@ function useMusicState() {
     },
     [queue.length],
   );
-  const playAt = useCallback((at: number) => {
-    setIndex(at);
-    audio.current?.play().catch(() => {});
-  }, []);
+  const playAt = useCallback(
+    (at: number) => {
+      setIndex(at);
+      if (othersOnAir()) return onAirWarning();
+      audio.current?.play().catch(() => {});
+    },
+    [othersOnAir, onAirWarning],
+  );
   const toggle = useCallback(() => {
     const a = audio.current;
     if (!a || !src) return;
-    if (a.paused) a.play().catch(() => {});
-    else a.pause();
-  }, [src]);
+    if (a.paused) {
+      if (othersOnAir()) return onAirWarning();
+      a.play().catch(() => {});
+    } else a.pause();
+  }, [src, othersOnAir, onAirWarning]);
   const seek = useCallback((t: number) => {
     if (audio.current) audio.current.currentTime = t;
   }, []);
@@ -262,14 +299,28 @@ function useMusicState() {
   // Server rooms (chess etc.) use a string app id like "srv-1503", not a real backend voice-room id —
   // the backend's now-playing endpoints only know the latter, so this whole sync is skipped for them.
   const syncRoomId = activeRoomId && /^\d+$/.test(activeRoomId) ? activeRoomId : null;
-  const [roomNowPlaying, setRoomNowPlaying] = useState<RoomNowPlaying | null>(null);
+  const [roomNowPlaying, setRoomNowPlayingState] = useState<RoomNowPlaying | null>(null);
+  const setRoomNowPlaying = useCallback((np: RoomNowPlaying | null) => {
+    nowPlayingRef.current = np;
+    setRoomNowPlayingState(np);
+  }, []);
   useEffect(() => {
     setRoomNowPlaying(null);
     if (!syncRoomId) return;
     let live = true;
     musicApi.nowPlaying(syncRoomId).then((np) => live && setRoomNowPlaying(np)).catch(() => undefined);
     return subscribe(roomMusicTopic(syncRoomId), (body) => {
-      if (live) setRoomNowPlaying(body as RoomNowPlaying | null);
+      if (!live) return;
+      setRoomNowPlaying(body as RoomNowPlaying | null);
+      // Someone else started a song while mine was on (both pressed play together, or an app without this
+      // check): mine stops, theirs stays the room's song (nothing is announced for mine stopping)
+      const a = audio.current;
+      if (a && !a.paused && othersOnAir()) {
+        hadCurrent.current = false;
+        setStartedId(null);
+        a.pause();
+        toast(`🎵 "${(body as RoomNowPlaying).title}" chal raha hai, isliye aapka gaana rok diya.`, "error");
+      }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [syncRoomId]);
@@ -279,14 +330,17 @@ function useMusicState() {
   const hadCurrent = useRef(false);
   useEffect(() => {
     if (!syncRoomId) return;
-    if (current) {
+    // Announced only once my audio really started (a song waiting behind someone else's isn't announced)
+    if (current && startedId === current.id) {
       hadCurrent.current = true;
+      const k = songKey(current.title, current.artist);
+      sentByMe.current = [k, ...sentByMe.current.filter((x) => x !== k)].slice(0, 5);
       publish(roomMusicSend(syncRoomId), { title: current.title, artist: current.artist, playing });
-    } else if (hadCurrent.current) {
+    } else if (!current && hadCurrent.current) {
       hadCurrent.current = false;
       publish(roomMusicSend(syncRoomId), null);
     }
-  }, [syncRoomId, current?.title, current?.artist, playing]);
+  }, [syncRoomId, current?.id, current?.title, current?.artist, playing, startedId]);
 
   return {
     library, songById, mine, loaded, refreshSongs, upload, removeSong, favourites, toggleFavourite,
