@@ -338,6 +338,22 @@ export function mediaKind(src: string): "svga" | "mp4" | "image" {
  */
 export type SvgaFill = { photo?: string; name?: string; slot?: string; onMissing?: () => void };
 
+/**
+ * A couple's pictures for a file with the two slots "avatar_left" (the sender) and "avatar_right" (the partner),
+ * like the CP castle gift. Files without both slots play as they are. It's read when the animation starts.
+ */
+export type SvgaCouple = () => { left: { photo?: string; name?: string }; right: { photo?: string; name?: string } };
+const COUPLE_KEYS = ["avatar_left", "avatar_right"] as const;
+
+async function filledCouple(video: Video, couple: SvgaCouple): Promise<Video> {
+  const images = video.images ?? {};
+  if (!COUPLE_KEYS.every((k) => k in images)) return video;
+  const { left, right } = couple();
+  // Square pictures: the file's own heart frame is drawn over them
+  const [l, r] = await Promise.all([left, right].map((p) => avatarCanvas(p.photo, p.name, false)));
+  return { ...video, replaceElements: { ...video.replaceElements, [COUPLE_KEYS[0]]: l, [COUPLE_KEYS[1]]: r } } as Video;
+}
+
 const AVATAR_KEY = /(avatar|head|photo|portrait|touxiang|tou_?xiang|user_?(img|pic|icon|head)|^img_?avatar|^pic_?user)/i;
 const NAME_KEY = /(nick|user_?name|^name|_name$|^text_?name)/i;
 
@@ -352,7 +368,7 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 }
 
 /** A round picture (or the first letter of the name when there's no picture), drawn square for the slot. */
-async function avatarCanvas(photo: string | undefined, name: string | undefined): Promise<HTMLCanvasElement> {
+async function avatarCanvas(photo: string | undefined, name: string | undefined, round = true): Promise<HTMLCanvasElement> {
   const size = 256;
   const c = document.createElement("canvas");
   c.width = size;
@@ -361,7 +377,8 @@ async function avatarCanvas(photo: string | undefined, name: string | undefined)
   if (!ctx) return c;
   ctx.save();
   ctx.beginPath();
-  ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+  if (round) ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+  else ctx.rect(0, 0, size, size);
   ctx.clip();
   const img = photo ? await loadImage(photo) : null;
   if (img) {
@@ -418,7 +435,7 @@ async function filled(video: Video, fill: SvgaFill): Promise<Video> {
   return { ...video, replaceElements: { ...video.replaceElements, ...replace } } as Video;
 }
 
-export function SvgaAnim(props: { src: string; loop?: number; className?: string; style?: CSSProperties; onEnd?: () => void; onReady?: () => void; onError?: () => void; observe?: boolean; fill?: SvgaFill; still?: boolean }) {
+export function SvgaAnim(props: { src: string; loop?: number; className?: string; style?: CSSProperties; onEnd?: () => void; onReady?: () => void; onError?: () => void; observe?: boolean; fill?: SvgaFill; couple?: SvgaCouple; still?: boolean }) {
   const kind = mediaKind(props.src);
   if (kind === "mp4") return <Mp4Anim {...props} />;
   if (kind === "image") return <ImageAnim {...props} />;
@@ -536,7 +553,7 @@ function forget(key: string) {
   closeVideo(p);
 }
 
-function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onError, observe = true, fill, still = false }: { src: string; loop?: number; className?: string; style?: CSSProperties; onEnd?: () => void; onReady?: () => void; onError?: () => void; observe?: boolean; fill?: SvgaFill; still?: boolean }) {
+function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onError, observe = true, fill, couple, still = false }: { src: string; loop?: number; className?: string; style?: CSSProperties; onEnd?: () => void; onReady?: () => void; onError?: () => void; observe?: boolean; fill?: SvgaFill; couple?: SvgaCouple; still?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const endRef = useRef(onEnd);
@@ -546,6 +563,8 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
   const errorRef = useRef(onError);
   errorRef.current = onError;
   const [stillUrl, setStillUrl] = useState<string | null>(null);
+  const coupleRef = useRef(couple);
+  coupleRef.current = couple;
   const stillRef = useRef(still);
   stillRef.current = still;
   const playerRef = useRef<import("svga").Player | null>(null);
@@ -622,7 +641,7 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
         await near();
         if (cancelled) return;
         const [{ Player }, parsed] = await Promise.all([import("svga"), load(src, px)]);
-        const video = fill ? await filled(parsed, fill) : parsed;
+        const video = fill ? await filled(parsed, fill) : coupleRef.current ? await filledCouple(parsed, coupleRef.current) : parsed;
         if (cancelled || !ref.current) return;
         player = new Player({ container: ref.current, loop, isUseIntersectionObserver: observe });
         player.onEnd = () => endRef.current?.();

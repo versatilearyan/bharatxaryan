@@ -201,7 +201,7 @@ function TagCard({ tag, viewer }: { tag: Tag; viewer: string }) {
       sendDirectGift(otherOfMine.slice(9), id, 1, "TAG")
         .then(() => {
           addIntimacy(ME_ID, otherOfMine, g.cost);
-          playGift({ giftId: id, fromName: profile.name, toName: person(otherOfMine).name, count: 1 });
+          playGift({ giftId: id, fromId: ME_ID, toId: otherOfMine, fromName: profile.name, toName: person(otherOfMine).name, count: 1 });
         })
         .catch((e) => toast(e instanceof Error && e.message ? e.message : "Couldn't send the gift.", "error"))
         .finally(() => setSending(false));
@@ -215,7 +215,7 @@ function TagCard({ tag, viewer }: { tag: Tag; viewer: string }) {
     addIntimacy(ME_ID, otherOfMine, g.cost);
     addCharm(otherOfMine, g.cost);
     trackReceived(otherOfMine, id, 1);
-    playGift({ giftId: id, fromName: profile.name, toName: person(otherOfMine).name, count: 1 });
+    playGift({ giftId: id, fromId: ME_ID, toId: otherOfMine, fromName: profile.name, toName: person(otherOfMine).name, count: 1 });
   };
 
   return (

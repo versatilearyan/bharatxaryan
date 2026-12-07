@@ -850,7 +850,7 @@ export function ProfileGiftSheet({ open, onClose, toId }: { open: boolean; onClo
     addCharm(toId, g.cost);
     addIntimacy(ME_ID, toId, g.cost);
     trackReceived(toId, sel, 1);
-    playGift({ giftId: sel, fromName: profile.name, toName: person(toId).name, count: 1 });
+    playGift({ giftId: sel, fromId: ME_ID, toId, fromName: profile.name, toName: person(toId).name, count: 1 });
     onClose();
   };
   return (

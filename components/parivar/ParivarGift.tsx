@@ -10,8 +10,8 @@ import { parivarApi, type ParivarProfile } from "@/lib/api/parivar";
 import { giftsOnSale } from "@/lib/app/data";
 import { WELCOME_GIFT_ID } from "@/lib/app/newbie";
 import { useGiftsVersion } from "@/lib/app/rewards-store";
-import { useServerRooms } from "@/lib/app/server-rooms";
-import { useApp } from "@/lib/app/store";
+import { SERVER_USER_PREFIX, useServerRooms } from "@/lib/app/server-rooms";
+import { ME_ID, useApp } from "@/lib/app/store";
 
 const n = (v: number) => v.toLocaleString("en-IN");
 const COUNTS = [1, 5, 10];
@@ -60,7 +60,7 @@ export function ParivarGiftSheet({ p, open, onClose, toId, onSent }: { p: Pariva
         return;
       }
       const r = await sendDirectGift(receiver!.userId, gift.id, count, "PARIVAR");
-      playGift({ giftId: gift.id, fromName: "You", toName: receiver!.name, count, combo: 1, charm: r.charm, earned: r.earned });
+      playGift({ giftId: gift.id, fromId: ME_ID, toId: receiver!.userId === myId ? ME_ID : `${SERVER_USER_PREFIX}${receiver!.userId}`, fromName: "You", toName: receiver!.name, count, combo: 1, charm: r.charm, earned: r.earned });
       // Combo: tap within a few seconds to send the same gift to the same member again (×2, ×3, ...)
       const target = receiver!;
       const g = gift;
@@ -68,7 +68,7 @@ export function ParivarGiftSheet({ p, open, onClose, toId, onSent }: { p: Pariva
       const comboSend = (n: number) => () => {
         void sendDirectGift(target.userId, g.id, qty, "PARIVAR")
           .then((x) => {
-            playGift({ giftId: g.id, fromName: "You", toName: target.name, count: qty, combo: n, charm: x.charm, earned: x.earned });
+            playGift({ giftId: g.id, fromId: ME_ID, toId: target.userId === myId ? ME_ID : `${SERVER_USER_PREFIX}${target.userId}`, fromName: "You", toName: target.name, count: qty, combo: n, charm: x.charm, earned: x.earned });
             void refreshCoins();
             onSent?.();
           })

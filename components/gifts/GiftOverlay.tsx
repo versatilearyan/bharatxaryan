@@ -9,6 +9,8 @@ import { Coin } from "@/components/ui/kit";
 import { COMBO_MS, useApp, type GiftCombo, type GiftFx } from "@/lib/app/store";
 import { MotionOn } from "@/components/ui/MotionOn";
 import { isLite } from "@/lib/app/graphics";
+import { usePeople } from "@/lib/app/people";
+import { CoupleHearts, COUPLE_HOLD_MS, isCoupleVideo } from "@/components/gifts/CoupleHearts";
 import { prefetch } from "@/lib/app/svga-store";
 
 /**
@@ -320,6 +322,15 @@ function Legendary({ fx }: { fx: GiftFx }) {
   );
 }
 
+/** The sender (left) and the receiver (right) of a gift, with their pictures. */
+function useCouple(fx: GiftFx) {
+  const person = usePeople();
+  return {
+    left: { name: fx.fromName, photo: fx.fromId ? person(fx.fromId).photo : undefined },
+    right: { name: fx.toName, photo: fx.toId ? person(fx.toId).photo : undefined },
+  };
+}
+
 /**
  * Video gifts (Princess Flower) play their own full-screen animation inside the app
  * frame. Sound is on when the browser allows it (sending is a tap, so it usually
@@ -330,6 +341,11 @@ function VideoGift({ fx, onDone }: { fx: GiftFx; onDone: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const reduce = useReducedMotion();
   const [muted, setMuted] = useState(false);
+  // The CP castle video has two empty hearts: both people's pictures are drawn in them
+  const [couple, setCouple] = useState(false);
+  const couplePeople = useCouple(fx);
+  const holdTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(holdTimer.current), []);
 
   // Gone from the screen: free the video's memory at once (iPhone Safari keeps it otherwise)
   const srcNow = g.video?.src ?? "";
@@ -381,11 +397,18 @@ function VideoGift({ fx, onDone }: { fx: GiftFx; onDone: () => void }) {
           playsInline
           preload="auto"
           muted={muted}
-          onEnded={onDone}
+          onLoadedMetadata={(e) => setCouple(isCoupleVideo(e.currentTarget))}
+          // The couple's pictures stay a moment longer on the last frame
+          onEnded={(e) => {
+            if (!isCoupleVideo(e.currentTarget)) return onDone();
+            window.clearTimeout(holdTimer.current);
+            holdTimer.current = window.setTimeout(onDone, COUPLE_HOLD_MS);
+          }}
           className="h-full w-full object-cover"
           style={{ maskImage: mask, WebkitMaskImage: mask }}
           aria-label={`${g.name} gift animation`}
         />
+        {couple ? <CoupleHearts video={ref} {...couplePeople} /> : null}
       </motion.div>
       {/* No banner here: the gift news ribbon (GiftBanner) announces big gifts */}
       <ComboTag fx={fx} />
@@ -409,6 +432,7 @@ function SvgaGift({ fx, onDone }: { fx: GiftFx; onDone: () => void }) {
   const svga = g.svga!;
   const reduce = useReducedMotion();
   const [state, setState] = useState<"loading" | "playing" | "failed">("loading");
+  const couplePeople = useCouple(fx);
   const sound = useRef<HTMLAudioElement | null>(null);
   const still = reduce || state === "failed";
 
@@ -448,7 +472,7 @@ function SvgaGift({ fx, onDone }: { fx: GiftFx; onDone: () => void }) {
         </motion.div>
       ) : (
         <>
-          <SvgaAnim src={svga.src} loop={1} observe={false} onReady={started} onEnd={onDone} onError={() => setState("failed")} className="absolute inset-0 h-full w-full object-cover" />
+          <SvgaAnim src={svga.src} loop={1} observe={false} couple={() => couplePeople} onReady={started} onEnd={onDone} onError={() => setState("failed")} className="absolute inset-0 h-full w-full object-cover" />
           {state === "loading" ? <span className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 animate-spin rounded-full border-2 border-white/15 border-t-gold" aria-label="Loading gift" /> : null}
         </>
       )}

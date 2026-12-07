@@ -97,7 +97,7 @@ export type Toast = { id: number; text: string; tone: "default" | "gold" | "erro
  * receiver got, shown in the gold coin burst when the animation ends.
  */
 /** `room`: the gift was sent in a voice room, so its animation only plays while that room is open on screen. */
-export type GiftFx = { id: number; giftId: GiftId; fromName: string; toName: string; count: number; combo?: number; earned?: number; charm?: number; room?: boolean };
+export type GiftFx = { id: number; giftId: GiftId; fromName: string; toName: string; count: number; combo?: number; earned?: number; charm?: number; room?: boolean; /** Who sent it and who got it, for gifts that show both pictures (the CP castle). */ fromId?: string; toId?: string };
 
 /** The Combo button after you send a gift: tap within COMBO_MS to send the same gift again. */
 export type GiftCombo = { giftId: GiftId; n: number; key: number; send: () => boolean; /** Shown outside a room too (Parivar gifts). */ anywhere?: boolean };
