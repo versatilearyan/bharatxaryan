@@ -3,7 +3,8 @@
 import { useId } from "react";
 import { useMe } from "@/lib/app/me-store";
 import { ME_ID, useApp } from "@/lib/app/store";
-import { CHARM_BADGE_ART, charmInfo, type CharmBadgeArt, type CharmIcon, type CharmTier } from "@/lib/app/progress";
+import { charmArtFor, charmInfo, charmTiersFor, type CharmBadgeArt, type CharmIcon, type CharmTier } from "@/lib/app/progress";
+import { useCharmLadder } from "@/lib/app/charm-ladder";
 
 const PALETTE: Record<CharmIcon, { a: string; b: string; c: string; text: string; bg: string }> = {
   star: { a: "#fff4c9", b: "#f2c063", c: "#b07a1e", text: "#f2c063", bg: "rgb(242 192 99 / 0.14)" },
@@ -48,7 +49,9 @@ export function CharmIconArt({ icon, size = 16 }: { icon: CharmIcon; size?: numb
  * corner (or the badge image from CHARM_BADGE_ART when one is set).
  */
 export function CharmLevelArt({ tier, size = 20 }: { tier: CharmTier; size?: number }) {
-  const art = CHARM_BADGE_ART[tier.rank];
+  // A badge picture uploaded in Admin > Charm levels wins over the built-in art
+  if (tier.iconUrl) return <img src={tier.iconUrl} alt="" height={size} className="shrink-0 object-contain" style={{ height: size, width: "auto", maxWidth: size * 4 }} draggable={false} />;
+  const art = charmArtFor(tier.rank);
   if (art && !art.src) return <BadgeWithText art={art} height={size} text={String(tier.rank)} />;
   if (art?.src) return <img src={art.src} alt="" width={Math.round(size * art.ratio)} height={size} className="shrink-0 object-contain" style={{ width: Math.round(size * art.ratio), height: size, maxWidth: "100%" }} draggable={false} />;
   const n = Math.round(size * 0.52);
@@ -113,8 +116,8 @@ const LEVEL_TONE: Record<number, [string, string]> = {
 function CharmCountBadge({ tier, points, title, height = 30 }: { tier: CharmTier; points: number; title: string; height?: number }) {
   // Up to 6 digits as is (577667); from a million it's shortened so it fits (1.35M)
   const count = points >= 1_000_000 ? `${(points / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M` : String(points);
-  const art = CHARM_BADGE_ART[tier.rank];
-  const deep = (LEVEL_TONE[tier.rank] ?? ["#ffd36b", "#d98a14"])[1];
+  const art = tier.iconUrl ? undefined : charmArtFor(tier.rank);
+  const deep = (LEVEL_TONE[Math.min(tier.rank, 12)] ?? ["#ffd36b", "#d98a14"])[1];
   const label = `Charm ${tier.name}, ${points.toLocaleString("en-IN")} points`;
   if (!art) {
     const p = PALETTE[tier.icon];
@@ -155,24 +158,26 @@ function CharmCountBadge({ tier, points, title, height = 30 }: { tier: CharmTier
  * `points` (from the backend) wins over the demo charm when given.
  * `showCount` writes the charm count in the badge (profiles and the room profile card).
  */
-export function CharmBadge({ personId, size = "sm", showName = false, light = false, points, showCount = false }: { personId: string; size?: "sm" | "md"; showName?: boolean; light?: boolean; points?: number; showCount?: boolean }) {
+export function CharmBadge({ personId, size = "sm", showName = false, light = false, points, legacy, showCount = false }: { personId: string; size?: "sm" | "md"; showName?: boolean; light?: boolean; points?: number; /** From the server's charmLegacy: which ladder their level is on (not known: the original). */ legacy?: boolean; showCount?: boolean }) {
   const { charmOf } = useApp();
+  useCharmLadder();
   // Your own charm comes from the backend (GET /users/me/stats) once it has loaded, everywhere it shows
-  const myCharm = useMe().stats.data?.charmPoints;
+  const myStats = useMe().stats.data;
+  const myCharm = myStats?.charmPoints;
   const given = points ?? (personId === ME_ID ? myCharm : undefined);
-  const c = given !== undefined ? charmInfo(given) : charmOf(personId);
-  // Below Star 1 (1,000 charm) there's no level yet: show the Star 1 badge greyed out, with the count on profiles or 0 elsewhere
+  const onLegacy = legacy ?? (personId === ME_ID ? myStats?.charmLegacy : undefined);
+  const c = given !== undefined ? charmInfo(given, onLegacy) : charmOf(personId);
+  const first = charmTiersFor(onLegacy)[0];
   // With showCount: a bit bigger on profiles (md) than in rows like the room card (sm)
   const countH = size === "md" ? 22 : 17;
-  // Below Star 1 (1,000 charm) there's no badge: profiles and the room card show just the count, other places nothing
-  // Below Star 1 (1,000 charm) there's no badge yet: profiles and the room card show just the count
+  // Below the first level there's no badge yet: profiles and the room card show just the count
   if (!c.tier) {
     if (!showCount) return null;
     return (
       <span
         className={`${light ? "" : "lt-charm "}inline-flex shrink-0 items-center rounded-full align-middle font-extrabold leading-none ${size === "md" ? "px-2.5 py-1 text-[11.5px]" : "px-1.5 py-[3px] text-[10px]"}`}
         style={{ background: light ? "#fdf3dc" : "rgb(255 255 255 / 0.08)", color: light ? "#b07a1e" : "#f3e6cf", boxShadow: light ? undefined : "inset 0 0 0 1px rgb(255 255 255 / 0.12)" }}
-        title={`Charm · ${c.points.toLocaleString("en-IN")} points (Star 1 at 1,000)`}
+        title={`Charm · ${c.points.toLocaleString("en-IN")} points (${first?.name ?? "Star 1"} at ${(first?.min ?? 0).toLocaleString("en-IN")})`}
       >
         {c.points.toLocaleString("en-IN")} charm
       </span>

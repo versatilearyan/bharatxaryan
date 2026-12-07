@@ -93,6 +93,7 @@ export type Moment = {
     nameFont?: string;
     level?: number;
     charmPoints?: number;
+    charmLegacy?: boolean;
   };
   body?: string;
   media: MomentMedia[];
@@ -134,6 +135,7 @@ export function readMoment(v: unknown): Moment | null {
       nameFont: str(a.nameFont),
       level: typeof a.level === "number" ? a.level : undefined,
       charmPoints: typeof a.charmPoints === "number" ? a.charmPoints : undefined,
+      charmLegacy: typeof a.charmLegacy === "boolean" ? a.charmLegacy : undefined,
     },
     body: str(o.body),
     media: arr(o.media).flatMap((m) => {

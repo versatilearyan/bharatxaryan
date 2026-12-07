@@ -176,7 +176,7 @@ function RoomProfileCard({ s, onGift }: { s: RoomSession; onGift: (id: string) =
                     <LevelPill level={p.level} gender={p.gender} size="sm" />
                   )}
                   {p.id.startsWith("srv-user:") ? (
-                    pub.data ? <CharmBadge personId={id} light showCount points={pub.data.charmPoints ?? 0} /> : null
+                    pub.data ? <CharmBadge personId={id} light showCount points={pub.data.charmPoints ?? 0} legacy={pub.data.charmLegacy} /> : null
                   ) : (
                     <CharmBadge personId={id} light showCount />
                   )}

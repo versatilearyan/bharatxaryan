@@ -75,7 +75,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 /** Banner, avatar, name, level, VIP, charm, ID and bio. */
-export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, charmPoints, backendProfile = false, banned, officialCode, internal = false, country: theirCountry, tags: theirTags }: { personId: string; topLeft?: ReactNode; topRight?: ReactNode; vipFresh?: boolean; charmPoints?: number; backendProfile?: boolean; banned?: { until?: string } | null; officialCode?: string; /** A staff internal ID: no level, no charm. */ internal?: boolean; /** Their country (ISO code) and tags, from their profile. */ country?: string; tags?: string[] }) {
+export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, charmPoints, charmLegacy, backendProfile = false, banned, officialCode, internal = false, country: theirCountry, tags: theirTags }: { personId: string; topLeft?: ReactNode; topRight?: ReactNode; vipFresh?: boolean; charmPoints?: number; /** Their server charmLegacy (which ladder their level is on). */ charmLegacy?: boolean; backendProfile?: boolean; banned?: { until?: string } | null; officialCode?: string; /** A staff internal ID: no level, no charm. */ internal?: boolean; /** Their country (ISO code) and tags, from their profile. */ country?: string; tags?: string[] }) {
   const { profile, toast, push, session } = useApp();
   const person = usePeople();
   const p = person(personId);
@@ -86,6 +86,7 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
   const [charmOpen, setCharmOpen] = useState(false);
   const meData = useMe();
   const myCharm = meData.stats.data?.charmPoints;
+  const legacy = backendProfile ? charmLegacy : personId === ME_ID ? meData.stats.data?.charmLegacy : undefined;
   const closeZoom = useCallback(() => setZoom(false), []);
   const mine = personId === ME_ID;
   const meNewbie = useNewbieMe();
@@ -180,7 +181,7 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
           {!officialCode && !internal && (!backendProfile || charmPoints !== undefined) ? (
             // Tap the charm badge to see the charm card (points, progress and every level)
             <button type="button" onClick={() => setCharmOpen(true)} aria-label="See charm details" className="rounded-full active:scale-95">
-              <CharmBadge personId={personId} size="md" showCount points={backendProfile ? charmPoints : undefined} />
+              <CharmBadge personId={personId} size="md" showCount points={backendProfile ? charmPoints : undefined} legacy={legacy} />
             </button>
           ) : null}
           {country ? (
@@ -208,7 +209,7 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
         <p className={`mt-2.5 text-[13.5px] leading-relaxed ${p.bio ? "text-cream/85" : "text-muted"}`}>{p.bio || (mine ? "Add a bio so people know what you're about." : "No bio yet.")}</p>
         <BottomSheet open={charmOpen} onClose={() => setCharmOpen(false)} title="Charm">
           <div className="pb-5">
-            <CharmCard personId={personId} points={backendProfile ? charmPoints : mine ? myCharm : undefined} />
+            <CharmCard personId={personId} points={backendProfile ? charmPoints : mine ? myCharm : undefined} legacy={legacy} />
           </div>
         </BottomSheet>
       </div>
@@ -777,6 +778,7 @@ export function UserProfileScreen({ personId }: { personId: string }) {
           personId={personId}
           vipFresh={!pub.isBackendUser || pub.loadedFor === personId}
           charmPoints={pub.data?.charmPoints}
+          charmLegacy={pub.data?.charmLegacy}
           backendProfile={pub.isBackendUser}
           banned={pub.data?.banned ? { until: pub.data.bannedUntil } : null}
           officialCode={pub.data?.officialCode}

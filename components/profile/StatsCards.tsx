@@ -5,7 +5,8 @@ import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { CharmIconArt, CharmLevelArt } from "@/components/ui/CharmBadge";
 import { formatPoints } from "@/lib/app/levels";
-import { CHARM_TIERS, EXP_SOURCES, charmInfo, expToNext, isDoubleCharmDay, type ExpSource } from "@/lib/app/progress";
+import { useCharmLadder } from "@/lib/app/charm-ladder";
+import { EXP_SOURCES, charmTiersFor, charmInfo, expToNext, isDoubleCharmDay, type ExpSource } from "@/lib/app/progress";
 import { useApp } from "@/lib/app/store";
 
 /** Your Active Level: EXP bar and what each source gave you today. */
@@ -63,10 +64,12 @@ export function ActiveLevelCard() {
 }
 
 /** Charm: points from gifts received and the Star / Diamond / Crown ladder. */
-export function CharmCard({ personId = "me", points }: { personId?: string; points?: number }) {
+export function CharmCard({ personId = "me", points, legacy }: { personId?: string; points?: number; /** The server's charmLegacy (not known: the original ladder). */ legacy?: boolean }) {
   const { charmOf } = useApp();
+  useCharmLadder();
   // The server's own number when we have it, else this device's estimate
-  const charm = points !== undefined ? charmInfo(points) : charmOf(personId);
+  const charm = points !== undefined ? charmInfo(points, legacy) : charmOf(personId);
+  const tiers = charmTiersFor(points !== undefined ? legacy : undefined);
   const doubleDay = isDoubleCharmDay();
   return (
     <>
@@ -89,7 +92,7 @@ export function CharmCard({ personId = "me", points }: { personId?: string; poin
           {doubleDay ? " (2.5 coins today)" : ""}.
         </p>
         <div className="mt-3 grid grid-cols-6 gap-1">
-          {CHARM_TIERS.map((t) => {
+          {tiers.map((t) => {
             const on = charm.points >= t.min;
             return (
               <div key={t.name} className={`flex flex-col items-center rounded-lg py-1.5 ${on ? "bg-white/[0.08]" : "opacity-40"}`} title={`${t.name}: ${t.min.toLocaleString("en-IN")} points`}>

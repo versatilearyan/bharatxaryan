@@ -57,7 +57,7 @@ export function MomentAuthor({ a, size = 42, sub }: { a: Moment["author"]; size?
         </span>
         <span className="mt-0.5 flex items-center gap-1">
           {a.level ? <LevelPill level={a.level} size="sm" /> : null}
-          {a.charmPoints !== undefined ? <CharmBadge personId={`srv-user:${a.userId}`} points={a.charmPoints} /> : null}
+          {a.charmPoints !== undefined ? <CharmBadge personId={`srv-user:${a.userId}`} points={a.charmPoints} legacy={a.charmLegacy} /> : null}
           {sub}
         </span>
       </span>

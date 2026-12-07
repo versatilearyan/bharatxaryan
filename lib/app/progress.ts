@@ -14,7 +14,16 @@ import type { Person } from "./types";
 /* ---------------- Charm ---------------- */
 
 export type CharmIcon = "star" | "diamond" | "crown";
-export const CHARM_TIERS = [
+/** A charm level. `iconUrl`: a badge picture uploaded in the admin panel (drawn instead of the built-in art). */
+export type CharmTier = { name: string; icon: CharmIcon; rank: number; min: number; iconUrl?: string };
+/** The icon family of a level: Star 1–3, Diamond 4–6, Crown 7 and up. */
+export const charmIconFor = (rank: number): CharmIcon => (rank <= 3 ? "star" : rank <= 6 ? "diamond" : "crown");
+
+/**
+ * The original ladder. Everyone who joined before the admin ladder started (the server says charmLegacy: true)
+ * keeps it for good, so their level never changes. Also used whenever it isn't known which ladder someone has.
+ */
+export const LEGACY_CHARM_TIERS: readonly CharmTier[] = [
   { name: "Star 1", icon: "star", rank: 1, min: 1_000 },
   { name: "Star 2", icon: "star", rank: 2, min: 4_000 },
   { name: "Star 3", icon: "star", rank: 3, min: 12_000 },
@@ -27,8 +36,27 @@ export const CHARM_TIERS = [
   { name: "Crown 10", icon: "crown", rank: 10, min: 2_000_000 },
   { name: "Crown 11", icon: "crown", rank: 11, min: 3_500_000 },
   { name: "Crown 12", icon: "crown", rank: 12, min: 6_000_000 },
-] as const satisfies readonly { name: string; icon: CharmIcon; rank: number; min: number }[];
-export type CharmTier = (typeof CHARM_TIERS)[number];
+];
+
+/**
+ * The ladder for people who joined after it started (charmLegacy: false). Set in the admin panel (Admin > Charm
+ * levels) and read from GET /api/v1/charm-levels (lib/app/charm-ladder.ts), which replaces these in place; until
+ * then the server's starting ladder.
+ */
+export const CHARM_TIERS: CharmTier[] = [
+  { name: "Star 1", icon: "star", rank: 1, min: 10_000 },
+  { name: "Star 2", icon: "star", rank: 2, min: 40_000 },
+  { name: "Star 3", icon: "star", rank: 3, min: 120_000 },
+  { name: "Diamond 4", icon: "diamond", rank: 4, min: 300_000 },
+  { name: "Diamond 5", icon: "diamond", rank: 5, min: 800_000 },
+  { name: "Diamond 6", icon: "diamond", rank: 6, min: 1_600_000 },
+  { name: "Crown 7", icon: "crown", rank: 7, min: 3_000_000 },
+  { name: "Crown 8", icon: "crown", rank: 8, min: 5_000_000 },
+  { name: "Crown 9", icon: "crown", rank: 9, min: 10_000_000 },
+  { name: "Crown 10", icon: "crown", rank: 10, min: 20_000_000 },
+  { name: "Crown 11", icon: "crown", rank: 11, min: 35_000_000 },
+  { name: "Crown 12", icon: "crown", rank: 12, min: 60_000_000 },
+];
 
 /**
  * Artwork for each charm level badge (1–12), in public/charm/. `blank` is the
@@ -55,6 +83,9 @@ export const CHARM_BADGE_ART: Partial<Record<number, CharmBadgeArt>> = {
   12: { blank: "/charm/12-blank.png", ratio: 240 / 90 },
 };
 
+/** The built-in badge art for a level: levels added past 12 use Crown 12's art with their own number. */
+export const charmArtFor = (rank: number): CharmBadgeArt | undefined => (rank > 12 ? CHARM_BADGE_ART[12] && { ...CHARM_BADGE_ART[12]!, src: undefined } : CHARM_BADGE_ART[rank]);
+
 /** Saturdays and Sundays are Double Charm Days. */
 export const isDoubleCharmDay = (d: Date = new Date()) => d.getDay() === 0 || d.getDay() === 6;
 export const CHARM_COINS_PER_POINT = 5;
@@ -66,10 +97,14 @@ export const charmFromCoins = (coins: number, d: Date = new Date()) => coins / (
 export const GIFT_EARN_SHARE = 0.3;
 export const giftEarnings = (coins: number) => Math.floor(coins * GIFT_EARN_SHARE);
 
-export function charmInfo(points: number) {
-  const idx = CHARM_TIERS.reduce((acc, t, i) => (points >= t.min ? i : acc), -1);
-  const tier: CharmTier | null = idx >= 0 ? CHARM_TIERS[idx] : null;
-  const nextTier: CharmTier | null = CHARM_TIERS[idx + 1] ?? null;
+/** The ladder someone's level is on: `legacy` (or not known) = the original one. */
+export const charmTiersFor = (legacy?: boolean): readonly CharmTier[] => (legacy === false ? CHARM_TIERS : LEGACY_CHARM_TIERS);
+
+export function charmInfo(points: number, legacy?: boolean) {
+  const tiers = charmTiersFor(legacy);
+  const idx = tiers.reduce((acc, t, i) => (points >= t.min ? i : acc), -1);
+  const tier: CharmTier | null = idx >= 0 ? tiers[idx] : null;
+  const nextTier: CharmTier | null = tiers[idx + 1] ?? null;
   const floor = tier?.min ?? 0;
   const progress = nextTier ? Math.max(0, Math.min(1, (points - floor) / (nextTier.min - floor))) : 1;
   return { points: Math.floor(points), tier, nextTier, progress };

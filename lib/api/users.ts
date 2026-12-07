@@ -116,6 +116,8 @@ export type PublicUserProfile = Partial<VipProfileFields> & {
   avatarHair?: string;
   /** Charm points and Active Level, exactly as the server has them. */
   charmPoints?: number;
+  /** Joined before the admin charm ladder started: their level uses the original ladder (false: the admin one). */
+  charmLegacy?: boolean;
   level?: number;
   /** Banned by staff; bannedUntil is set for a suspension, empty for a permanent ban. */
   banned?: boolean;
@@ -167,7 +169,7 @@ export const FAVORITE_GAMES_MAX = 4;
 export const MIN_AGE_YEARS = 18;
 
 /** GET /users/me/stats. Server-controlled: the app only displays these. */
-export type UserStats = { level: number; expPoints: number; charmPoints: number; vipPoints: number; expInLevel: number; expToNext: number };
+export type UserStats = { level: number; expPoints: number; charmPoints: number; vipPoints: number; expInLevel: number; expToNext: number; /** See PublicUserProfile.charmLegacy. */ charmLegacy?: boolean };
 
 /* ---------- Reading ---------- */
 
@@ -273,6 +275,7 @@ function readPublicProfile(r: unknown): PublicUserProfile {
     avatarUrl: httpsUrl(d.avatarUrl),
     bannerUrl: httpsUrl(d.bannerUrl),
     charmPoints: typeof d.charmPoints === "number" && Number.isFinite(d.charmPoints) ? d.charmPoints : undefined,
+    charmLegacy: typeof d.charmLegacy === "boolean" ? d.charmLegacy : undefined,
     level: typeof d.level === "number" && Number.isFinite(d.level) ? d.level : undefined,
     publicId: d.publicId == null ? undefined : String(d.publicId),
     banned: d.banned === true,
@@ -354,7 +357,7 @@ export async function updateMyProfile(payload: UpdateProfileRequest): Promise<Us
 
 export async function getMyStats(): Promise<UserStats> {
   const d = ((await api<unknown>("/api/v1/users/me/stats", { auth: true })) ?? {}) as Record<string, unknown>;
-  return { level: num(d.level), expPoints: num(d.expPoints), charmPoints: num(d.charmPoints), vipPoints: num(d.vipPoints), expInLevel: num(d.expInLevel), expToNext: num(d.expToNext) };
+  return { level: num(d.level), expPoints: num(d.expPoints), charmPoints: num(d.charmPoints), vipPoints: num(d.vipPoints), expInLevel: num(d.expInLevel), expToNext: num(d.expToNext), charmLegacy: typeof d.charmLegacy === "boolean" ? d.charmLegacy : undefined };
 }
 
 /** Backend gender → the app's ♂/♀ icon (none for Other / Prefer not to say). */
