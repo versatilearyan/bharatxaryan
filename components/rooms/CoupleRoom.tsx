@@ -17,7 +17,7 @@
  */
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Heart, Lock, Music2, Palette, RefreshCw, UserPlus, Video, X } from "lucide-react";
+import { Heart, Lock, Music2, RefreshCw, UserPlus, Video, X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cpApi, daysOf, type CpCouple } from "@/lib/api/cp";
 import { openCoupleRoom, roomErrorText, setCoupleScene } from "@/lib/api/voice-rooms";
@@ -30,7 +30,6 @@ import { useLiveCounts } from "@/lib/app/live-counts";
 import type { RoomBackground } from "@/lib/app/types";
 import { Seat } from "./RoomParts";
 import { CpLink, useCpLevelBetween } from "./RoomSocial";
-import { AddVideoModal } from "./AddVideoModal";
 import { YouTubeMark, YouTubePlayer } from "./YouTubePlayer";
 import { roomMediaApi } from "@/lib/api/room-media";
 import type { RoomSession } from "./useRoomSession";
@@ -233,7 +232,7 @@ export function CoupleBackdrop({ scene, mini = false }: { scene: CoupleScene; mi
 /* ------------------------------------------------------------------ the two seats */
 
 /** The couple's stage: two big seats (owner and partner), the bond between them, and their CP level and days. */
-export function CoupleStage({ s, scale = 1, onScene, onInvite, onYouTube }: { s: RoomSession; scale?: number; onScene: () => void; onInvite: () => void; onYouTube: () => void }) {
+export function CoupleStage({ s, scale = 1, onInvite }: { s: RoomSession; scale?: number; onInvite: () => void }) {
   const [couple, setCouple] = useState<CpCouple | null>(null);
   useEffect(() => {
     cpApi.mine().then(setCouple).catch(() => setCouple(null));
@@ -254,8 +253,6 @@ export function CoupleStage({ s, scale = 1, onScene, onInvite, onYouTube }: { s:
         push({ kind: "love-home", personId: someone });
       }
     : undefined;
-  // The partners see how long their CP Room Pass lasts, with Extend / Renew
-  const pass = useCpPass(Boolean(s.room.server));
   return (
     <div className="relative px-4 pt-2">
       <div className="flex items-center justify-center gap-2">
@@ -264,11 +261,6 @@ export function CoupleStage({ s, scale = 1, onScene, onInvite, onYouTube }: { s:
           {couple ? <span className="text-cream/80">· Lv{couple.level} · {daysOf(couple.since)} days</span> : null}
         </span>
       </div>
-      {pass?.active ? (
-        <div className="mt-2 flex justify-center">
-          <CpPassChip pass={pass} />
-        </div>
-      ) : null}
       <div className="mt-5 flex items-start justify-center">
         <div className="relative z-10">
           <Seat s={s} index={0} size={size} gold />
@@ -279,17 +271,6 @@ export function CoupleStage({ s, scale = 1, onScene, onInvite, onYouTube }: { s:
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 whitespace-nowrap">
-        {/* Either partner changes the background (the server lets both); in a local room only the owner can */}
-        {s.canModerate || s.room.server ? (
-          <button type="button" onClick={onScene} className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-3 py-1.5 text-[12px] font-bold text-cream ring-1 ring-white/15 backdrop-blur-sm">
-            <Palette className="h-3.5 w-3.5" aria-hidden /> Background
-          </button>
-        ) : null}
-        {s.video ? null : (
-          <button type="button" onClick={onYouTube} className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-3 py-1.5 text-[12px] font-bold text-cream ring-1 ring-white/15 backdrop-blur-sm">
-            <YouTubeMark className="h-3 w-[18px]" /> YouTube
-          </button>
-        )}
         {s.isOwner && !partnerHere ? (
           <button type="button" onClick={onInvite} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#ff5c8a] to-[#ff8a5c] px-3 py-1.5 text-[12px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(255,92,138,0.8)]">
             <UserPlus className="h-3.5 w-3.5" aria-hidden /> Invite your partner
@@ -340,22 +321,27 @@ export function CoupleSceneSheet({ s, open, onClose }: { s: RoomSession; open: b
 /* ------------------------------------------------------------------ the couple's YouTube screen */
 
 /**
- * The couple's screen: a YouTube video to watch together, or "Music" to keep it playing as a small bar and just listen.
+ * The couple's YouTube: a video to watch together, or "Music" to keep it playing as a small bar and just listen.
  * A server room shares it through the room's YouTube mode (the room switches to it the first time; the couple keeps
  * this room's look and seats). Whoever may control the room picks, plays and pauses for both; the other follows.
  * If you can't set the room's video, what you pick plays on your phone only.
  */
-export function CoupleScreen({ s, adding, onAdd, onCloseAdd }: { s: RoomSession; adding: boolean; onAdd: () => void; onCloseAdd: () => void }) {
+export function useCoupleVideo(s: RoomSession) {
   const { toast } = useApp();
+  // What you picked, shown at once: until the room's shared copy arrives, or for good when only you can see it
   const [mine, setMine] = useState<{ id: string; title: string } | null>(null);
-  const [music, setMusic] = useState(false);
+  const [localOnly, setLocalOnly] = useState(false);
   const shared = s.video;
-  const video = shared ?? mine;
+  const video = mine ?? shared;
+  useEffect(() => {
+    if (mine && !localOnly && shared?.id === mine.id) setMine(null);
+  }, [shared?.id, mine, localOnly]);
 
   const pick = async (v: { id: string; title: string }) => {
     const id = s.room.server?.id;
     if (!s.canModerate) {
       setMine(v);
+      setLocalOnly(true);
       toast("Sirf room owner dono ke liye video laga sakta hai. Yeh sirf aapke phone pe chalega.");
       return;
     }
@@ -366,25 +352,37 @@ export function CoupleScreen({ s, adding, onAdd, onCloseAdd }: { s: RoomSession;
       setMine(null);
       return;
     }
+    // Plays here at once; the shared copy takes over as soon as the room has it
+    setMine(v);
+    setLocalOnly(false);
     try {
       // The server keeps the video only in YouTube mode; the update reaches both partners over the room's media topic
       if (s.mode !== "youtube") await roomMediaApi.setMode(id, "WATCH");
       await roomMediaApi.setVideo(id, v.id, v.title);
-      setMine(null);
     } catch (e) {
-      setMine(v);
+      setLocalOnly(true);
       toast(e instanceof Error && e.message ? `${e.message} Video sirf aapke phone pe chalega.` : "Video sabke liye nahi lag paya. Yeh sirf aapke phone pe chalega.", "error");
     }
   };
 
   const close = () => {
-    if (mine) setMine(null);
+    if (mine && localOnly) setMine(null);
     else if (shared && s.canModerate) {
+      setMine(null);
       s.setVideo(null);
       // Back to an ordinary voice room once the screen is closed
       if (s.mode === "youtube") s.setMode("voice");
     }
   };
+
+  return { video, shared, mine: localOnly ? mine : null, pick, close };
+}
+export type CoupleVideo = ReturnType<typeof useCoupleVideo>;
+
+/** The couple's screen (the player); the link picker is drawn by the room, above everything. */
+export function CoupleScreen({ s, cv, onAdd }: { s: RoomSession; cv: CoupleVideo; onAdd: () => void }) {
+  const [music, setMusic] = useState(false);
+  const { video, shared, mine, close } = cv;
 
   return (
     <>
@@ -393,7 +391,7 @@ export function CoupleScreen({ s, adding, onAdd, onCloseAdd }: { s: RoomSession;
           {/* The player stays mounted when switching to Music, so the sound doesn't stop */}
           <div className={music ? "flex items-center gap-2.5 p-2" : ""}>
             <div className={music ? "relative h-[54px] w-24 shrink-0 overflow-hidden rounded-lg" : "relative aspect-video w-full"}>
-              <YouTubePlayer videoId={video.id} onChooseAnother={onAdd} sync={shared ? s.videoSync : undefined} />
+              <YouTubePlayer videoId={video.id} onChooseAnother={onAdd} sync={shared && video.id === shared.id ? s.videoSync : undefined} />
             </div>
             {music ? (
               <div className="min-w-0 flex-1">
@@ -429,7 +427,6 @@ export function CoupleScreen({ s, adding, onAdd, onCloseAdd }: { s: RoomSession;
           {mine ? <p className="px-2.5 pb-2 text-[10.5px] text-cream/55">Sirf aapke phone pe chal raha hai</p> : null}
         </div>
       ) : null}
-      <AddVideoModal open={adding} onClose={onCloseAdd} onAdd={(v) => void pick(v)} />
     </>
   );
 }

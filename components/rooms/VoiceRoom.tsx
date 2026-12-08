@@ -5,7 +5,7 @@ import { useFitSeatScale, useSeatScale } from "./useSeatScale";
 import { RoomCover } from "@/components/rooms/RoomCover";
 import { useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Crown, Hand, Mic, MicOff, Swords, Volume2, VolumeX } from "lucide-react";
+import { Crown, Hand, Mic, MicOff, Palette, Swords, Volume2, VolumeX } from "lucide-react";
 import { CreatePkSheet, PkPanel } from "./PkParts";
 import { MusicPill, MusicSheet } from "./RoomMusic";
 import { usePkState } from "./usePk";
@@ -18,7 +18,9 @@ import { LiveVoiceBar } from "./LiveVoiceBar";
 import { BACKGROUNDS } from "./RoomSettings";
 import { NewbieSeatLayout, NewbieWelcome } from "@/components/newbie/NewbieUi";
 import type { RoomSession } from "./useRoomSession";
-import { CoupleBackdrop, CoupleSceneSheet, CoupleScreen, CoupleStage, coupleSceneOf, isCoupleRoom } from "./CoupleRoom";
+import { CoupleBackdrop, CoupleSceneSheet, CoupleScreen, CoupleStage, coupleSceneOf, isCoupleRoom, useCoupleVideo } from "./CoupleRoom";
+import { AddVideoModal } from "./AddVideoModal";
+import { YouTubeMark } from "./YouTubePlayer";
 import { giftCategories, giftCategoryKind } from "@/lib/app/data";
 import { RoomTools } from "./RoomTools";
 
@@ -27,6 +29,8 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
   // A Couple Room (made from the Love Home): its own animated scene, two big seats and the CP gifts tab first
   const couple = isCoupleRoom(s);
   const cpCategory = couple ? giftCategories().find((c) => giftCategoryKind(c) === "CP") : undefined;
+  // The couple's YouTube screen (its picker opens from the room menu)
+  const coupleVideo = useCoupleVideo(s);
   const pkOn = Boolean(usePkState()?.pk);
   const songs = useSongRequests(s.room.server?.id ?? null);
   const arena = usePkState()?.pk?.mode === "1v1";
@@ -89,9 +93,9 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
             {/* Slightly smaller seats leave more room for the chat */}
             {couple ? (
               <>
-                <CoupleStage s={s} scale={seatScale} onScene={() => setSheet("scene")} onInvite={() => setSheet("invite")} onYouTube={() => setSheet("youtube")} />
+                <CoupleStage s={s} scale={seatScale} onInvite={() => setSheet("invite")} />
                 {/* The couple's YouTube screen: watch a video or just listen to music together */}
-                <CoupleScreen s={s} adding={sheet === "youtube"} onAdd={() => setSheet("youtube")} onCloseAdd={close} />
+                <CoupleScreen s={s} cv={coupleVideo} onAdd={() => setSheet("youtube")} />
               </>
             ) : arena ? <PkArena s={s} gold={vip} scale={seatScale} /> : s.room.newbie ? <NewbieSeatLayout s={s} scale={seatScale} /> : <SeatLayout s={s} gold={vip} scale={seatScale} />}
           </div>
@@ -134,6 +138,8 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
       {s.room.server ? <RoomTools s={s} /> : null}
       <GiftPanel open={sheet === "gift"} onClose={close} s={s} initialCategory={cpCategory} />
       {couple ? <CoupleSceneSheet s={s} open={sheet === "scene"} onClose={close} /> : null}
+      {/* At the room's top level, so it covers the whole room and its buttons can be tapped */}
+      {couple ? <AddVideoModal open={sheet === "youtube"} onClose={close} onAdd={(v) => void coupleVideo.pick(v)} /> : null}
       <CreatePkSheet open={sheet === "pk"} onClose={close} />
       <MusicSheet open={sheet === "music"} onClose={close} canControl={s.canModerate} requests={songs} />
       <EmojiSheet open={sheet === "emoji"} onClose={close} s={s} onInsert={(e) => setDraft((d) => d + e)} />
@@ -144,14 +150,35 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
         s={s}
         onInvite={() => setSheet("invite")}
         extra={
-          s.canModerate && !pkOn ? (
+          <>
+            {couple ? (
+              // The Couple Room's own options: watch YouTube / listen to music together, and change the background
+              <>
+                <button type="button" onClick={() => setSheet("youtube")} className="flex flex-col items-center gap-1.5 rounded-2xl py-2 hover:bg-cream/[0.04] active:scale-95">
+                  <MenuTile tone="rose">
+                    <YouTubeMark className="h-5 w-7" />
+                  </MenuTile>
+                  <span className="text-[11.5px] font-semibold text-cream/85">YouTube</span>
+                </button>
+                {s.canModerate || s.room.server ? (
+                  <button type="button" onClick={() => setSheet("scene")} className="flex flex-col items-center gap-1.5 rounded-2xl py-2 hover:bg-cream/[0.04] active:scale-95">
+                    <MenuTile tone="ruby">
+                      <Palette className="h-6 w-6" strokeWidth={2.4} />
+                    </MenuTile>
+                    <span className="text-[11.5px] font-semibold text-cream/85">Background</span>
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+            {s.canModerate && !pkOn ? (
             <button type="button" onClick={() => setSheet("pk")} className="flex flex-col items-center gap-1.5 rounded-2xl py-2 hover:bg-cream/[0.04] active:scale-95">
               <MenuTile tone="pk">
                 <Swords className="h-6 w-6" strokeWidth={2.4} />
               </MenuTile>
               <span className="text-[11.5px] font-semibold text-cream/85">Start PK</span>
             </button>
-          ) : null
+            ) : null}
+          </>
         }
       />
     </div>
