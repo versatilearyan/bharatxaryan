@@ -18,12 +18,12 @@ import { LiveVoiceBar } from "./LiveVoiceBar";
 import { BACKGROUNDS } from "./RoomSettings";
 import { NewbieSeatLayout, NewbieWelcome } from "@/components/newbie/NewbieUi";
 import type { RoomSession } from "./useRoomSession";
-import { CoupleBackdrop, CoupleSceneSheet, CoupleStage, coupleSceneOf, isCoupleRoom } from "./CoupleRoom";
+import { CoupleBackdrop, CoupleSceneSheet, CoupleScreen, CoupleStage, coupleSceneOf, isCoupleRoom } from "./CoupleRoom";
 import { giftCategories, giftCategoryKind } from "@/lib/app/data";
 import { RoomTools } from "./RoomTools";
 
 export function VoiceRoom({ s }: { s: RoomSession }) {
-  const [sheet, setSheet] = useState<null | "gift" | "emoji" | "menu" | "invite" | "pk" | "music" | "scene">(null);
+  const [sheet, setSheet] = useState<null | "gift" | "emoji" | "menu" | "invite" | "pk" | "music" | "scene" | "youtube">(null);
   // A Couple Room (made from the Love Home): its own animated scene, two big seats and the CP gifts tab first
   const couple = isCoupleRoom(s);
   const cpCategory = couple ? giftCategories().find((c) => giftCategoryKind(c) === "CP") : undefined;
@@ -87,7 +87,13 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
         {s.roomOpen ? (
           <div className="dk contents">
             {/* Slightly smaller seats leave more room for the chat */}
-            {couple ? <CoupleStage s={s} scale={seatScale} onScene={() => setSheet("scene")} onInvite={() => setSheet("invite")} /> : arena ? <PkArena s={s} gold={vip} scale={seatScale} /> : s.room.newbie ? <NewbieSeatLayout s={s} scale={seatScale} /> : <SeatLayout s={s} gold={vip} scale={seatScale} />}
+            {couple ? (
+              <>
+                <CoupleStage s={s} scale={seatScale} onScene={() => setSheet("scene")} onInvite={() => setSheet("invite")} onYouTube={() => setSheet("youtube")} />
+                {/* The couple's YouTube screen: watch a video or just listen to music together */}
+                <CoupleScreen s={s} adding={sheet === "youtube"} onAdd={() => setSheet("youtube")} onCloseAdd={close} />
+              </>
+            ) : arena ? <PkArena s={s} gold={vip} scale={seatScale} /> : s.room.newbie ? <NewbieSeatLayout s={s} scale={seatScale} /> : <SeatLayout s={s} gold={vip} scale={seatScale} />}
           </div>
         ) : (
           <ClosedRoomCard s={s} />

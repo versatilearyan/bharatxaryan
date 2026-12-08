@@ -24,6 +24,7 @@ import { AlertTriangle } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { useRoomSession, type RoomMode, type RoomSession } from "./useRoomSession";
 import { VoiceRoom } from "./VoiceRoom";
+import { isCoupleRoom } from "./CoupleRoom";
 import { WatchTogetherRoom } from "./WatchTogetherRoom";
 import { nameFace, nameTone } from "@/lib/app/fonts";
 import { RoomRedPacket } from "@/components/redpacket/RedPacket";
@@ -105,7 +106,7 @@ function ActiveRoom({ room }: { room: Room }) {
         inert={!roomOpen}
         aria-label={room.name}
       >
-        <PkContext.Provider value={pk}>{mode === "youtube" ? <WatchTogetherRoom s={s} /> : mode === "kharidari" ? <KharidariRoom s={s} a={auction} /> : <VoiceRoom s={s} />}</PkContext.Provider>
+        <PkContext.Provider value={pk}>{mode === "youtube" && !isCoupleRoom(s) ? <WatchTogetherRoom s={s} /> : mode === "kharidari" ? <KharidariRoom s={s} a={auction} /> : <VoiceRoom s={s} />}</PkContext.Provider>
         <RoomRedPacket s={s} />
         <RoomTreasureButton s={s} />
         <RoomGamePill roomId={room.server?.id} inRoom={roomOpen} />

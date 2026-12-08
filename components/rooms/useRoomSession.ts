@@ -35,6 +35,7 @@ export type FloatingReaction = { id: string; personId: string; emoji: string; re
 export type VideoState = { id: string; title: string } | null;
 /** The room's mode is set by the owner: a voice room, YouTube Watch Together, or a Kharidari auction. */
 import { MODE_LABEL, type RoomMode } from "./roomMode";
+import { coupleOfRoom } from "@/lib/app/couple-room";
 export { MODE_LABEL, type RoomMode };
 /** Room-wide panels opened from the top bar or the info sheet. */
 export type RoomPanel = null | "info" | "settings" | "online" | "members" | "contribution";
@@ -672,8 +673,11 @@ export function useRoomSession(room: Room) {
   const wasSeated = useRef(seated);
   useEffect(() => {
     if (lastMode.current === mode) return;
+    const prevMode = lastMode.current;
     lastMode.current = mode;
     if (isOwner || !wasSeated.current) return;
+    // A Couple Room's YouTube screen switches the room to YouTube mode and back: the partner stays on their seat
+    if (coupleOfRoom(room) && (mode === "youtube" || prevMode === "youtube")) return;
     if (voice?.micOn) void voice.setMic(false);
     setMuted(true);
     if (live) void rs.run((id) => roomStateApi.leaveSeat(id));

@@ -9,12 +9,15 @@
  * - one of five animated romantic scenes as the background (settings.background "cp-…", chosen by the owner),
  * - just two big seats side by side, joined by a glowing heartbeat bond with a beating heart,
  * - the couple's CP level and days together,
+ * - the same CP heart (level badge) that CP partners get between their seats in an ordinary room,
+ * - a YouTube screen to watch videos or listen to music together (shared through the room's YouTube mode),
+ * - either partner can change the background from inside the room,
  * - and the gift panel opens on the CP gifts tab.
  * No backend changes: it uses the existing create-room, room settings, seats, invite and gift calls.
  */
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Heart, Lock, Palette, UserPlus } from "lucide-react";
+import { Heart, Lock, Music2, Palette, RefreshCw, UserPlus, Video, X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cpApi, daysOf, type CpCouple } from "@/lib/api/cp";
 import { openCoupleRoom, roomErrorText, setCoupleScene } from "@/lib/api/voice-rooms";
@@ -26,6 +29,10 @@ import { useApp } from "@/lib/app/store";
 import { useLiveCounts } from "@/lib/app/live-counts";
 import type { RoomBackground } from "@/lib/app/types";
 import { Seat } from "./RoomParts";
+import { CpLink, useCpLevelBetween } from "./RoomSocial";
+import { AddVideoModal } from "./AddVideoModal";
+import { YouTubeMark, YouTubePlayer } from "./YouTubePlayer";
+import { roomMediaApi } from "@/lib/api/room-media";
 import type { RoomSession } from "./useRoomSession";
 
 import { COUPLE_MARK, coupleOfRoom } from "@/lib/app/couple-room";
@@ -225,29 +232,28 @@ export function CoupleBackdrop({ scene, mini = false }: { scene: CoupleScene; mi
 
 /* ------------------------------------------------------------------ the two seats */
 
-/** The glowing heartbeat line with a beating heart, between the two seats. */
-function HeartBond({ width }: { width: number }) {
-  return (
-    <div className="relative grid shrink-0 place-items-center" style={{ width, height: 60 }} aria-hidden>
-      <svg viewBox="0 0 120 40" className="absolute inset-x-0 top-1/2 h-10 w-full -translate-y-1/2 overflow-visible" preserveAspectRatio="none">
-        <path d="M0 20 H38 L44 10 L50 30 L56 4 L62 34 L68 20 H120" fill="none" stroke="#ff7aa2" strokeOpacity="0.35" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-        <motion.path d="M0 20 H38 L44 10 L50 30 L56 4 L62 34 L68 20 H120" fill="none" stroke="#ffd1df" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 4px #ff6b9a)" }} initial={{ pathLength: 0.2 }} animate={{ pathLength: [0.15, 1, 1], opacity: [0.6, 1, 0.6] }} transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }} />
-      </svg>
-      <motion.div className="relative" animate={{ scale: [1, 1.22, 1, 1.12, 1] }} transition={{ duration: 1.1, repeat: Infinity, times: [0, 0.15, 0.3, 0.45, 1] }}>
-        <Heart className="h-9 w-9 fill-[#ff4f7b] text-[#ff8fb0]" style={{ filter: "drop-shadow(0 0 10px #ff4f7b)" }} />
-      </motion.div>
-    </div>
-  );
-}
-
 /** The couple's stage: two big seats (owner and partner), the bond between them, and their CP level and days. */
-export function CoupleStage({ s, scale = 1, onScene, onInvite }: { s: RoomSession; scale?: number; onScene: () => void; onInvite: () => void }) {
+export function CoupleStage({ s, scale = 1, onScene, onInvite, onYouTube }: { s: RoomSession; scale?: number; onScene: () => void; onInvite: () => void; onYouTube: () => void }) {
   const [couple, setCouple] = useState<CpCouple | null>(null);
   useEffect(() => {
     cpApi.mine().then(setCouple).catch(() => setCouple(null));
   }, []);
+  const { minimizeRoom, push } = useApp();
   const size = Math.round(96 * scale);
   const partnerHere = s.seatedIds.length > 1 || s.onlineIds.length > 1;
+  // The same CP heart an ordinary room shows between CP partners sitting side by side (their CP level badge).
+  // Here it always shows: the couple's level once known (level 1 until then), even before both have sat down.
+  const seatLevel = useCpLevelBetween(s.seats[0], s.seats[1]);
+  const cpLevel = Math.max(1, seatLevel ?? couple?.level ?? 1);
+  const gap = Math.round(70 * scale);
+  const someone = s.seats[0] ?? s.seats[1];
+  // As in an ordinary room, tapping the heart opens the couple's Love Home (the room keeps playing, minimised)
+  const openLove = someone
+    ? () => {
+        minimizeRoom();
+        push({ kind: "love-home", personId: someone });
+      }
+    : undefined;
   // The partners see how long their CP Room Pass lasts, with Extend / Renew
   const pass = useCpPass(Boolean(s.room.server));
   return (
@@ -267,19 +273,23 @@ export function CoupleStage({ s, scale = 1, onScene, onInvite }: { s: RoomSessio
         <div className="relative z-10">
           <Seat s={s} index={0} size={size} gold />
         </div>
-        <div style={{ marginTop: size / 2 - 30 }}>
-          <HeartBond width={Math.round(70 * scale)} />
-        </div>
+        <CpLink gap={gap} size={size} level={cpLevel} onOpen={openLove} />
         <div className="relative z-10">
           <Seat s={s} index={1} size={size} gold />
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-center gap-2">
-        {s.canModerate ? (
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 whitespace-nowrap">
+        {/* Either partner changes the background (the server lets both); in a local room only the owner can */}
+        {s.canModerate || s.room.server ? (
           <button type="button" onClick={onScene} className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-3 py-1.5 text-[12px] font-bold text-cream ring-1 ring-white/15 backdrop-blur-sm">
-            <Palette className="h-3.5 w-3.5" aria-hidden /> Scene
+            <Palette className="h-3.5 w-3.5" aria-hidden /> Background
           </button>
         ) : null}
+        {s.video ? null : (
+          <button type="button" onClick={onYouTube} className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-3 py-1.5 text-[12px] font-bold text-cream ring-1 ring-white/15 backdrop-blur-sm">
+            <YouTubeMark className="h-3 w-[18px]" /> YouTube
+          </button>
+        )}
         {s.isOwner && !partnerHere ? (
           <button type="button" onClick={onInvite} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#ff5c8a] to-[#ff8a5c] px-3 py-1.5 text-[12px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(255,92,138,0.8)]">
             <UserPlus className="h-3.5 w-3.5" aria-hidden /> Invite your partner
@@ -296,7 +306,7 @@ export function CoupleSceneSheet({ s, open, onClose }: { s: RoomSession; open: b
   const live = useServerRooms();
   const { toast } = useApp();
   return (
-    <BottomSheet open={open} onClose={onClose} title="Choose your scene">
+    <BottomSheet open={open} onClose={onClose} title="Change background">
       <div className="grid grid-cols-2 gap-3 px-5 pb-6">
         {COUPLE_SCENES.map((sc) => (
           <button
@@ -326,6 +336,103 @@ export function CoupleSceneSheet({ s, open, onClose }: { s: RoomSession; open: b
   );
 }
 
+
+/* ------------------------------------------------------------------ the couple's YouTube screen */
+
+/**
+ * The couple's screen: a YouTube video to watch together, or "Music" to keep it playing as a small bar and just listen.
+ * A server room shares it through the room's YouTube mode (the room switches to it the first time; the couple keeps
+ * this room's look and seats). Whoever may control the room picks, plays and pauses for both; the other follows.
+ * If you can't set the room's video, what you pick plays on your phone only.
+ */
+export function CoupleScreen({ s, adding, onAdd, onCloseAdd }: { s: RoomSession; adding: boolean; onAdd: () => void; onCloseAdd: () => void }) {
+  const { toast } = useApp();
+  const [mine, setMine] = useState<{ id: string; title: string } | null>(null);
+  const [music, setMusic] = useState(false);
+  const shared = s.video;
+  const video = shared ?? mine;
+
+  const pick = async (v: { id: string; title: string }) => {
+    const id = s.room.server?.id;
+    if (!s.canModerate) {
+      setMine(v);
+      toast("Sirf room owner dono ke liye video laga sakta hai. Yeh sirf aapke phone pe chalega.");
+      return;
+    }
+    if (!id) {
+      // A local room: switch to YouTube mode (this room keeps its look) and set the video
+      if (s.mode !== "youtube") s.setMode("youtube");
+      s.setVideo(v);
+      setMine(null);
+      return;
+    }
+    try {
+      // The server keeps the video only in YouTube mode; the update reaches both partners over the room's media topic
+      if (s.mode !== "youtube") await roomMediaApi.setMode(id, "WATCH");
+      await roomMediaApi.setVideo(id, v.id, v.title);
+      setMine(null);
+    } catch (e) {
+      setMine(v);
+      toast(e instanceof Error && e.message ? `${e.message} Video sirf aapke phone pe chalega.` : "Video sabke liye nahi lag paya. Yeh sirf aapke phone pe chalega.", "error");
+    }
+  };
+
+  const close = () => {
+    if (mine) setMine(null);
+    else if (shared && s.canModerate) {
+      s.setVideo(null);
+      // Back to an ordinary voice room once the screen is closed
+      if (s.mode === "youtube") s.setMode("voice");
+    }
+  };
+
+  return (
+    <>
+      {video ? (
+        <div className="relative z-10 mx-4 mt-3 overflow-hidden rounded-2xl bg-black/45 ring-1 ring-[#ff8fb0]/40 backdrop-blur-sm">
+          {/* The player stays mounted when switching to Music, so the sound doesn't stop */}
+          <div className={music ? "flex items-center gap-2.5 p-2" : ""}>
+            <div className={music ? "relative h-[54px] w-24 shrink-0 overflow-hidden rounded-lg" : "relative aspect-video w-full"}>
+              <YouTubePlayer videoId={video.id} onChooseAnother={onAdd} sync={shared ? s.videoSync : undefined} />
+            </div>
+            {music ? (
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#ffb3c8]">
+                  <Music2 className="h-3 w-3" aria-hidden /> Now playing
+                </p>
+                <p className="truncate text-[12.5px] font-semibold text-cream">{video.title}</p>
+              </div>
+            ) : null}
+          </div>
+          <div className={`flex items-center gap-1.5 ${music ? "px-2 pb-2" : "px-2.5 py-2"}`}>
+            {music ? null : (
+              <>
+                <YouTubeMark className="h-3.5 w-5 shrink-0" />
+                <p className="min-w-0 flex-1 truncate text-[12px] font-semibold text-cream">{video.title}</p>
+              </>
+            )}
+            {music ? <span className="flex-1" /> : null}
+            <button type="button" onClick={() => setMusic((m) => !m)} aria-label={music ? "Show the video" : "Just listen (music)"} className="flex items-center gap-1 rounded-full bg-cream/[0.09] px-2.5 py-1 text-[11px] font-bold text-cream">
+              {music ? <Video className="h-3 w-3" aria-hidden /> : <Music2 className="h-3 w-3" aria-hidden />} {music ? "Video" : "Music"}
+            </button>
+            {s.canModerate || mine ? (
+              <button type="button" onClick={onAdd} className="flex items-center gap-1 rounded-full bg-cream/[0.09] px-2.5 py-1 text-[11px] font-bold text-cream">
+                <RefreshCw className="h-3 w-3" aria-hidden /> Change
+              </button>
+            ) : null}
+            {s.canModerate || mine ? (
+              <button type="button" onClick={close} aria-label="Close the screen" className="grid h-6 w-6 place-items-center rounded-full bg-cream/[0.09] text-cream">
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            ) : null}
+          </div>
+          {mine ? <p className="px-2.5 pb-2 text-[10.5px] text-cream/55">Sirf aapke phone pe chal raha hai</p> : null}
+        </div>
+      ) : null}
+      <AddVideoModal open={adding} onClose={onCloseAdd} onAdd={(v) => void pick(v)} />
+    </>
+  );
+}
 
 /** The Couple Room mark in the app's theme: a gold-rimmed maroon medallion with a lock (or heart) and a small glowing heart. */
 export function CoupleIcon({ kind = "lock", size = 48 }: { kind?: "lock" | "heart"; size?: number }) {

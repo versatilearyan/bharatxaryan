@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, Link2, Loader2 } from "lucide-react";
+import { AlertTriangle, ExternalLink, Link2, Loader2, Search } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/kit";
 import { SAMPLE_VIDEOS } from "@/lib/app/data";
@@ -68,7 +68,7 @@ export function AddVideoModal({ open, onClose, onAdd }: { open: boolean; onClose
           autoFocus
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="Paste a YouTube link"
+          placeholder="Paste a YouTube link or search"
           aria-label="YouTube link"
           inputMode="url"
           className="min-w-0 flex-1 bg-transparent text-sm text-cream placeholder:text-muted/70 focus:outline-none"
@@ -76,7 +76,19 @@ export function AddVideoModal({ open, onClose, onAdd }: { open: boolean; onClose
       </label>
       <p className="mt-2 text-[11px] text-muted">Works with youtube.com/watch, youtu.be, Shorts and live links.</p>
 
-      {check.state === "invalid" ? (
+      {check.state === "invalid" && !/[/.]/.test(url) ? (
+        // Words, not a link: look for the video or song on YouTube, then copy its link back here
+        <a
+          href={`https://www.youtube.com/results?search_query=${encodeURIComponent(url.trim())}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 flex items-center gap-2 rounded-2xl bg-cream/[0.07] px-3 py-2.5 text-[12.5px] font-semibold text-cream hover:bg-cream/[0.12]"
+        >
+          <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">Search YouTube for &ldquo;{url.trim()}&rdquo;</span>
+          <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
+        </a>
+      ) : check.state === "invalid" ? (
         <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-[#ffb0b4]">
           <AlertTriangle className="h-4 w-4" aria-hidden /> That doesn&apos;t look like a YouTube video link.
         </p>
