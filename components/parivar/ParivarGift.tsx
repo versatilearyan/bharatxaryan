@@ -52,7 +52,7 @@ export function ParivarGiftSheet({ p, open, onClose, toId, onSent }: { p: Pariva
     try {
       if (everyone) {
         const r = await parivarApi.giftAll(gift.id, count);
-        playGift({ giftId: gift.id, fromName: "You", toName: `${r.sent} members`, count, combo: 1, charm: r.charm, earned: r.earned });
+        playGift({ giftId: gift.id, fromId: ME_ID, fromName: "You", toName: `${r.sent} members`, count, combo: 1, charm: r.charm, earned: r.earned });
         toast(`You sent ${gift.name}${count > 1 ? ` ×${count}` : ""} to ${r.sent} members · +${n(r.charm)} charm for them, +${n(r.earned)} coins for them`, "gold");
         void refreshCoins();
         onSent?.();

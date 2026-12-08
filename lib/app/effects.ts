@@ -290,7 +290,18 @@ export function bubbleFit([l, t, r, b]: EffectSet["bubbleBox"]) {
  * have a profile page effect: a phone-shaped SVGA drawn across the top of your
  * profile, its width matching the screen.
  */
-export type GiftSet = EffectSet & { id: GiftSetId; name: string; giftId: GiftId; page: string; pageRatio: string };
+export type GiftSet = EffectSet & {
+  id: GiftSetId;
+  name: string;
+  /** Sending this gift gives you the set. */
+  giftId: GiftId;
+  page: string;
+  pageRatio: string;
+  /** Only the profile page effect: no frame, bubble or entry. */
+  pageOnly?: boolean;
+  /** How long you keep it after sending the gift (not set: for good). */
+  lastsMs?: number;
+};
 
 export const GIFT_SETS: GiftSet[] = [
   {
@@ -316,12 +327,32 @@ export const GIFT_SETS: GiftSet[] = [
     entryAvatarAt: "26%",
     entryNoAvatar: true,
   },
+  {
+    // Love Car: the sender's profile plays the car and balloons for 24 hours, worn or taken off in the Bag
+    id: "love-car",
+    name: "Love Car",
+    giftId: "love-car" as GiftId,
+    page: "/gifts/love-car/page.svga?v=1",
+    pageRatio: "510 / 1104",
+    pageOnly: true,
+    lastsMs: 24 * 60 * 60 * 1000,
+    tint: "from-[#6b2a5a] to-[#2a1030]",
+    frame: "",
+    bubble: "",
+    entry: "",
+    frameScale: 1,
+    frameY: 0.5,
+    bubbleBox: [0, 0, 1, 1],
+    entryRatio: "1 / 1",
+    entryText: ["0%", "0%"],
+    entryAvatarAt: "0%",
+  },
 ];
 
 /**
- * Gift sets give no cosmetics any more: sending Storm Guardian is just a gift
+ * The older gift sets give no cosmetics any more: sending Storm Guardian is just a gift
  * (no frame, bubble, entry or profile page effect for anyone).
  */
 export const GIFT_SET_COSMETICS = false;
-export const isGiftSetId = (v: unknown): v is GiftSetId => GIFT_SET_COSMETICS && GIFT_SETS.some((s) => s.id === v);
+export const isGiftSetId = (v: unknown): v is GiftSetId => GIFT_SETS.some((s) => s.id === v && (GIFT_SET_COSMETICS || s.pageOnly));
 export const giftSetById = (id: GiftSetId) => GIFT_SETS.find((s) => s.id === id) ?? GIFT_SETS[0];

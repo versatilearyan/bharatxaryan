@@ -24,7 +24,12 @@ export function useProfileFx(personId: string, vip?: number, fresh = true): Effe
   const local = effectsFor(personId, vip);
   const server = useMemo(() => profileEffects(personId === ME_ID ? mine : theirs), [personId, mine, theirs]);
   // A profile effect you won and wear (server) shows instead of the one from your on-device Bag
-  if (personId === ME_ID) return server ? { ...server, page: server.page ?? local.page } : local;
+  if (personId === ME_ID) {
+    if (!server) return local;
+    // Your Love Car effect follows your Bag straight away (on, taken off or ended), not the server's copy of it
+    const fromServer = server.page?.pageOnly ? undefined : server.page;
+    return { ...server, page: (local.page?.pageOnly ? local.page : undefined) ?? fromServer ?? local.page };
+  }
   // fresh false: their profile hasn't answered during this open yet, so a kept answer isn't trusted
   if (personId.startsWith(SERVER_USER_PREFIX)) return fresh ? (server ?? {}) : {};
   return local;

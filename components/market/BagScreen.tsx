@@ -80,7 +80,7 @@ const GIFT_TINT = "from-[#5a3a12] to-[#2a1c0c]";
 export function BagScreen() {
   const { pop, push, activeRoomId, expandRoom, setTab, toast } = useApp();
   const m = useMarket();
-  const { bag, now, wearAnimFrame, wearBubble, wearEntry, wearPage, equip, worn, vipSets, giftSets, ringsInBag, myCouple, giveRing, pkg } = m;
+  const { bag, now, wearAnimFrame, wearBubble, wearEntry, wearPage, equip, worn, vipSets, giftSets, giftSetUntil, ringsInBag, myCouple, giveRing, pkg } = m;
   const { owned, openSend } = useRedPackets();
   const [finding, setFinding] = useState(false);
   // Signed in: your CP (null = none) decides whether a shop ring offers "Add to CP" or "Propose"
@@ -159,6 +159,8 @@ export function BagScreen() {
     rw
       .wear(id, on)
       .then(() => {
+        // One profile effect at a time: wearing a reward's takes the gift's one off
+        if (on && rw.rewards.find((r) => r.id === id)?.slot === "PROFILE") wearPage(null);
         // Your profile and rooms read what you wear from the server
         meStore.refresh(true);
         toast(on ? `${name} is on. Everyone sees it in rooms and on your profile.` : `${name} taken off`, on ? "gold" : undefined);
@@ -311,7 +313,7 @@ export function BagScreen() {
     const source = `Sending ${set.name}`;
     const pageOn = worn.page?.id === set.id;
     return [
-      ...setEntries(set, set.name, source),
+      ...(set.pageOnly ? [] : setEntries(set, set.name, source)),
       {
         key: `${set.id}-page`,
         name: `${set.name} Profile Effect`,
@@ -321,7 +323,7 @@ export function BagScreen() {
             <SvgaAnim src={set.page} className="absolute inset-x-0 top-0 w-full" style={{ aspectRatio: set.pageRatio }} />
           </span>
         ),
-        badge: "Permanent",
+        badge: set.lastsMs ? short(giftSetUntil?.[set.id] ?? 0, now) : "Permanent",
         inUse: pageOn,
         source,
         tint: set.tint,
