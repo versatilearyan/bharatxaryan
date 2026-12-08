@@ -397,7 +397,7 @@ function useAppState() {
     },
     [myRooms],
   );
-  /** Password rooms you unlocked this session. */
+  /** Password rooms you unlocked for your current visit (cleared when you leave). */
   const [unlocked, setUnlocked] = useState<string[]>([]);
   const unlockRoom = useCallback((id: string) => setUnlocked((u) => [...new Set([...u, id])]), []);
 
@@ -628,6 +628,17 @@ function useAppState() {
     } else if (room && !room.server) toast(`You left ${room.name}`);
     // Backend rooms: ServerRoomsProvider tells the backend and shows the result
   }, [activeRoomId, roomById, toast]);
+
+  /**
+   * The password lets you in once: when you leave a locked room (or are removed, or go to another room), you type it
+   * again next time. Minimising the room keeps you in it, so it doesn't count.
+   */
+  const lastRoomId = useRef<string | null>(null);
+  useEffect(() => {
+    const left = lastRoomId.current;
+    lastRoomId.current = activeRoomId;
+    if (left && left !== activeRoomId) setUnlocked((u) => (u.includes(left) ? u.filter((x) => x !== left) : u));
+  }, [activeRoomId]);
 
   const myPermanentRoom = ownedRooms.find((r) => r.permanent);
 
