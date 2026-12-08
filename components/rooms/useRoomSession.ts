@@ -64,7 +64,7 @@ const modeFor = (room: Room): RoomMode => (room.type === "watch" ? "youtube" : r
  * Seat 0 is always the owner's seat and never moves.
  */
 export function useRoomSession(room: Room) {
-  const { profile, vip, spend, coins, refreshCoins, playGift, giftSentHook, armCombo, clearCombo, toast, addRoomGift, addIntimacy, tagsOf, addCharm, trackReceived, addExp, roleIn, adminsOf, setRoomAdmin, updateMyRoom, membershipOf, leaveRoom } = useApp();
+  const { profile, vip, spend, coins, refreshCoins, playGift, armCombo, clearCombo, toast, addRoomGift, addIntimacy, tagsOf, addCharm, trackReceived, addExp, roleIn, adminsOf, setRoomAdmin, updateMyRoom, membershipOf, leaveRoom } = useApp();
   const person = usePeople();
   /** Backend rooms have real voice over LiveKit, and no simulated crowd. */
   const live = Boolean(room.server);
@@ -1221,8 +1221,7 @@ export function useRoomSession(room: Room) {
       setGiftCounts((g) => ({ ...g, [toId]: (g[toId] ?? 0) + value }));
       // The owner / an admin can turn the gift animation off for this room: coins and charm still count, only the animation is skipped
       if (!settings.banGiftAnimation) playGift({ giftId, fromId, toId, fromName: nameOf(fromId), toName: nameOf(toId), count: ev.count, combo, charm, earned: ev.earned, room: true });
-      else if (fromId === ME_ID) giftSentHook.current?.(giftId);
-      if (settings.banGiftAnimation && fromId === ME_ID) toast(`Gift sent · animation is off in this room · +${charm} charm`, "gold");
+      else if (fromId === ME_ID) toast(`Gift sent · animation is off in this room · +${charm} charm`, "gold");
       giftListener.current?.(fromId, toId, value);
       pkListener.current?.(fromId, toId, value);
       if (toId === ME_ID) toast(`${nameOf(fromId)} sent you ${giftById(giftId).name}${ev.count > 1 ? ` ×${ev.count}` : ""} · +${charm} charm · +${ev.earned.toLocaleString("en-IN")} coins`, "gold");
@@ -1231,7 +1230,7 @@ export function useRoomSession(room: Room) {
         applyRoomPoints(room.server.id, ev.roomPoints);
       }
     },
-    [myServerId, add, addIntimacy, addCharm, trackReceived, playGift, giftSentHook, nameOf, toast, room.server, room.basePoints, room.name, applyRoomPoints, settings.banGiftAnimation],
+    [myServerId, add, addIntimacy, addCharm, trackReceived, playGift, nameOf, toast, room.server, room.basePoints, room.name, applyRoomPoints, settings.banGiftAnimation],
   );
   useEffect(() => {
     const serverId = room.server?.id;
@@ -1301,13 +1300,12 @@ export function useRoomSession(room: Room) {
       trackReceived(toId, giftId, count);
       setGiftCounts((g) => ({ ...g, [toId]: (g[toId] ?? 0) + value }));
       if (!settings.banGiftAnimation) playGift({ giftId, fromId: ME_ID, toId, fromName: profile.name, toName: person(toId).name, count, combo, charm, earned, room: true });
-      else giftSentHook.current?.(giftId);
       giftListener.current?.(ME_ID, toId, value);
       pkListener.current?.(ME_ID, toId, value);
       if (!free) armCombo({ giftId, n: combo, send: () => sendGiftRef.current(giftId, toId, count, false, combo + 1) });
       return true;
     },
-    [spend, toast, add, playGift, giftSentHook, profile.name, person, addRoomGift, addIntimacy, addCharm, trackReceived, room, armCombo, clearCombo, rs, coins, showServerGift, refreshCoins, settings.banGiftAnimation],
+    [spend, toast, add, playGift, profile.name, person, addRoomGift, addIntimacy, addCharm, trackReceived, room, armCombo, clearCombo, rs, coins, showServerGift, refreshCoins, settings.banGiftAnimation],
   );
   const sendGiftRef = useRef(sendGift);
   sendGiftRef.current = sendGift;

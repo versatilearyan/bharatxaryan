@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BLESSING_COST, DAY_MS, END_REPLY_MS, RINGS, SAMPLE_COUPLES, SHOP_BUBBLES, VISITOR_LOG_PLANS, addVisit, bubbleById, ringById, type BagItem, type BubbleId, type Blessing, type Couple, type RentDays, type RingId, type Visit, type VisitorLogPlanId } from "./market";
 import { PEOPLE, giftById, isGiftOnSale, personById } from "./data";
-import { GIFT_SETS, VIP_SETS, bestSet, giftSetById, isGiftSetId, unlockedSets, type EffectSet, type EffectSetId, type GiftSet, type VipSet } from "./effects";
+import { VIP_SETS, bestSet, giftSetById, isGiftSetId, unlockedSets, type EffectSet, type EffectSetId, type GiftSet, type VipSet } from "./effects";
 
 /** The effects to draw for someone: each is the set it comes from. `page` is the profile page effect. */
 export type Effects = { frame?: EffectSet; bubble?: EffectSet; entry?: EffectSet; badge?: VipSet; page?: GiftSet; bubbleClass?: string };
@@ -11,7 +11,6 @@ import { ME_ID, useApp } from "./store";
 import { api } from "@/lib/api/client";
 import { recordServerVisit } from "@/components/profile/ServerVisitors";
 import { emitSync } from "./sync";
-import { myUserIdFromToken } from "@/lib/auth/token";
 import type { GiftId, GiftSetId } from "./types";
 
 const STORAGE_KEY = "panchayat-market-v1";
@@ -28,10 +27,7 @@ const DEFAULT_EQUIP: Equip = { animFrame: "auto", bubble: "auto", entry: "auto",
 const isVipPick = (v: unknown): v is EffectSetId | "auto" => v === "auto" || VIP_SETS.some((s) => s.id === v) || isGiftSetId(v);
 /** Older saves used true / "vip" for the VIP pieces, and named the old VIP 10 set. */
 const migratePick = (v: unknown): VipPick => (v === true || v === "vip" || v === "vip10" ? "auto" : v === false ? null : (v as VipPick));
-/** Sets kept for a limited time: account → set → when it ends. By account, so another account on this phone doesn't get yours. */
-type GiftSetUntil = Record<string, Partial<Record<GiftSetId, number>>>;
-const accountKey = () => myUserIdFromToken() ?? "guest";
-type Saved = { equip: Equip; blessings: Record<string, Blessing[]>; pkg: Partial<Record<GiftId, number>>; pkgSeeded: boolean; bag: BagItem[]; myCouple: Couple | null; love: Record<string, number>; welcome: boolean; visitors: Visit[]; visited: Visit[]; visitorsSeenAt: number; visitorLogUntil: number; giftSets: GiftSetId[]; giftSetUntil: GiftSetUntil };
+type Saved = { equip: Equip; blessings: Record<string, Blessing[]>; pkg: Partial<Record<GiftId, number>>; pkgSeeded: boolean; bag: BagItem[]; myCouple: Couple | null; love: Record<string, number>; welcome: boolean; visitors: Visit[]; visited: Visit[]; visitorsSeenAt: number; visitorLogUntil: number; giftSets: GiftSetId[] };
 
 /** New accounts used to get roses, hearts and hampers here; those gifts are gone, so the package starts empty. */
 const STARTER_PACKAGE: Partial<Record<GiftId, number>> = {};
@@ -42,7 +38,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const nameOf = (id: string) => personById(id)?.name ?? "them";
 
 function useMarketState() {
-  const { spend, toast, resetCount, giftHook, giftSentHook, push, vip, session } = useApp();
+  const { spend, toast, resetCount, giftHook, push, vip, giftFx } = useApp();
   const [equip, setEquip] = useState<Equip>(DEFAULT_EQUIP);
   const [bag, setBag] = useState<BagItem[]>([]);
   const [myCouple, setMyCouple] = useState<Couple | null>(null);
@@ -57,8 +53,7 @@ function useMarketState() {
   /** The visitor log you bought shows who visited until this time. */
   const [visitorLogUntil, setVisitorLogUntil] = useState(0);
   /** Gift sets you unlocked by sending their gift. */
-  const [ownSets, setOwnSets] = useState<GiftSetId[]>([]);
-  const [giftSetUntil, setGiftSetUntil] = useState<GiftSetUntil>({});
+  const [giftSets, setGiftSets] = useState<GiftSetId[]>([]);
   /** Package gifts in your Bag, sent for free from the gift panel. */
   const [pkg, setPkg] = useState<Partial<Record<GiftId, number>>>({});
   const [pkgSeeded, setPkgSeeded] = useState(false);
@@ -87,8 +82,7 @@ function useMarketState() {
       if (typeof s.visitorLogUntil === "number") setVisitorLogUntil(s.visitorLogUntil);
       // Every account starts with a small starter package
       setPkg(s.pkgSeeded ? onSale(s.pkg) : STARTER_PACKAGE);
-      if (Array.isArray(s.giftSets)) setOwnSets(s.giftSets.filter((id) => isGiftSetId(id) && !giftSetById(id).lastsMs));
-      if (s.giftSetUntil && typeof s.giftSetUntil === "object") setGiftSetUntil(s.giftSetUntil);
+      if (Array.isArray(s.giftSets)) setGiftSets(s.giftSets.filter(isGiftSetId));
       setPkgSeeded(true);
       if (s.blessings) setBlessings(s.blessings);
       if (s.equip) {
@@ -103,11 +97,11 @@ function useMarketState() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ equip, blessings, pkg, pkgSeeded, bag, myCouple, love, welcome, visitors, visited, visitorsSeenAt, visitorLogUntil, giftSets: ownSets, giftSetUntil } satisfies Saved));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ equip, blessings, pkg, pkgSeeded, bag, myCouple, love, welcome, visitors, visited, visitorsSeenAt, visitorLogUntil, giftSets } satisfies Saved));
     } catch {
       /* storage unavailable: still works for this session */
     }
-  }, [hydrated, equip, blessings, pkg, pkgSeeded, bag, myCouple, love, welcome, visitors, visited, visitorsSeenAt, visitorLogUntil, ownSets, giftSetUntil]);
+  }, [hydrated, equip, blessings, pkg, pkgSeeded, bag, myCouple, love, welcome, visitors, visited, visitorsSeenAt, visitorLogUntil, giftSets]);
 
   // Reset demo data clears the bag and your couple too
   const firstReset = useRef(resetCount);
@@ -122,8 +116,7 @@ function useMarketState() {
     setVisited([]);
     setVisitorsSeenAt(0);
     setVisitorLogUntil(0);
-    setOwnSets([]);
-    setGiftSetUntil({});
+    setGiftSets([]);
     setPkg(STARTER_PACKAGE);
     setBlessings({});
     setEquip(DEFAULT_EQUIP);
@@ -144,11 +137,6 @@ function useMarketState() {
   }, [hydrated, activeBubbles, equip.bubble, toast]);
 
   /* ---- Decorations you wear ---- */
-  /** When each limited-time set of this account ends. */
-  const account = session ? accountKey() : "guest";
-  const setUntil = giftSetUntil[account];
-  /** Gift sets you have now: the ones kept for good, and the limited-time ones that haven't ended. */
-  const giftSets = useMemo(() => [...ownSets, ...GIFT_SETS.filter((s) => isGiftSetId(s.id) && s.lastsMs && (setUntil?.[s.id] ?? 0) > now).map((s) => s.id)], [ownSets, setUntil, now]);
   /** VIP effect sets you've unlocked, best first. VIP 1 unlocks the first one. */
   const vipSets = useMemo(() => unlockedSets(vip.level), [vip.level]);
   const vipEffects = vipSets.length > 0;
@@ -172,6 +160,7 @@ function useMarketState() {
   const wearPage = useCallback((set: GiftSetId | null) => setEquip((e) => ({ ...e, page: set })), []);
 
   // Signed in: the gift-set pieces you wear are saved on the server, so others see them on your profile and in rooms
+  const { session } = useApp();
   const wearKey = JSON.stringify({
     frame: isGiftSetId(equip.animFrame) && giftSets.includes(equip.animFrame) ? equip.animFrame : null,
     bubble: isGiftSetId(equip.bubble) && giftSets.includes(equip.bubble) ? equip.bubble : null,
@@ -192,34 +181,18 @@ function useMarketState() {
     return () => window.clearTimeout(t);
   }, [hydrated, session, wearKey]);
 
-  // Sending a gift that comes with a set gives you the set and puts it on (Love Car: its profile effect, for 24 hours)
+  // Sending a gift that comes with a set unlocks it and puts every piece on
+  const lastFx = useRef<number | null>(null);
   useEffect(() => {
-    if (!hydrated) return;
-    giftSentHook.current = (giftId) => {
-      const set = GIFT_SETS.find((x) => x.giftId === giftId && isGiftSetId(x.id));
-      if (!set) return;
-      const at = Date.now();
-      setNow(at);
-      const lasts = set.lastsMs;
-      // Sending it again starts the time again
-      if (lasts) setGiftSetUntil((all) => ({ ...all, [account]: { ...all[account], [set.id]: at + lasts } }));
-      else setOwnSets((list) => (list.includes(set.id) ? list : [...list, set.id]));
-      setEquip((e) => ({ ...e, ...(set.pageOnly ? {} : { animFrame: set.id }), page: set.id }));
-      toast(`${set.name} is on your profile${lasts ? ` for ${Math.round(lasts / 3_600_000)} hours` : ""}. Take it off in your Bag.`, "gold");
-    };
-    return () => {
-      giftSentHook.current = null;
-    };
-  }, [hydrated, account, giftSentHook, toast]);
-  // A limited-time profile effect you're wearing has ended
-  useEffect(() => {
-    if (!hydrated || !equip.page) return;
-    const set = giftSetById(equip.page);
-    const until = setUntil?.[equip.page];
-    if (!set.lastsMs || !until || until > now) return;
-    setEquip((e) => ({ ...e, page: null }));
-    toast(`Your ${set.name} profile effect has ended.`);
-  }, [hydrated, equip.page, setUntil, now, toast]);
+    if (!hydrated || !giftFx || lastFx.current === giftFx.id) return;
+    lastFx.current = giftFx.id;
+    const set = giftById(giftFx.giftId).reward;
+    if (!set || !isGiftSetId(set)) return;
+    setGiftSets((list) => (list.includes(set) ? list : [...list, set]));
+    // Sending it turns on the frame and the profile page effect; the bubble and entry wait in your Bag
+    setEquip((e) => ({ ...e, animFrame: set, page: set }));
+    toast(`${giftSetById(set).name} frame and profile effect are on. Find them in your Bag.`, "gold");
+  }, [hydrated, giftFx, toast]);
   /**
    * Effects to draw for a person. Yours follow what you wear from the Bag.
    * Sample people show the badge of their VIP level (the demo has no Bag for them).
@@ -515,7 +488,7 @@ function useMarketState() {
     [spend, toast],
   );
 
-  return { equip, worn, vipSets, giftSets, giftSetUntil: setUntil, vipEffects, wearAnimFrame, wearBubble, wearEntry, wearPage, effectsFor, buyBubble, pkg, addPackage, takePackage, visitors, visited, visitorsSeenAt, newVisitors, markVisitorsSeen, recordVisit, visitorLogUntil, visitorLogOn, buyVisitorLog, bag, now, buyRing, ringsInBag, couples, coupleOf, myCouple, pending, propose, giveRing, endCouple, requestEnd, cancelEnd, buyRingForCouple, bless, blessingsOf };
+  return { equip, worn, vipSets, giftSets, vipEffects, wearAnimFrame, wearBubble, wearEntry, wearPage, effectsFor, buyBubble, pkg, addPackage, takePackage, visitors, visited, visitorsSeenAt, newVisitors, markVisitorsSeen, recordVisit, visitorLogUntil, visitorLogOn, buyVisitorLog, bag, now, buyRing, ringsInBag, couples, coupleOf, myCouple, pending, propose, giveRing, endCouple, requestEnd, cancelEnd, buyRingForCouple, bless, blessingsOf };
 }
 
 const partnerOf = (c: Couple) => (c.a === ME_ID ? c.b : c.a);

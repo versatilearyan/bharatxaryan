@@ -175,7 +175,7 @@ export type GiftId =
   | "storm-guardian";
 
 /** A set of wearable effects (frame, chat bubble, entry, profile page effect) that sending a gift unlocks. */
-export type GiftSetId = "storm-guardian" | "love-car";
+export type GiftSetId = "storm-guardian";
 
 export type Gift = {
   id: GiftId;

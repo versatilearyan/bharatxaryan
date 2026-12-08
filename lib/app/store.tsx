@@ -269,8 +269,6 @@ function useAppState() {
   /** Bumped by Reset demo data so other stores (shop, bag, couples) can reset too. */
   const [resetCount, setResetCount] = useState(0);
   /** Called for every gift between two people (couple love listens here). */
-  /** Called with the gift's id each time you send a gift (the market store gives the set that comes with it). */
-  const giftSentHook = useRef<((giftId: string) => void) | null>(null);
   const giftHook = useRef<((from: string, to: string, coins: number) => void) | null>(null);
   /** Parivar listens to gifts too (the sender's Parivar earns EXP). */
   const parivarHook = useRef<((from: string, coins: number) => void) | null>(null);
@@ -917,7 +915,6 @@ function useAppState() {
    */
   const playGift = useCallback((fx: Omit<GiftFx, "id">) => {
     setGiftsSent((n) => n + fx.count);
-    if (fx.fromId === ME_ID) giftSentHook.current?.(fx.giftId);
     setGiftFx((cur) =>
       (fx.combo ?? 1) > 1 && cur && cur.giftId === fx.giftId && cur.toName === fx.toName
         ? { ...cur, combo: fx.combo, earned: (cur.earned ?? 0) + (fx.earned ?? 0), charm: (cur.charm ?? 0) + (fx.charm ?? 0) }
@@ -1258,7 +1255,7 @@ function useAppState() {
     claimed, claimTask,
     giftsSent, giftFx, playGift, clearGiftFx, giftCombo, armCombo, clearCombo,
     toasts, toast,
-    resetDemo, resetCount, giftHook, giftSentHook, parivarHook, session, signedIn, signIn, completeProfile, signOut,
+    resetDemo, resetCount, giftHook, parivarHook, session, signedIn, signIn, completeProfile, signOut,
   };
 }
 
