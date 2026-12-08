@@ -23,7 +23,7 @@ import { CheckoutSheet, type CheckoutItem } from "@/components/market/CheckoutSh
 import { WalletImage } from "@/components/redpacket/RedPacket";
 import { useWalletCatalog } from "@/lib/app/use-wallet";
 import { walletImageSrc } from "@/lib/api/wallet";
-import { checkRoomPassword } from "@/lib/api/voice-rooms";
+import { checkRoomPassword, getRoomPassword, rememberRoomPassword } from "@/lib/api/voice-rooms";
 import { formatInr } from "@/lib/app/redpacket";
 import { CATEGORIES, PEOPLE, TASKS, gameById } from "@/lib/app/data";
 import { RoomTypeBadge } from "@/components/rooms/RoomCards";
@@ -750,7 +750,14 @@ function RoomPasswordSheet({ roomId, onClose }: { roomId: string | null; onClose
     if (room.server) {
       const serverId = room.server.id;
       setChecking(true);
-      checkRoomPassword(serverId, pw)
+      // The server lets a room's admins in whatever they type, but also lets them read the password: theirs is compared here
+      getRoomPassword(serverId)
+        .catch(() => null)
+        .then((real) => {
+          if (!real) return checkRoomPassword(serverId, pw);
+          if (pw === real) rememberRoomPassword(serverId, pw);
+          return pw === real;
+        })
         .then((ok) => {
           if (ok) {
             unlockRoom(room.id);

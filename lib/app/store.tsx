@@ -12,7 +12,7 @@ import { signOutLocally, type AuthUser } from "@/lib/auth/auth";
 import { api, freshToken, setUnauthorizedHandler, takeSuspensionNotice } from "@/lib/api/client";
 import { getMyCoinBalance } from "@/lib/api/wallet";
 import { subscribe } from "@/lib/realtime/stomp";
-import { checkRoomPassword, getMyRoomRelations, getRoomPassword, rememberRoomPassword, setRoomFollow, setRoomMembership } from "@/lib/api/voice-rooms";
+import { getMyRoomRelations, setRoomFollow, setRoomMembership } from "@/lib/api/voice-rooms";
 import { msUntilExpiry, myUserIdFromToken, readToken } from "@/lib/auth/token";
 import { tagsApi, type ServerTag } from "@/lib/api/room-games";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -604,40 +604,15 @@ function useAppState() {
         if (cp?.a) push({ kind: "love-home", personId: `srv-user:${cp.a}` });
         return;
       }
-      const iAmAdmin = (roomMeta.admins[room.id] ?? room.admins ?? []).includes("me");
-      const needsPassword = room.password && room.hostId !== "me" && !iAmAdmin && !unlocked.includes(roomId);
-      if (needsPassword && room.server) {
-        // Backend rooms don't list their admins here. The owner and admins are allowed to read the room's
-        // password, so try that first: if it answers, they walk straight in (the password is sent when
-        // joining the call); anyone else gets the usual password prompt.
-        const serverId = room.server.id;
-        getRoomPassword(serverId)
-          .then((pw) => {
-            if (!pw) throw new Error("no password");
-            rememberRoomPassword(serverId, pw);
-            unlockRoom(roomId);
-            if (room.vip && vip.level < 1) push({ kind: "vip-entry", roomId });
-            else enterRoom(roomId);
-          })
-          .catch(() =>
-            // Not an owner/admin: the server may still let this account skip the password (co-owner, staff
-            // internal ID). An empty check is never counted as a wrong guess; otherwise the usual prompt.
-            checkRoomPassword(serverId, "")
-              .then((ok) => {
-                if (!ok) return setSheet({ kind: "room-password", roomId });
-                unlockRoom(roomId);
-                if (room.vip && vip.level < 1) push({ kind: "vip-entry", roomId });
-                else enterRoom(roomId);
-              })
-              .catch(() => setSheet({ kind: "room-password", roomId })),
-          );
-        return;
-      }
+      // Only the owner walks into a locked room. Admins, co-owners and staff type the password like everyone else
+      const myId = myUserIdFromToken();
+      const iOwnIt = room.hostId === "me" || Boolean(myId && room.hostId === `srv-user:${myId}`);
+      const needsPassword = room.password && !iOwnIt && !unlocked.includes(roomId);
       if (needsPassword) setSheet({ kind: "room-password", roomId });
       else if (room.vip && vip.level < 1) push({ kind: "vip-entry", roomId });
       else enterRoom(roomId);
     },
-    [roomById, push, enterRoom, activeRoomId, vip.level, unlocked, roomMeta.admins, unlockRoom, toast],
+    [roomById, push, enterRoom, activeRoomId, vip.level, unlocked, toast],
   );
 
   const minimizeRoom = useCallback(() => setRoomOpen(false), []);
