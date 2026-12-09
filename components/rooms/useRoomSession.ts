@@ -166,7 +166,9 @@ export function useRoomSession(room: Room) {
       }),
     [],
   );
-  const roomChat = useServerRoomChat(room.server?.id ?? null, inRoom, myServerId, deliverServerChat, (m) => toast(m, "error"));
+  /** An unsent message leaves the chat. */
+  const dropChatLine = useCallback((lineId: string) => setMessages((list) => (list.some((m) => m.id === lineId) ? list.filter((m) => m.id !== lineId) : list)), []);
+  const roomChat = useServerRoomChat(room.server?.id ?? null, inRoom, myServerId, deliverServerChat, (m) => toast(m, "error"), dropChatLine);
   useEffect(() => {
     if (roomChat.historyError) addSystem(roomChat.historyError);
   }, [roomChat.historyError, addSystem]);
@@ -1473,6 +1475,7 @@ export function useRoomSession(room: Room) {
     messages,
     send,
     sendPhoto,
+    unsend: roomChat.unsend,
     photoProgress,
     reactions,
     react,

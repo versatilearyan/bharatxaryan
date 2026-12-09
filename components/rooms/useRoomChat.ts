@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readRoomChat, roomChatSend, roomChatTopic, sendRoomChatHttp, type RoomChatMessage } from "@/lib/api/voice-room-chat";
+import { readRoomChat, readRoomChatDeleted, roomChatSend, roomChatTopic, sendRoomChatHttp, unsendRoomChat, type RoomChatMessage } from "@/lib/api/voice-room-chat";
 import { SERVER_USER_PREFIX, useServerRooms } from "@/lib/app/server-rooms";
 import { ME_ID } from "@/lib/app/store";
 import type { RoomMessage } from "@/lib/app/types";
@@ -10,6 +10,9 @@ import { sendRoomChatImage } from "@/lib/api/social";
 
 /** Room chat lines from the server have ids starting with this. */
 export const SERVER_CHAT_PREFIX = "srv-chat:";
+/** A room chat line's id, from the server's message id (and back: undefined for lines the server gave no id). */
+export const chatLineId = (messageId: string) => `${SERVER_CHAT_PREFIX}id:${messageId}`;
+export const chatMessageId = (lineId: string) => (lineId.startsWith(`${SERVER_CHAT_PREFIX}id:`) ? lineId.slice(SERVER_CHAT_PREFIX.length + 3) : undefined);
 
 /**
  * A backend room's text chat: only what's said after you join (no earlier
@@ -23,7 +26,9 @@ export const SERVER_CHAT_PREFIX = "srv-chat:";
  */
 const REJECTED_TEXT = "Community rules ki wajah se yeh photo nahi bheji gayi.";
 
-export function useServerRoomChat(roomId: string | null, ready: boolean, myId: string | undefined, deliver: (list: RoomMessage[], history: boolean) => void, onSendError?: (message: string) => void) {
+export function useServerRoomChat(roomId: string | null, ready: boolean, myId: string | undefined, deliver: (list: RoomMessage[], history: boolean) => void, onSendError?: (message: string) => void, onDeleted?: (lineId: string) => void) {
+  const deletedRef = useRef(onDeleted);
+  deletedRef.current = onDeleted;
   const sendErrorRef = useRef(onSendError);
   sendErrorRef.current = onSendError;
   const { rememberPeople } = useServerRooms();
@@ -62,6 +67,11 @@ export function useServerRoomChat(roomId: string | null, ready: boolean, myId: s
   useEffect(() => {
     if (!roomId || !ready) return;
     return subscribe(roomChatTopic(roomId), (body) => {
+      const gone = readRoomChatDeleted(body);
+      if (gone) {
+        deletedRef.current?.(chatLineId(gone));
+        return;
+      }
       const m = readRoomChat(body);
       if (!m || (m.roomId && m.roomId !== roomId)) return;
       const lines = toLines([m]);
@@ -140,5 +150,21 @@ export function useServerRoomChat(roomId: string | null, ready: boolean, myId: s
     [roomId, ready, toLines],
   );
 
-  return { send, sendImage, historyError, retryHistory: () => undefined, connection: status };
+  /** Unsend your own line. Resolves to an error message, or "" when it's gone for everyone. */
+  const unsend = useCallback(
+    async (lineId: string): Promise<string> => {
+      const id = chatMessageId(lineId);
+      if (!roomId || !id) return "This message can't be unsent.";
+      try {
+        await unsendRoomChat(roomId, id);
+        deletedRef.current?.(lineId);
+        return "";
+      } catch (e) {
+        return e instanceof Error && e.message ? e.message : "Couldn't unsend. Try again.";
+      }
+    },
+    [roomId],
+  );
+
+  return { send, sendImage, unsend, historyError, retryHistory: () => undefined, connection: status };
 }

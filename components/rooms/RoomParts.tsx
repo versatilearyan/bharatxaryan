@@ -9,7 +9,7 @@ import { useLiveCounts } from "@/lib/app/live-counts";
 import { NewbieBadge } from "@/components/newbie/NewbieBadge";
 import { useIsNewbie } from "@/lib/app/newbie";
 import { AnimatePresence, motion } from "framer-motion";
-import { Armchair, AudioLines, Bell, Check, ChevronDown, Copy, Gavel, Gift, Hand, Heart, ImagePlus, ListOrdered, Lock, LogOut, Megaphone, MicOff, MonitorPlay, MoreHorizontal, Music2, Plus, Power, Send, Share2, Smile, Ticket, Trophy, UserPlus, UsersRound, Volume2, X } from "lucide-react";
+import { Undo2, Armchair, AudioLines, Bell, Check, ChevronDown, Copy, Gavel, Gift, Hand, Heart, ImagePlus, ListOrdered, Lock, LogOut, Megaphone, MicOff, MonitorPlay, MoreHorizontal, Music2, Plus, Power, Send, Share2, Smile, Ticket, Trophy, UserPlus, UsersRound, Volume2, X } from "lucide-react";
 import { GameArt } from "@/components/art/GameArt";
 import { GiftArt } from "@/components/art/GiftArt";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -19,6 +19,7 @@ import { EmojiPicker } from "@/components/ui/EmojiPicker";
 import { PersonAvatar } from "@/components/ui/PersonAvatar";
 import { VipBadge, VipBubbleArt, VipFrame, frameFit } from "@/components/effects/VipFx";
 import { useRoomFx } from "./useRoomFx";
+import { chatMessageId } from "./useRoomChat";
 import { PkPanel, PkSeatTag, SIDE } from "./PkParts";
 import { BLUE_SEAT, RED_SEAT, sideOfSeat, usePkState } from "./usePk";
 import { vipName } from "@/lib/app/levels";
@@ -625,6 +626,9 @@ function SeatGrid({ s, gold, width, gridRef }: { s: RoomSession; gold: boolean; 
 export function RoomChat({ s, className = "" }: { s: RoomSession; className?: string }) {
   const { fxFor } = useRoomFx(s);
   useMentionAlerts(s);
+  /** Your own message you're holding (or right-clicked): asks to unsend it. */
+  const [held, setHeld] = useState<RoomMessage | null>(null);
+  const closeHeld = useCallback(() => setHeld(null), []);
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   useEffect(() => {
@@ -655,9 +659,51 @@ export function RoomChat({ s, className = "" }: { s: RoomSession; className?: st
       <Announcement s={s} />
       {/* Only the newest few VIP bubbles keep moving; older ones hold still, so a long chat isn't dozens of animations */}
       {s.messages.map((m, i) => (
-        <ChatLine key={m.id} m={m} fxFor={fxFor} live={i >= s.messages.length - 4} />
+        <ChatLine key={m.id} m={m} fxFor={fxFor} live={i >= s.messages.length - 4} onHold={setHeld} />
       ))}
+      <UnsendSheet s={s} m={held} onClose={closeHeld} />
     </div>
+  );
+}
+
+/** Hold your own message: copy it, or unsend it for everyone in the room. */
+function UnsendSheet({ s, m, onClose }: { s: RoomSession; m: RoomMessage | null; onClose: () => void }) {
+  const { toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const text = m?.kind === "text" && !m.imageUrl ? m.text : "";
+  const unsend = async () => {
+    if (!m || busy) return;
+    setBusy(true);
+    const err = await s.unsend(m.id);
+    setBusy(false);
+    onClose();
+    toast(err || "Message unsent", err ? "error" : undefined);
+  };
+  return (
+    <BottomSheet open={Boolean(m)} onClose={onClose} title="Message">
+      <div className="space-y-1 pb-2">
+        {text ? (
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(text).catch(() => undefined);
+              toast("Copied");
+              onClose();
+            }}
+            className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold text-cream"
+          >
+            <Copy className="h-4 w-4" aria-hidden /> Copy
+          </button>
+        ) : null}
+        <button type="button" onClick={() => void unsend()} disabled={busy} className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold text-coral disabled:opacity-60">
+          <Undo2 className="h-4 w-4" aria-hidden />
+          <span>
+            {busy ? "Unsending…" : "Unsend"}
+            <span className="block text-xs font-normal text-cream/50">Removed for everyone in this room</span>
+          </span>
+        </button>
+      </div>
+    </BottomSheet>
   );
 }
 
@@ -681,7 +727,16 @@ function Announcement({ s }: { s: RoomSession }) {
  */
 const ChatLine = memo(ChatLineImpl);
 
-function ChatLineImpl({ m, fxFor, live = true }: { m: RoomMessage; fxFor: ReturnType<typeof useRoomFx>["fxFor"]; live?: boolean }) {
+function ChatLineImpl({ m, fxFor, live = true, onHold }: { m: RoomMessage; fxFor: ReturnType<typeof useRoomFx>["fxFor"]; live?: boolean; onHold?: (m: RoomMessage) => void }) {
+  // Hold your own message (phone) or right-click it (computer) to unsend it
+  const canHold = Boolean(onHold) && m.kind === "text" && m.authorId === ME_ID && chatMessageId(m.id) !== undefined;
+  const holdTimer = useRef<number | null>(null);
+  const wasHeld = useRef(false);
+  const cancelHold = () => {
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  };
+  useEffect(() => cancelHold, []);
   const person = usePeople();
   const myName = useApp().profile.name;
   // A bubble file that can't be played falls back to the plain bubble
@@ -817,7 +872,42 @@ function ChatLineImpl({ m, fxFor, live = true }: { m: RoomMessage; fxFor: Return
   })();
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className={m.kind === "text" && m.authorId !== ME_ID && mentions(m.text, myName) ? "rounded-2xl bg-gold/[0.08] ring-1 ring-gold/40" : undefined}>
-      {body}
+      {canHold ? (
+        <div
+          className="select-none [-webkit-touch-callout:none]"
+          onPointerDown={(e) => {
+            // Not from the full-screen photo, which opens outside this line
+            if (e.button !== 0 || !e.currentTarget.contains(e.target as Node)) return;
+            wasHeld.current = false;
+            cancelHold();
+            holdTimer.current = window.setTimeout(() => {
+              wasHeld.current = true;
+              onHold?.(m);
+            }, 450);
+          }}
+          onPointerUp={cancelHold}
+          onPointerCancel={cancelHold}
+          onPointerLeave={cancelHold}
+          onContextMenu={(e) => {
+            if (!e.currentTarget.contains(e.target as Node)) return;
+            e.preventDefault();
+            cancelHold();
+            wasHeld.current = e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType === "touch";
+            onHold?.(m);
+          }}
+          onClickCapture={(e) => {
+            // Letting go after a hold isn't a tap (it would open the photo)
+            if (!wasHeld.current) return;
+            wasHeld.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        >
+          {body}
+        </div>
+      ) : (
+        body
+      )}
     </motion.div>
   );
 }

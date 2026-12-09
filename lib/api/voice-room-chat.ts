@@ -102,5 +102,15 @@ export async function sendRoomChatHttp(roomId: string, message: string): Promise
   return readRoomChat(body);
 }
 
+/** Unsend your own room chat message: it disappears for everyone in the room. */
+export const unsendRoomChat = (roomId: string, messageId: string) =>
+  api<unknown>(`/api/voice-rooms/${encodeURIComponent(roomId)}/chat/${encodeURIComponent(messageId)}`, { method: "DELETE", auth: true, forbiddenIsAccess: true });
+
+/** The chat topic's "this message was unsent" event: the message's id, or null for anything else. */
+export function readRoomChatDeleted(raw: unknown): string | null {
+  const d = obj(raw);
+  return d?.type === "DELETED" ? (str(d.messageId) ?? null) : null;
+}
+
 export const roomChatTopic = (roomId: string) => `/topic/voice-rooms/${encodeURIComponent(roomId)}/chat`;
 export const roomChatSend = (roomId: string) => `/app/voice-rooms/${encodeURIComponent(roomId)}/chat`;
