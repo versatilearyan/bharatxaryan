@@ -367,9 +367,9 @@ export function useCoupleVideo(s: RoomSession) {
 
   const close = () => {
     if (mine && localOnly) setMine(null);
-    else if (shared && s.canModerate) {
+    else if (s.canModerate) {
       setMine(null);
-      s.setVideo(null);
+      if (shared) s.setVideo(null);
       // Back to an ordinary voice room once the screen is closed
       if (s.mode === "youtube") s.setMode("voice");
     }
@@ -425,6 +425,18 @@ export function CoupleScreen({ s, cv, onAdd }: { s: RoomSession; cv: CoupleVideo
             ) : null}
           </div>
           {mine ? <p className="px-2.5 pb-2 text-[10.5px] text-cream/55">Sirf aapke phone pe chal raha hai</p> : null}
+        </div>
+      ) : s.mode === "youtube" && s.canModerate ? (
+        // YouTube mode is on but nothing plays yet: the place to add the link
+        <div className="relative z-10 mx-4 mt-3 flex items-center gap-2.5 rounded-2xl bg-black/45 px-3 py-2.5 ring-1 ring-[#ff8fb0]/40 backdrop-blur-sm">
+          <YouTubeMark className="h-4 w-6 shrink-0" />
+          <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-cream">YouTube video saath mein dekho</p>
+          <button type="button" onClick={onAdd} className="shrink-0 rounded-full bg-[#14b8a6] px-3.5 py-1.5 text-[12px] font-bold text-white">
+            Add a video
+          </button>
+          <button type="button" onClick={close} aria-label="Close YouTube mode" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-cream/[0.09] text-cream">
+            <X className="h-3.5 w-3.5" aria-hidden />
+          </button>
         </div>
       ) : null}
     </>

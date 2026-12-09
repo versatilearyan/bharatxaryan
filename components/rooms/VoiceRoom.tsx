@@ -92,11 +92,7 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
           <div className="dk contents">
             {/* Slightly smaller seats leave more room for the chat */}
             {couple ? (
-              <>
-                <CoupleStage s={s} scale={seatScale} onInvite={() => setSheet("invite")} />
-                {/* The couple's YouTube screen: watch a video or just listen to music together */}
-                <CoupleScreen s={s} cv={coupleVideo} onAdd={() => setSheet("youtube")} />
-              </>
+              <CoupleStage s={s} scale={seatScale} onInvite={() => setSheet("invite")} />
             ) : arena ? <PkArena s={s} gold={vip} scale={seatScale} /> : s.room.newbie ? <NewbieSeatLayout s={s} scale={seatScale} /> : <SeatLayout s={s} gold={vip} scale={seatScale} />}
           </div>
         ) : (
@@ -115,6 +111,13 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
       <div ref={chatRef} className="relative z-10 mt-1 flex min-h-[72px] flex-1 basis-0 flex-col">
         <RoomChat s={s} className="min-h-0 flex-1 overflow-x-hidden pb-2" />
       </div>
+
+      {/* The couple's YouTube screen, below the chat: watch a video or just listen to music together */}
+      {couple ? (
+        <div className="dk relative z-10 shrink-0 pb-3">
+          <CoupleScreen s={s} cv={coupleVideo} onAdd={() => setSheet("youtube")} />
+        </div>
+      ) : null}
 
       {/* Controls */}
       <div className={`pb-safe relative z-10 shrink-0 border-t ${vip ? "border-gold/15 bg-[#1a0b11]/90" : "border-line bg-ink/90"} backdrop-blur`}>
@@ -149,6 +152,7 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
         onClose={close}
         s={s}
         onInvite={() => setSheet("invite")}
+        onYouTube={couple ? () => setSheet("youtube") : undefined}
         extra={
           <>
             {couple ? (

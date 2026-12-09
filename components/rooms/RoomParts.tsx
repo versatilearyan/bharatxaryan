@@ -1069,7 +1069,7 @@ const MODES: { id: RoomMode; icon: ReactNode; hint: string }[] = [
   { id: "kharidari", icon: <Gavel className="h-5 w-5" />, hint: "Auction" },
 ];
 
-function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolean; onClose: () => void; s: RoomSession; extra?: ReactNode; onInvite?: () => void }) {
+function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite, onYouTube }: { open: boolean; onClose: () => void; s: RoomSession; extra?: ReactNode; onInvite?: () => void; /** Couple Room: picking YouTube mode goes straight to the link box. */ onYouTube?: () => void }) {
   const { toast, leaveRoom, push } = useApp();
   const music = useMusic();
   const live = useServerRooms();
@@ -1111,7 +1111,8 @@ function RoomMenuSheetImpl({ open, onClose, s, extra, onInvite }: { open: boolea
                     aria-checked={on}
                     onClick={() => {
                       s.setMode(m.id);
-                      onClose();
+                      if (m.id === "youtube" && onYouTube) onYouTube();
+                      else onClose();
                     }}
                     className={`flex flex-col items-center gap-1 rounded-2xl py-2.5 ring-1 ${on ? "bg-coral/15 text-coral ring-coral" : "bg-cream/[0.05] text-cream ring-line"}`}
                   >
