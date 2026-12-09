@@ -10,9 +10,11 @@ import { motion } from "framer-motion";
 import { Compass, Hash, Plus, Radio, SearchX } from "lucide-react";
 import { RoomCover } from "./RoomCover";
 import { Chips, IconButton, SearchField, SectionTitle } from "@/components/ui/kit";
-import { RoomCard, RoomRow } from "./RoomCards";
+import { CoupleRoomTag, RoomCard, RoomRow } from "./RoomCards";
 import { personById } from "@/lib/app/data";
 import { useApp } from "@/lib/app/store";
+import { coupleNames, isCoupleRoomOf } from "@/lib/app/couple-room";
+import { myUserIdFromToken } from "@/lib/auth/token";
 import { useServerRooms } from "@/lib/app/server-rooms";
 import type { Room } from "@/lib/app/types";
 
@@ -158,34 +160,41 @@ export function RoomsScreen() {
 function MyRoomTab({ onFind }: { onFind: () => void }) {
   const { rooms, myRooms, push, isJoined, isFollowingRoom, recentRoomIds, openRoom, roomLevelOf } = useApp();
   const [tab, setTab] = useState<Mine>("Recents");
-  const mine = myRooms[0];
+  // Your own room(s), and your Couple Room as well (either partner's, whoever made it)
+  const me = myUserIdFromToken();
+  const couples = rooms.filter((r) => isCoupleRoomOf(r, me));
+  const own = myRooms.filter((r) => !isCoupleRoomOf(r, me));
+  const shown = new Set([...own, ...couples].map((r) => r.id));
   const list =
     tab === "Recents"
-      ? recentRoomIds.map((id) => rooms.find((r) => r.id === id)).filter((r): r is Room => !!r && r.id !== mine?.id)
-      : rooms.filter((r) => !r.createdByMe && r.id !== mine?.id && (tab === "Joined" ? isJoined(r.id) : isFollowingRoom(r.id)));
-  return (
-    <div className="px-4 pt-2">
-      {mine ? (
+      ? recentRoomIds.map((id) => rooms.find((r) => r.id === id)).filter((r): r is Room => !!r && !shown.has(r.id))
+      : rooms.filter((r) => !r.createdByMe && !shown.has(r.id) && (tab === "Joined" ? isJoined(r.id) : isFollowingRoom(r.id)));
+  const card = (r: Room, couple: boolean) => (
         <motion.button
+          key={r.id}
           type="button"
           whileTap={{ scale: 0.98 }}
-          onClick={() => openRoom(mine.id)}
+          onClick={() => openRoom(r.id)}
           className="relative flex w-full items-center gap-3 rounded-3xl bg-surface p-3 text-left ring-1 ring-line"
         >
           <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl">
-            <RoomCover room={mine} />
+            <RoomCover room={r} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-display text-[17px] font-bold text-cream">{mine.name}</span>
+            <span className="block truncate font-display text-[17px] font-bold text-cream">{couple ? coupleNames(r) : r.name}</span>
             <span className="mt-1 flex items-center gap-1.5 text-[11.5px]">
-              <span className="font-bold text-coral">{mine.type === "watch" ? "YouTube" : mine.type === "kharidari" ? "Kharidari" : "Voice"}</span>
-              {mine.permanent ? <RoomLevelBadge level={roomLevelOf(mine).level} size={22} /> : null}
-              <span className="truncate text-muted">ID {mine.code}</span>
+              <span className="font-bold text-coral">{r.type === "watch" ? "YouTube" : r.type === "kharidari" ? "Kharidari" : "Voice"}</span>
+              {couple ? <CoupleRoomTag /> : r.permanent ? <RoomLevelBadge level={roomLevelOf(r).level} size={22} /> : null}
+              <span className="truncate text-muted">ID {r.code}</span>
             </span>
           </span>
-          <span className="absolute right-0 top-0 rounded-bl-xl rounded-tr-3xl bg-coral px-2.5 py-0.5 text-[10.5px] font-bold text-white">My room</span>
+          <span className="absolute right-0 top-0 rounded-bl-xl rounded-tr-3xl bg-coral px-2.5 py-0.5 text-[10.5px] font-bold text-white">{couple ? "Couple room" : "My room"}</span>
         </motion.button>
-      ) : (
+  );
+  return (
+    <div className="px-4 pt-2">
+      <div className="space-y-3">
+        {own.length ? own.map((r) => card(r, false)) : (
         <button
           type="button"
           onClick={() => push({ kind: "create-room" })}
@@ -199,7 +208,9 @@ function MyRoomTab({ onFind }: { onFind: () => void }) {
             <span className="mt-0.5 block text-[12px] text-muted">Your own room shows up here</span>
           </span>
         </button>
-      )}
+        )}
+        {couples.map((r) => card(r, true))}
+      </div>
 
       <div role="tablist" aria-label="My rooms" className="mt-5 flex items-baseline gap-5">
         {MINE.map((t) => (

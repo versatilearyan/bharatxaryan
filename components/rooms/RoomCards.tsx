@@ -68,7 +68,7 @@ function OnlineNow({ n, mic }: { n: number; mic: number }) {
 
 /** Horizontal list row, like "Popular rooms" in the reference. */
 /** "💞 Couple Room": a room only its two partners can go in; everyone else can see it. */
-function CoupleRoomTag({ className = "" }: { className?: string }) {
+export function CoupleRoomTag({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 rounded-md p-[1px] shadow-[0_1px_6px_rgba(255,92,138,0.45)] ${className}`} style={{ background: "linear-gradient(90deg,#fff1c9,#e7bc72,#9a6a26)" }} aria-label="Couple Room, only for the couple">
       <span className="inline-flex items-center gap-1 rounded-[5px] bg-gradient-to-r from-[#8a1f45] to-[#3a0f24] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#ffe1ec]">

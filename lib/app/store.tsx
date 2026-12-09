@@ -640,7 +640,7 @@ function useAppState() {
     if (left && left !== activeRoomId) setUnlocked((u) => (u.includes(left) ? u.filter((x) => x !== left) : u));
   }, [activeRoomId]);
 
-  const myPermanentRoom = ownedRooms.find((r) => r.permanent);
+  const myPermanentRoom = ownedRooms.find((r) => r.permanent && !coupleOfRoom(r)); // a Couple Room is extra: it never takes the permanent room's place
 
   /** Pay for a permanent room (local demo coins). False when you can't. */
   const payForPermanentRoom = useCallback((): boolean => {

@@ -12,6 +12,7 @@ import { ProfileCpPill } from "@/components/rooms/RoomSocial";
 import { PhotoViewer } from "@/components/ui/PhotoViewer";
 import { FriendButton } from "@/components/social/FriendButton";
 import { ProfileFamilyPanel, ProfileMomentsPanel } from "@/components/profile/ProfileSocialPanels";
+import { isCoupleRoomOf } from "@/lib/app/couple-room";
 import { myUserIdFromToken } from "@/lib/auth/token";
 import { CpBannerPill } from "@/components/market/CpParts";
 import { SvgaAnim, preloadSvga } from "@/components/effects/SvgaAnim";
@@ -240,7 +241,7 @@ export function UserProfileBody({ personId, charmPoints, backendProfile = false,
   const sg = useServerGuard(personId);
   const guards = sg.enabled ? (sg.data?.guards ?? []).map((g) => ({ id: g.personId, value: g.guard })) : guardiansOf(personId);
   const rooms = useUserRooms(personId);
-  const roomList = [rooms.mine, ...rooms.joined].filter((r): r is Room => Boolean(r));
+  const roomList = [...rooms.hosting, ...rooms.joined].filter((r): r is Room => Boolean(r));
   const topGifts = GIFTS.filter((g) => (received[g.id] ?? 0) > 0)
     .sort((a, b) => b.cost - a.cost)
     .slice(0, 5);
@@ -698,11 +699,15 @@ export function BffChip({ tag, viewer }: { tag: Tag; viewer: string }) {
 function useUserRooms(personId: string) {
   const { rooms, isJoined, isFollowingRoom } = useApp();
   return useMemo(() => {
-    const mine = rooms.find((r) => r.hostId === personId && r.permanent) ?? rooms.find((r) => r.hostId === personId) ?? null;
+    // Their own room, plus their Couple Room (either partner's)
+    const uid = personId === ME_ID ? myUserIdFromToken() : personId.startsWith("srv-user:") ? personId.slice(9) : null;
+    const normal = rooms.filter((r) => r.hostId === personId && !isCoupleRoomOf(r, uid));
+    const main = normal.find((r) => r.permanent) ?? normal[0];
+    const hosting = [...(main ? [main] : []), ...rooms.filter((r) => isCoupleRoomOf(r, uid))];
     const joined = rooms.filter(
-      (r) => r.id !== mine?.id && (personId === ME_ID ? isJoined(r.id) || isFollowingRoom(r.id) : r.hostId === personId || r.seated.includes(personId) || seeded(`${personId}:${r.id}`) < 0.25),
+      (r) => !hosting.some((h) => h.id === r.id) && (personId === ME_ID ? isJoined(r.id) || isFollowingRoom(r.id) : r.hostId === personId || r.seated.includes(personId) || seeded(`${personId}:${r.id}`) < 0.25),
     );
-    return { mine, joined };
+    return { hosting, joined };
   }, [rooms, personId, isJoined, isFollowingRoom]);
 }
 
@@ -989,7 +994,7 @@ export function GuardScreen({ personId }: { personId: string }) {
 export function UserRoomsScreen({ personId }: { personId: string }) {
   const { pop, openRoom, roomLevelOf } = useApp();
   const person = usePeople();
-  const { mine, joined } = useUserRooms(personId);
+  const { hosting, joined } = useUserRooms(personId);
   const isMe = personId === ME_ID;
   const Row = ({ r }: { r: Room }) => (
     <li className="border-b border-line last:border-b-0">
@@ -1018,7 +1023,7 @@ export function UserRoomsScreen({ personId }: { personId: string }) {
     <div className="app-scroll h-full bg-ink pb-8">
       <ScreenHeader title={isMe ? "My rooms" : `${person(personId).name}'s rooms`} onBack={pop} />
       <h2 className="mx-4 mt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Hosting</h2>
-      <ul className="mx-4 mt-2 overflow-hidden rounded-2xl bg-gradient-to-br from-[#2c1622]/95 to-[#1b1622]/95 ring-1 ring-gold/15">{mine ? <Row r={mine} /> : <li className="px-4 py-3 text-[13px] text-muted">No room yet.</li>}</ul>
+      <ul className="mx-4 mt-2 overflow-hidden rounded-2xl bg-gradient-to-br from-[#2c1622]/95 to-[#1b1622]/95 ring-1 ring-gold/15">{hosting.length ? hosting.map((r) => <Row key={r.id} r={r} />) : <li className="px-4 py-3 text-[13px] text-muted">No room yet.</li>}</ul>
       <h2 className="mx-4 mt-5 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Joined</h2>
       <ul className="mx-4 mt-2 overflow-hidden rounded-2xl bg-gradient-to-br from-[#2c1622]/95 to-[#1b1622]/95 ring-1 ring-gold/15">
         {joined.map((r) => (

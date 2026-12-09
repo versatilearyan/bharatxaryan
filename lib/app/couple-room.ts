@@ -28,5 +28,11 @@ export function mayEnterCoupleRoom(room: Pick<Room, "name" | "settings" | "hostI
   return Boolean(myUserId && (myUserId === c.a || myUserId === c.b));
 }
 
+/** Is this the Couple Room of this backend user: either partner's, whoever of the two made it? */
+export function isCoupleRoomOf(room: Pick<Room, "name" | "settings" | "createdByMe">, userId: string | null): boolean {
+  const c = coupleOfRoom(room);
+  return Boolean(c && userId && (userId === c.a || userId === c.b));
+}
+
 /** "Aryan & Siddhi" from a Couple Room's name ("💞 Aryan & Siddhi"). */
 export const coupleNames = (room: Pick<Room, "name">) => room.name.replace(COUPLE_MARK, "").trim();
