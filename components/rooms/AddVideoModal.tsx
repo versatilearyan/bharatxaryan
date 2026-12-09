@@ -146,7 +146,6 @@ export function AddVideoModal({ open, onClose, onAdd }: { open: boolean; onClose
       >
         Add to room
       </Button>
-      <p className="mt-3 text-center text-[11px] leading-snug text-muted">Playback is local to your device in this preview. Syncing with others needs a live service.</p>
     </Modal>
   );
 }
