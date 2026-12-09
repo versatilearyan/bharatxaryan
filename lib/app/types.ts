@@ -14,6 +14,8 @@ export type Person = {
   /** Public numeric user ID people can search for. */
   uid: string;
   name: string;
+  /** Their own name, when `name` is the private name you gave them ("Change name"; only you see it). */
+  realName?: string;
   /** Uploaded profile picture (data URL). Falls back to the illustrated avatar. */
   photo?: string;
   /** Profile banner (https URL from the backend). Falls back to an illustration. */

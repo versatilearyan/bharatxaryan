@@ -76,6 +76,25 @@ const OrderButton = ({ song, onOrder, label = "Order" }: { song: Song; onOrder: 
   </button>
 );
 
+/** What the room hears now, for everyone (the person playing it, and every listener). */
+function NowPlayingBar() {
+  const { current, playing, roomNowPlaying } = useMusic();
+  const title = current?.title ?? roomNowPlaying?.title;
+  const artist = current ? current.artist : roomNowPlaying?.artist;
+  const on = current ? playing : Boolean(roomNowPlaying?.playing);
+  return (
+    <div className="mx-4 mb-2 flex items-center gap-3 rounded-2xl bg-[#3d9bff]/10 px-3 py-2 ring-1 ring-[#3d9bff]/30" role="status">
+      <motion.span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#3a2d6b] to-[#111] ring-1 ring-white/20" animate={on ? { rotate: 360 } : { rotate: 0 }} transition={on ? { duration: 4, repeat: Infinity, ease: "linear" } : { duration: 0.3 }}>
+        <Disc3 className="h-5 w-5 text-[#7fb6ff]" aria-hidden />
+      </motion.span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[10.5px] font-extrabold uppercase tracking-wider text-[#7fb6ff]">{title ? (on ? "Now playing" : "Paused") : "Nothing playing"}</span>
+        <span className="block truncate text-[13.5px] font-bold text-cream">{title ? `${title}${artist ? ` · ${artist}` : ""}` : "Order a song to start the music"}</span>
+      </span>
+    </div>
+  );
+}
+
 /** Songs ordered in the room, the library to order from, and uploading your own. */
 function MusicSheetImpl({ open, onClose, canControl = true, requests }: { open: boolean; onClose: () => void; canControl?: boolean; requests?: SongRequestsState }) {
   const m = useMusic();
@@ -97,6 +116,7 @@ function MusicSheetImpl({ open, onClose, canControl = true, requests }: { open: 
   return (
     <BottomSheet open={open} onClose={onClose} title={`🎵 ${m.queue.length} ${m.queue.length === 1 ? "song" : "songs"} ordered`} tall className="h-[84%]">
       <div className="flex h-full min-h-0 flex-col">
+        <NowPlayingBar />
         {canControl ? null : <p className="mx-4 mb-1 rounded-xl bg-gold/10 px-3 py-2 text-center text-[12px] font-semibold text-gold">{asking ? "Add songs you like. The room owner and admins order and play them." : "Only the room owner and admins can play songs here."}</p>}
         {canControl || asking ? (
         <div className="mx-4 flex rounded-full bg-surface p-1 ring-1 ring-line" role="tablist">
@@ -195,7 +215,7 @@ function MusicSheetImpl({ open, onClose, canControl = true, requests }: { open: 
         </div>
 
         {m.onlyHere && m.current?.id === m.onlyHere ? <p className="mx-4 mb-1 rounded-xl bg-gold/10 px-3 py-1.5 text-center text-[11.5px] text-gold">This song plays only for you: its website doesn&apos;t let us send it to the room.</p> : null}
-        {canControl ? <Player /> : <p className="shrink-0 border-t border-line bg-ink-2 px-4 py-3 text-center text-[12px] font-semibold text-cream/80">{m.current ? `Now playing: ${m.current.title} · ${m.current.artist}` : "Nothing playing"}</p>}
+        {canControl ? <Player /> : null}
       </div>
     </BottomSheet>
   );

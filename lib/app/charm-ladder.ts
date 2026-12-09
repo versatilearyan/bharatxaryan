@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from "react";
 import { api } from "@/lib/api/client";
 import { mediaSrc } from "@/lib/api/rewards";
-import { CHARM_TIERS, charmIconFor, type CharmTier } from "./progress";
+import { CHARM_TIERS, LEGACY_CHARM_TIERS, charmIconFor, type CharmTier } from "./progress";
 
 const KEY = "panchayat-charm-ladder-v1";
 const EVERY_MS = 3 * 60 * 1000;
@@ -34,9 +34,24 @@ function read(raw: unknown): CharmTier[] | null {
   return out;
 }
 
+/** The old ladder (charmLegacy users) keeps its points but shows the same uploaded badge for each level. */
+function iconsToLegacy(list: CharmTier[]) {
+  let changed = false;
+  for (const t of LEGACY_CHARM_TIERS) {
+    const url = list.find((x) => x.rank === t.rank)?.iconUrl;
+    if (t.iconUrl !== url) {
+      if (url) t.iconUrl = url;
+      else delete t.iconUrl;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function apply(list: CharmTier[]) {
+  const legacyChanged = iconsToLegacy(list);
   const same = list.length === CHARM_TIERS.length && list.every((t, i) => t.name === CHARM_TIERS[i].name && t.min === CHARM_TIERS[i].min && t.iconUrl === CHARM_TIERS[i].iconUrl);
-  if (same) return;
+  if (same && !legacyChanged) return;
   CHARM_TIERS.splice(0, CHARM_TIERS.length, ...list);
   version++;
   listeners.forEach((l) => l());

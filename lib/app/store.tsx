@@ -14,6 +14,7 @@ import { getMyCoinBalance } from "@/lib/api/wallet";
 import { subscribe } from "@/lib/realtime/stomp";
 import { getMyRoomRelations, setRoomFollow, setRoomMembership } from "@/lib/api/voice-rooms";
 import { msUntilExpiry, myUserIdFromToken, readToken } from "@/lib/auth/token";
+import { isNativeApp } from "@/lib/native/bridge";
 import { tagsApi, type ServerTag } from "@/lib/api/room-games";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CONVERSATIONS, INITIAL_COINS, INITIAL_PROFILE, NOTICES, PEOPLE, ROOMS } from "./data";
@@ -146,6 +147,8 @@ export const PERMANENT_ROOM_COST = 1000;
 const STORAGE_KEY = "panchayat-app-v3";
 /** v3: sessions from the real backend. Older mock sessions have no token and are dropped. */
 const SESSION_KEY = "panchayat-session-v3";
+/** The room you're in, for the Android app to put you back after its web view was restarted. */
+const RESUME_KEY = "panchayat-resume-room";
 
 type Saved = {
   profile: Profile;
@@ -639,6 +642,45 @@ function useAppState() {
     lastRoomId.current = activeRoomId;
     if (left && left !== activeRoomId) setUnlocked((u) => (u.includes(left) ? u.filter((x) => x !== left) : u));
   }, [activeRoomId]);
+
+  /*
+   * The Android app's web view can be closed by Android when the phone runs low on memory; the app opens the page
+   * again at once. Remember the room you're in, so after such a restart you're put straight back into it instead of
+   * landing on Home (a restart within 2 minutes; leaving a room on purpose forgets it).
+   */
+  useEffect(() => {
+    if (typeof window === "undefined" || !isNativeApp()) return;
+    const save = () => {
+      try {
+        if (activeRoomId) window.localStorage.setItem(RESUME_KEY, JSON.stringify({ id: activeRoomId, at: Date.now() }));
+        else window.localStorage.removeItem(RESUME_KEY);
+      } catch {
+        /* storage full or blocked */
+      }
+    };
+    save();
+    if (!activeRoomId) return;
+    const t = window.setInterval(save, 20_000);
+    return () => window.clearInterval(t);
+  }, [activeRoomId]);
+  const resumeTried = useRef(false);
+  useEffect(() => {
+    if (resumeTried.current || typeof window === "undefined" || !isNativeApp() || !session?.profileCompleted) return;
+    let saved: { id?: string; at?: number } | null = null;
+    try {
+      saved = JSON.parse(window.localStorage.getItem(RESUME_KEY) ?? "null");
+    } catch {
+      saved = null;
+    }
+    if (!saved?.id || !saved.at || Date.now() - saved.at > 120_000) {
+      resumeTried.current = true;
+      return;
+    }
+    // Wait for the room list to come in (it loads after the page opens)
+    if (!roomById(saved.id)) return;
+    resumeTried.current = true;
+    openRoom(saved.id);
+  }, [session?.profileCompleted, roomById, openRoom]);
 
   const myPermanentRoom = ownedRooms.find((r) => r.permanent && !coupleOfRoom(r)); // a Couple Room is extra: it never takes the permanent room's place
 

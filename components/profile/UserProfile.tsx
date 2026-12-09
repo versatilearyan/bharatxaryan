@@ -155,6 +155,7 @@ export function ProfileHero({ personId, topLeft, topRight, vipFresh = true, char
         ) : null}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <h1 className={`font-display text-[26px] font-extrabold ${banned ? "text-cream/50 line-through decoration-[#ff6b6b]/70" : nameTone(p.vip)}`} style={nameFace(p.nameFont)}><NameText text={p.name} /></h1>
+          {p.realName ? <span className="rounded-md bg-cream/[0.08] px-2 py-0.5 text-[11.5px] font-semibold text-cream/70" title="Their own name (the name above is only for you)">({p.realName})</span> : null}
           {banned ? <span className="rounded-md bg-[#e2404a] px-2 py-0.5 text-[11px] font-extrabold tracking-wide text-white">🚫 BANNED</span> : null}
           {officialCode ? (
             <>
@@ -795,7 +796,7 @@ export function UserProfileScreen({ personId }: { personId: string }) {
               <ChevronLeft className="h-6 w-6" />
             </button>
           }
-          topRight={personId === ME_ID ? undefined : <ProfileSafetyButton personId={personId} name={person(personId).name} />}
+          topRight={personId === ME_ID ? undefined : <ProfileSafetyButton personId={personId} name={person(personId).name} ownName={person(personId).realName} />}
         />
         {pub.isBackendUser && pub.status !== "ready" ? (
           <div role={pub.status === "loading" ? "status" : "alert"} className={`mx-4 mt-3 flex items-center gap-3 rounded-2xl px-4 py-3 ring-1 ${pub.status === "loading" ? "bg-surface ring-line" : "bg-[#ff8a8f]/10 ring-[#ff8a8f]/30"}`}>

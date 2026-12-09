@@ -8,6 +8,7 @@ import { ME_ID, useApp } from "./store";
 import { activeVipLevel } from "./vip-cosmetics";
 import { publicUserId } from "./public-ids";
 import { myUserIdFromToken } from "@/lib/auth/token";
+import { loadRemarks, useRemarks } from "./remarks";
 import type { Person } from "./types";
 
 /** Resolves a person id to a Person, including "me" (built from the editable demo profile). */
@@ -20,6 +21,10 @@ export function usePeople() {
   const myVip = me.profile.data?.vipActive !== undefined ? activeVipLevel(me.profile.data) : vip.level || undefined;
   // Names and pictures of people in backend rooms (from the participants API or LiveKit)
   const serverPeople = useServerPeople();
+  // The private names you gave people (only you see them)
+  const remarks = useRemarks();
+  const account = myUserIdFromToken() || null;
+  useEffect(() => loadRemarks(account), [account]);
   // People drawn without a name are looked up after the render (never during it)
   const lookup = useNameLookup();
   const missing = useRef<string[]>([]);
@@ -56,11 +61,14 @@ export function usePeople() {
         const userId = id.slice(SERVER_USER_PREFIX.length);
         const sp = serverPeople[id];
         if (!sp?.name && userId !== "unknown") missing.current.push(id);
+        const own = sp?.name || (userId === "unknown" ? "Room owner" : `User ${userId}`);
+        const remark = remarks[userId];
         return {
           id,
           uid: publicUserId(userId),
           // The backend's display name; "User 42" only when no name was sent
-          name: sp?.name || (userId === "unknown" ? "Room owner" : `User ${userId}`),
+          name: remark || own,
+          ...(remark ? { realName: own } : {}),
           photo: sp?.avatarUrl,
           banner: sp?.bannerUrl,
           handle: "",
@@ -96,6 +104,6 @@ export function usePeople() {
         }
       );
     },
-    [profile, myVip, serverLevel, serverPeople],
+    [profile, myVip, serverLevel, serverPeople, remarks],
   );
 }

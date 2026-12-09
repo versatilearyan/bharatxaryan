@@ -12,6 +12,25 @@ import { useApp } from "@/lib/app/store";
 
 const KEY = "panchayat-ref";
 
+/** The friend's code kept on this device (from an invite link or the sign-up form), or "". */
+export function rememberedReferral(): string {
+  try {
+    return window.localStorage.getItem(KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Keep (or with "" forget) the friend's code; it is sent once the profile is finished. */
+export function rememberReferral(code: string) {
+  try {
+    if (code) window.localStorage.setItem(KEY, code);
+    else window.localStorage.removeItem(KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
 export function ReferralCapture() {
   const { session } = useApp();
 

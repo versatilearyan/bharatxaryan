@@ -23,7 +23,9 @@ export const charmIconFor = (rank: number): CharmIcon => (rank <= 3 ? "star" : r
  * The original ladder. Everyone who joined before the admin ladder started (the server says charmLegacy: true)
  * keeps it for good, so their level never changes. Also used whenever it isn't known which ladder someone has.
  */
-export const LEGACY_CHARM_TIERS: readonly CharmTier[] = [
+// Their points stay as they are; the badge pictures uploaded in Admin > Charm levels are drawn for them too, level by
+// level (lib/app/charm-ladder.ts sets iconUrl here).
+export const LEGACY_CHARM_TIERS: CharmTier[] = [
   { name: "Star 1", icon: "star", rank: 1, min: 1_000 },
   { name: "Star 2", icon: "star", rank: 2, min: 4_000 },
   { name: "Star 3", icon: "star", rank: 3, min: 12_000 },

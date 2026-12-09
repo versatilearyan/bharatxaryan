@@ -77,7 +77,7 @@ export function CharmCard({ personId = "me", points, legacy }: { personId?: stri
       <section className="mx-4 mt-3 overflow-hidden rounded-2xl bg-gradient-to-br from-[#2a1f45] to-[#1a1626] p-4 ring-1 ring-[#b48bff]/30" aria-labelledby="charm-h">
         <div className="flex items-center justify-between">
           <h2 id="charm-h" className="flex items-center gap-1.5 text-[12.5px] font-semibold text-cream">
-            {charm.tier ? <CharmIconArt icon={charm.tier.icon} size={18} /> : null} Charm {charm.tier ? `· ${charm.tier.name}` : ""}
+            {charm.tier ? (charm.tier.iconUrl ? <CharmLevelArt tier={charm.tier} size={18} /> : <CharmIconArt icon={charm.tier.icon} size={18} />) : null} Charm {charm.tier ? `· ${charm.tier.name}` : ""}
           </h2>
           {doubleDay ? <span className="rounded-full bg-pink/20 px-2 py-0.5 text-[10.5px] font-extrabold text-pink">Double Charm Day ×2</span> : null}
         </div>

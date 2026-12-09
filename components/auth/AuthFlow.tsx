@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Check, Mail, RotateCw, UserRound } from "lucide-react";
+import { ArrowLeft, Check, Gift, Mail, RotateCw, UserRound } from "lucide-react";
 import { SunsetScene } from "@/components/art/SunsetScene";
 import { Logo } from "@/components/brand/Logo";
 import { useApp } from "@/lib/app/store";
 import type { Gender } from "@/lib/app/types";
 import { OTP_LENGTH, completeProfileRequest, emailError, maskEmail, requestEmailCode, signInWithGoogle, verifyEmailCode, type AuthMethod, type AuthUser } from "@/lib/auth/auth";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, api } from "@/lib/api/client";
+import { rememberReferral, rememberedReferral } from "@/components/rewards/ReferralCapture";
+import { coinText, useReferralRates } from "@/lib/api/referral-rates";
 import { AuthButton, Field } from "./parts";
 import { OtpInput } from "./OtpInput";
 import { GoogleButton } from "./GoogleButton";
@@ -475,6 +477,12 @@ function ProfileStep() {
   const [name, setName] = useState(session?.name?.slice(0, NAME_MAX) ?? "");
   const [gender, setGender] = useState<Gender | null>(null);
   const [dob, setDob] = useState("");
+  // Optional: the friend who invited you (filled in from an invite link)
+  const refId = useId();
+  const [refCode, setRefCode] = useState(() => (typeof window === "undefined" ? "" : rememberedReferral()));
+  const [refError, setRefError] = useState("");
+  const rates = useReferralRates();
+  const refOn = rates?.enabled !== false;
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState("");
@@ -497,6 +505,24 @@ function ProfileStep() {
     setSaving(true);
     setServerError("");
     setFieldErrors({});
+    setRefError("");
+    const code = refOn ? refCode.trim() : "";
+    if (code) {
+      // Checked first, so a wrong code can be fixed here; it's sent once the profile is saved (ReferralCapture)
+      try {
+        const r = await api<{ valid?: boolean; message?: string }>(`/api/v1/referrals/check?code=${encodeURIComponent(code)}`, { auth: true });
+        if (!r?.valid) {
+          setRefError(r?.message || "Ye referral code sahi nahi hai.");
+          setSaving(false);
+          return;
+        }
+      } catch (e) {
+        setRefError(messageOf(e, "Couldn't check the code. Try again."));
+        setSaving(false);
+        return;
+      }
+    }
+    rememberReferral(code);
     try {
       await completeProfileRequest({ name, gender, dob });
       completeProfile({ name, gender, dob });
@@ -552,6 +578,27 @@ function ProfileStep() {
           </Field>
         </div>
         <p className="-mt-0.5 text-[11.5px] text-muted">You need to be {MIN_AGE} or older. Your birthday isn&apos;t shown to anyone.</p>
+
+        {refOn ? (
+        <>
+        <Field label="Referral code" id={refId} icon={<Gift className="h-4.5 w-4.5" />} error={refError} hint="Optional">
+          <input
+            id={refId}
+            inputMode="numeric"
+            autoComplete="off"
+            value={refCode}
+            maxLength={12}
+            onChange={(e) => {
+              setRefCode(e.target.value.replace(/\D/g, ""));
+              setRefError("");
+            }}
+            placeholder="Your friend's code"
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-cream outline-none placeholder:text-cream/35"
+          />
+        </Field>
+        {rates?.codeBonus ? <p className="-mt-0.5 text-[11.5px] font-semibold text-gold">Dost ka code daalo aur {coinText(rates.codeBonus)} coins pao 🎁</p> : null}
+        </>
+        ) : null}
 
         <p role={serverError ? "alert" : undefined} className="mt-4 min-h-[18px] text-center text-[12px] font-semibold text-[#ff8a8f]">
           {serverError}

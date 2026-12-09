@@ -39,7 +39,7 @@ import { nameFace } from "@/lib/app/fonts";
 import { ParivarTag } from "@/components/parivar/ParivarScreens";
 import { LevelPill } from "@/components/profile/IdTags";
 import { ANIMATED_EMOTES, EmoteBurst, GAME_EMOTES, STICKER_EMOTES } from "./Emotes";
-import { MentionPicker, MentionText, mentions, useMentionAlerts } from "./Mentions";
+import { MentionPicker, MentionText, mentions, useHoldToTag, useMentionAlerts } from "./Mentions";
 import { CpLink, useCpLevelBetween } from "./RoomSocial";
 import { ChatInviteSheet } from "@/components/social/Invites";
 import { lazySheet } from "@/components/ui/lazySheet";
@@ -260,6 +260,8 @@ export function Seat({ s, index, size = 56, gold = false, numbered = false }: { 
   const speaking = id ? s.speakingIds.includes(id) : false;
   const reactions = s.reactions.filter((r) => id && r.personId === id);
   const p = id ? person(id) : null;
+  // Press and hold someone's seat to @tag them in the chat
+  const hold = useHoldToTag(p);
   const closed = s.closedSeats.includes(index);
   const seatMuted = s.mutedSeats.includes(index);
   const { fxFor } = useRoomFx(s);
@@ -340,6 +342,7 @@ export function Seat({ s, index, size = 56, gold = false, numbered = false }: { 
           transition={{ type: "spring", stiffness: 380, damping: 30 }}
           whileTap={{ scale: 0.92 }}
           onClick={() => s.openCard(p.id)}
+          {...hold}
           aria-label={p.id === ME_ID ? "Your seat" : `${p.name}${role ? `, ${role}` : ""}${speaking ? ", speaking" : ""}`}
           className="relative"
         >

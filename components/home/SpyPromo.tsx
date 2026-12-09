@@ -12,9 +12,9 @@ import { ChaupalBackdrop, JasoosChacha } from "@/components/games/spy/SpyArt";
 import { rememberPlayed } from "@/lib/games/live";
 import { useApp } from "@/lib/app/store";
 import { useGraphics } from "@/lib/app/graphics";
+import { tightMemory } from "@/components/effects/SvgaAnim";
 
 /** iPhones close a page that uses a lot of memory: the card holds still there (and on light/smooth graphics). */
-const isIos = () => typeof navigator !== "undefined" && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
 const OUT = "#1a0b12";
 
@@ -108,7 +108,7 @@ export function SpyPromo() {
   const { push } = useApp();
   const g = useGraphics();
   // Held still on iPhones and light/smooth graphics: no endless loops, no big moving layers
-  const still = g.lite || g.calm || isIos();
+  const still = g.lite || g.calm || tightMemory();
   const loop = <T,>(v: T) => (still ? undefined : v);
   const open = () => {
     rememberPlayed("spy");

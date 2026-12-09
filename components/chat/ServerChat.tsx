@@ -139,7 +139,8 @@ function InboxRow({ c, onOpen }: { c: ChatConversation; onOpen: (personId: strin
   // Their public profile (name, photo, look), fetched right away so the picture shows in the list
   usePublicProfile(personId);
   const p = personId ? person(personId) : null;
-  const name = c.otherName ?? (personId && known[personId]?.name) ?? (c.otherUserId ? `User ${c.otherUserId}` : "Chat");
+  // The private name you gave them wins (only you see it)
+  const name = (p?.realName ? p.name : undefined) ?? c.otherName ?? (personId && known[personId]?.name) ?? (c.otherUserId ? `User ${c.otherUserId}` : "Chat");
   const unread = c.unreadCount ?? 0;
   const online = !group && c.otherUserId ? (chat.presence[c.otherUserId]?.online ?? c.otherOnline) : false;
   const goToRoom = useGoToRoom();
@@ -312,7 +313,7 @@ export function ServerInbox({ query }: { query: string }) {
   const needle = query.trim().toLowerCase();
   const [showRequests, setShowRequests] = useState(false);
   const matches = useMemo(
-    () => (inbox.data ?? []).filter((c) => !needle || (c.otherName ?? (c.otherUserId ? person(`${SERVER_USER_PREFIX}${c.otherUserId}`).name : "")).toLowerCase().includes(needle)),
+    () => (inbox.data ?? []).filter((c) => !needle || [c.otherName ?? "", c.otherUserId ? person(`${SERVER_USER_PREFIX}${c.otherUserId}`).name : ""].join(" ").toLowerCase().includes(needle)),
     [inbox.data, needle, person],
   );
   // Message requests from people who aren't your friends live in their own folder
@@ -643,7 +644,9 @@ export function ServerConversationView({ personId }: { personId: string }) {
   // The chat as the list knows it: group or direct, muted, blocked, who's online
   const conv = convId ? chat.inbox.data?.find((c) => c.id === convId) : undefined;
   const group = conv?.kind === "GROUP";
-  const official = Boolean(conv?.systemConversation || conv?.official);
+  // Sarpanch / Munshi ji: read-only. An Official ID (001, 002, ...) has the blue tick but is a normal chat: anyone can write
+  const readOnly = Boolean(conv?.systemConversation);
+  const official = readOnly || Boolean(conv?.official);
   const { info: groupInfo, setInfo: setGroupInfo } = useGroupInfo(convId, Boolean(group));
   const [infoOpen, setInfoOpen] = useState(false);
   const [sel, setSel] = useState<ChatMessage | null>(null);
@@ -743,7 +746,7 @@ export function ServerConversationView({ personId }: { personId: string }) {
           <IconButton label="Back" onClick={pop} className="!bg-transparent">
             <ChevronLeft className="h-6 w-6" />
           </IconButton>
-          <button type="button" disabled={!userId && !group} onClick={() => (official ? (conv?.systemKind === "MUNSHI" ? setSheet({ kind: "ticket" }) : push({ kind: "sarpanch" })) : group ? setInfoOpen(true) : setSheet({ kind: "person", personId }))} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+          <button type="button" disabled={!userId && !group} onClick={() => (readOnly ? (conv?.systemKind === "MUNSHI" ? setSheet({ kind: "ticket" }) : push({ kind: "sarpanch" })) : group ? setInfoOpen(true) : setSheet({ kind: "person", personId }))} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
             {group ? (
               <span className="grid h-[38px] w-[38px] shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#7b5cff] to-[#f4515b] text-white">
                 {(groupInfo?.imageUrl ?? conv?.otherAvatarUrl) ? (
@@ -893,7 +896,7 @@ export function ServerConversationView({ personId }: { personId: string }) {
           {failedText?.error ?? pickError}
         </p>
       ) : null}
-      {official ? (
+      {readOnly ? (
         <div className="pb-safe border-t border-line bg-ink/95 px-4 py-3 text-center text-[12px] text-muted" role="status">
           <span className="inline-flex items-center gap-1">
             <OfficialTick className="h-3.5 w-3.5" /> Official messages from Panchayat. You can&apos;t reply here.

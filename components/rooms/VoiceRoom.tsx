@@ -23,6 +23,7 @@ import { AddVideoModal } from "./AddVideoModal";
 import { YouTubeMark } from "./YouTubePlayer";
 import { giftCategories, giftCategoryKind } from "@/lib/app/data";
 import { RoomTools } from "./RoomTools";
+import { RoomTagHost } from "./Mentions";
 
 export function VoiceRoom({ s }: { s: RoomSession }) {
   const [sheet, setSheet] = useState<null | "gift" | "emoji" | "menu" | "invite" | "pk" | "music" | "scene" | "youtube">(null);
@@ -138,6 +139,7 @@ export function VoiceRoom({ s }: { s: RoomSession }) {
       </div>
 
       <NewbieWelcome s={s} />
+      <RoomTagHost onInsert={(tag) => setDraft((d) => (d && !/\s$/.test(d) ? `${d} ${tag}` : d + tag))} />
       {s.room.server ? <RoomTools s={s} /> : null}
       <GiftPanel open={sheet === "gift"} onClose={close} s={s} initialCategory={cpCategory} />
       {couple ? <CoupleSceneSheet s={s} open={sheet === "scene"} onClose={close} /> : null}

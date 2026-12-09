@@ -139,6 +139,9 @@ function useMusicState() {
   const [playing, setPlaying] = useState(false);
   const [repeat, setRepeat] = useState(false);
   const [pos, setPos] = useState(0);
+  /** Bumped when a finished song hands over to the next one, so the same song ordered twice still restarts. */
+  const [turn, setTurn] = useState(0);
+  const loadedTurn = useRef(0);
   const current = queue[index] ? songById(queue[index]) : undefined;
   /** The song that could not be sent into the call (the host of the file refused the request), so it plays only here. */
   const [onlyHere, setOnlyHere] = useState<string | null>(null);
@@ -152,9 +155,12 @@ function useMusicState() {
   currentIdRef.current = current?.id;
   const nowPlayingRef = useRef<RoomNowPlaying | null>(null);
   const sentByMe = useRef<string[]>([]);
+  /** When the room last said a song is playing. An old "playing" (left by someone whose phone closed) never blocks. */
+  const nowPlayingAt = useRef(0);
   const othersOnAir = useCallback(() => {
     const np = nowPlayingRef.current;
-    return !!np && np.playing && !sentByMe.current.includes(songKey(np.title, np.artist));
+    const fresh = Date.now() - nowPlayingAt.current < 8 * 60 * 1000;
+    return !!np && np.playing && fresh && !sentByMe.current.includes(songKey(np.title, np.artist));
   }, []);
   const onAirWarning = useCallback(() => {
     const np = nowPlayingRef.current;
@@ -196,7 +202,9 @@ function useMusicState() {
       setPos(0);
       return;
     }
-    if (a.src.endsWith(src) && a.src !== "") return;
+    const fresh = loadedTurn.current !== turn;
+    loadedTurn.current = turn;
+    if (a.src.endsWith(src) && a.src !== "" && !fresh) return;
     a.crossOrigin = cors ? "anonymous" : null;
     a.onerror = () => {
       // The other site did not allow the request: play it for this person only, instead of nothing
@@ -221,16 +229,22 @@ function useMusicState() {
       return;
     }
     a.play().catch(() => setPlaying(false));
-  }, [src, cors, currentId, toast, othersOnAir, onAirWarning]);
+  }, [src, cors, currentId, toast, othersOnAir, onAirWarning, turn]);
 
+  /** The song now playing is done (it ended, or was skipped): it leaves the ordered list and the next ordered
+   * song plays. The list never loops back to a song that already played; when it's empty the music stops. */
+  const indexRef = useRef(index);
+  indexRef.current = index;
   const next = useCallback(() => {
-    setIndex((i) => (queue.length ? (i + 1) % queue.length : 0));
-    if (queue.length === 1 && audio.current) {
-      audio.current.currentTime = 0;
-      audio.current.play().catch(() => {});
-    }
-  }, [queue.length]);
-  // At the end of a song: repeat it, or move on (the queue loops)
+    const at = indexRef.current;
+    setQueue((q) => {
+      const rest = q.filter((_, i) => i !== at);
+      setIndex(at < rest.length ? at : 0);
+      return rest;
+    });
+    setTurn((t) => t + 1);
+  }, []);
+  // At the end of a song: repeat it, or the next ordered song plays
   useEffect(() => {
     const a = audio.current;
     if (!a) return;
@@ -301,6 +315,7 @@ function useMusicState() {
   const syncRoomId = activeRoomId && /^\d+$/.test(activeRoomId) ? activeRoomId : null;
   const [roomNowPlaying, setRoomNowPlayingState] = useState<RoomNowPlaying | null>(null);
   const setRoomNowPlaying = useCallback((np: RoomNowPlaying | null) => {
+    if (np?.playing) nowPlayingAt.current = Date.now();
     nowPlayingRef.current = np;
     setRoomNowPlayingState(np);
   }, []);

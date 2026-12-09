@@ -13,11 +13,19 @@ type Lane = { parser: import("svga").Parser | null; queue: Promise<unknown>; wai
 const lanes: Lane[] = [];
 function laneCount() {
   // iPhone: one file at a time, so only one file's pictures are being unpacked at any moment (see shrink)
-  if (isIos()) return 1;
+  if (tightMemory()) return 1;
   return typeof document !== "undefined" && document.documentElement.hasAttribute("data-lite") ? 2 : 3;
 }
 export function isIos() {
   return typeof navigator !== "undefined" && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+}
+/**
+ * Pages that are closed without warning when they use much memory: Safari on iPhone, and the Android app's web view
+ * (Android kills the page, the app opens it again and you were out of your room). Big animations there are never
+ * unpacked ahead, are kept at a capped size, and are freed as soon as they end.
+ */
+export function tightMemory() {
+  return isIos() || (typeof navigator !== "undefined" && /PanchayatApp\//.test(navigator.userAgent));
 }
 /** The line with the fewest files waiting. */
 function pickLane(): Lane {
@@ -33,7 +41,7 @@ export function preloadSvga(src: string) {
   if (path.endsWith(".mp4") || /\.(png|jpe?g|webp|gif|avif)$/.test(path)) return Promise.resolve(undefined);
   // iPhone: only downloaded ahead, not unpacked. Unpacked here it would be kept at full size (the size it's shown at
   // isn't known yet), next to the smaller copy made when it plays: hundreds of MB for one big gift
-  if (isIos()) return fileUrl(src).then((f) => void f.done());
+  if (tightMemory()) return fileUrl(src).then((f) => void f.done());
   return load(src);
 }
 
@@ -126,7 +134,7 @@ export function keepSize(shownCssPx: number) {
   // iPhone, full-screen gifts and entries: a big gift is 100+ pictures as large as the screen (one unpacked at full
   // size took ~1 GB, and Safari closed the page). Kept at about 1.5x the screen's points: a little softer, a fraction
   // of the memory
-  return isIos() ? 1280 : 0;
+  return tightMemory() ? 1280 : 0;
 }
 
 let resizeWorks: boolean | undefined;
@@ -228,7 +236,7 @@ async function load(src: string, px = 0) {
       Promise.all([import("svga"), file]).then(async ([{ Parser }, f]) => {
         // iPhone: pictures come packed and are unpacked one by one at the size they're kept at (see shrink), not all at
         // full size at once (a big gift: ~300 MB of pictures, ~1 GB in the browser, before being shrunk)
-        const parser = (lane.parser ??= new Parser(isIos() ? { isDisableImageBitmapShim: true } : undefined));
+        const parser = (lane.parser ??= new Parser(tightMemory() ? { isDisableImageBitmapShim: true } : undefined));
         try {
           return await shrink(await parser.load(f.url), px);
         } catch (e) {
@@ -543,7 +551,7 @@ function keepStill(key: string, url: string) {
   }
 }
 function stillOnly(px: number, loop: number, fill?: SvgaFill) {
-  return isIos() && px > 0 && px <= 320 && loop === 0 && !fill;
+  return tightMemory() && px > 0 && px <= 320 && loop === 0 && !fill;
 }
 /** Drops a parsed file from memory now if nothing else is showing it (after its still picture was taken). */
 function forget(key: string) {
@@ -611,7 +619,7 @@ function SvgaCanvas({ src, loop = 0, className = "", style, onEnd, onReady, onEr
       release(useKey);
       // iPhone: a gift or entry that played once is freed when it ends (the next one unpacks it again from the phone's
       // copy), so a run of big gifts never piles up in memory
-      if (snap || (isIos() && loop > 0)) forget(fileKey(useKey));
+      if (snap || (tightMemory() && loop > 0)) forget(fileKey(useKey));
     }
     // Cards far below the screen (a long Bag or Shop) wait until they come near it, so the ones you see load first
     const near = (): Promise<void> =>

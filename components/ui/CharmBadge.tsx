@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useMe } from "@/lib/app/me-store";
 import { ME_ID, useApp } from "@/lib/app/store";
 import { charmArtFor, charmInfo, charmTiersFor, type CharmBadgeArt, type CharmIcon, type CharmTier } from "@/lib/app/progress";
@@ -113,12 +113,57 @@ const LEVEL_TONE: Record<number, [string, string]> = {
   12: ["#ffdc7a", "#a8700f"],
 };
 
+/** Width ÷ height of uploaded badge pictures, once loaded (so the count sits in the right place). */
+const uploadedRatio = new Map<string, number>();
+
+/**
+ * A badge picture uploaded in Admin > Charm levels, with the charm count written on it (owner, 2026-12-09: the number
+ * inside the badge, like the built-in art). A wide badge (emblem on the left, a pill on the right) gets it in the pill;
+ * a round or square one (a crown) in its middle.
+ */
+function UploadedCountBadge({ url, count, deep, height, title, label }: { url: string; count: string; deep: string; height: number; title: string; label: string }) {
+  const [ratio, setRatio] = useState(() => uploadedRatio.get(url) ?? 0);
+  const h = Math.round(height * 1.35);
+  const r = ratio || 2.8;
+  const w = Math.round(h * r);
+  const wide = r >= 1.8;
+  const fs = h * (wide ? (count.length > 5 ? 0.33 : count.length > 4 ? 0.38 : 0.44) : count.length > 4 ? 0.26 : 0.32);
+  return (
+    <span className="relative inline-block shrink-0 align-middle" style={{ width: w, height: h }} title={title} role="img" aria-label={label}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={url}
+        alt=""
+        width={w}
+        height={h}
+        className="absolute inset-0 h-full w-full object-contain"
+        draggable={false}
+        onLoad={(e) => {
+          const im = e.currentTarget;
+          if (!im.naturalWidth || !im.naturalHeight) return;
+          const n = im.naturalWidth / im.naturalHeight;
+          uploadedRatio.set(url, n);
+          if (Math.abs(n - ratio) > 0.01) setRatio(n);
+        }}
+      />
+      <span
+        className="absolute inset-y-0 grid place-items-center whitespace-nowrap font-display font-black italic leading-none text-white"
+        style={{ left: wide ? "46%" : "8%", right: wide ? "9%" : "8%", fontSize: fs, textShadow: `0 1px 0 ${deep}, 0 1px 3px rgb(0 0 0 / 0.75)`, WebkitTextStroke: wide ? undefined : `${Math.max(1, h / 30)}px ${deep}`, paintOrder: "stroke fill" }}
+        aria-hidden
+      >
+        {count}
+      </span>
+    </span>
+  );
+}
+
 function CharmCountBadge({ tier, points, title, height = 30 }: { tier: CharmTier; points: number; title: string; height?: number }) {
   // Up to 6 digits as is (577667); from a million it's shortened so it fits (1.35M)
   const count = points >= 1_000_000 ? `${(points / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M` : String(points);
   const art = tier.iconUrl ? undefined : charmArtFor(tier.rank);
   const deep = (LEVEL_TONE[Math.min(tier.rank, 12)] ?? ["#ffd36b", "#d98a14"])[1];
   const label = `Charm ${tier.name}, ${points.toLocaleString("en-IN")} points`;
+  if (tier.iconUrl) return <UploadedCountBadge url={tier.iconUrl} count={count} deep={deep} height={height} title={title} label={label} />;
   if (!art) {
     const p = PALETTE[tier.icon];
     return (
@@ -170,18 +215,11 @@ export function CharmBadge({ personId, size = "sm", showName = false, light = fa
   const first = charmTiersFor(onLegacy)[0];
   // With showCount: a bit bigger on profiles (md) than in rows like the room card (sm)
   const countH = size === "md" ? 22 : 17;
-  // Below the first level there's no badge yet: profiles and the room card show just the count
+  // Below the first level: profiles and the room card still show the count inside the first level's badge (owner,
+  // 2026-12-09: the badge, never a bare "12,55,279 charm"); elsewhere nothing yet
   if (!c.tier) {
-    if (!showCount) return null;
-    return (
-      <span
-        className={`${light ? "" : "lt-charm "}inline-flex shrink-0 items-center rounded-full align-middle font-extrabold leading-none ${size === "md" ? "px-2.5 py-1 text-[11.5px]" : "px-1.5 py-[3px] text-[10px]"}`}
-        style={{ background: light ? "#fdf3dc" : "rgb(255 255 255 / 0.08)", color: light ? "#b07a1e" : "#f3e6cf", boxShadow: light ? undefined : "inset 0 0 0 1px rgb(255 255 255 / 0.12)" }}
-        title={`Charm · ${c.points.toLocaleString("en-IN")} points (${first?.name ?? "Star 1"} at ${(first?.min ?? 0).toLocaleString("en-IN")})`}
-      >
-        {c.points.toLocaleString("en-IN")} charm
-      </span>
-    );
+    if (!showCount || !first) return null;
+    return <CharmCountBadge tier={first} points={c.points} title={`Charm · ${c.points.toLocaleString("en-IN")} points (${first.name} at ${first.min.toLocaleString("en-IN")})`} height={countH} />;
   }
   const p = PALETTE[c.tier.icon];
   const md = size === "md";

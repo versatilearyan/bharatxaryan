@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Ban, Flag, MoreVertical, Plus, ShieldCheck, X } from "lucide-react";
+import { Ban, Flag, MoreVertical, PencilLine, Plus, ShieldCheck, X } from "lucide-react";
+import { REMARK_MAX, saveRemark, useRemarks } from "@/lib/app/remarks";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { useApp } from "@/lib/app/store";
 import { setUserBlocked } from "@/lib/api/chat";
@@ -148,9 +149,69 @@ export function ReportHost() {
   );
 }
 
-/** The "⋯" button on someone else's profile: report them or block them. */
-export function ProfileSafetyButton({ personId, name }: { personId: string; name: string }) {
+/** "Change name": a private name for someone. Only you see it (rooms, chat, tags); blank removes it. */
+function ChangeNameSheet({ open, onClose, userId, ownName }: { open: boolean; onClose: () => void; userId: string; ownName: string }) {
   const { toast } = useApp();
+  const remarks = useRemarks();
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) setValue(remarks[userId] ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, userId]);
+  const save = async (next: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const saved = await saveRemark(userId, next);
+      toast(saved ? `Saved. Only you see "${saved}".` : "Name removed");
+      onClose();
+    } catch (e) {
+      toast(e instanceof Error && e.message ? e.message : "Couldn't save the name.", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Change name">
+      <div className="px-4 pb-6">
+        <p className="text-[12.5px] text-cream/70">
+          A name for <span className="font-bold text-cream">{ownName}</span> that only you see: in rooms, chats and when you tag them. You can still tag them by their own name too.
+        </p>
+        <input
+          value={value}
+          onChange={(e) => setValue([...e.target.value].slice(0, REMARK_MAX).join(""))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void save(value);
+          }}
+          autoFocus
+          placeholder="Nickname"
+          aria-label="Nickname"
+          className="mt-3 h-12 w-full rounded-xl bg-black/30 px-3 text-[15px] text-cream ring-1 ring-white/10 placeholder:text-cream/35 focus:outline-none focus:ring-gold/50"
+        />
+        <p className="mt-1 text-right text-[11px] text-cream/40">
+          {[...value].length}/{REMARK_MAX}
+        </p>
+        <div className="mt-2 flex gap-2">
+          {remarks[userId] ? (
+            <button type="button" disabled={busy} onClick={() => void save("")} className="h-12 flex-1 rounded-full bg-cream/[0.07] text-[14px] font-bold text-cream ring-1 ring-white/10 disabled:opacity-50">
+              Remove
+            </button>
+          ) : null}
+          <button type="button" disabled={busy || !value.trim()} onClick={() => void save(value)} className="h-12 flex-[2] rounded-full bg-gradient-to-b from-[#ffe9a8] to-[#e0a93a] font-display text-[15px] font-black text-[#4a2600] disabled:opacity-45">
+            {busy ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** The "⋯" button on someone else's profile: change the name you see for them, report them or block them. */
+export function ProfileSafetyButton({ personId, name, ownName }: { personId: string; name: string; /** Their own name, when `name` is the one you gave them. */ ownName?: string }) {
+  const { toast } = useApp();
+  const remarks = useRemarks();
+  const [naming, setNaming] = useState(false);
   const uid = personId.startsWith("srv-user:") ? personId.slice(9) : /^\d+$/.test(personId) ? personId : null;
   const [open, setOpen] = useState(false);
   const [blocked, setBlocked] = useState<boolean | null>(null);
@@ -188,6 +249,22 @@ export function ProfileSafetyButton({ personId, name }: { personId: string; name
             type="button"
             onClick={() => {
               setOpen(false);
+              setNaming(true);
+            }}
+            className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-cream hover:bg-cream/[0.04]"
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-gold/10 text-gold">
+              <PencilLine className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14.5px] font-semibold">Change name</span>
+              <span className="block truncate text-[11.5px] text-muted">{remarks[uid] ? `"${remarks[uid]}" · only you see it` : "Give them a nickname only you see"}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
               openReport({ type: "USER", userId: uid, name });
             }}
             className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-coral hover:bg-cream/[0.04]"
@@ -206,6 +283,7 @@ export function ProfileSafetyButton({ personId, name }: { personId: string; name
           </button>
         </div>
       </BottomSheet>
+      <ChangeNameSheet open={naming} onClose={() => setNaming(false)} userId={uid} ownName={ownName ?? name} />
     </>
   );
 }
