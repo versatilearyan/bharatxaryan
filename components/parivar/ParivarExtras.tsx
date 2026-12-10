@@ -908,7 +908,7 @@ export function KavachSheet({ p, open, onClose, onChanged }: Props) {
                 <>
                   <p className="font-display text-[18px] font-extrabold text-cream">{a.name} is on</p>
                   <p className="text-[12.5px] text-speak">
-                    Stops {a.strength}% of Chori attempts · {countdown(a.expiresAt, now)} left
+                    {a.untilBroken ? `Stops the next Chori · stays until a Chori breaks it${d.data.stock ? ` · ${n(d.data.stock)} more in stock` : ""}` : `Stops ${a.strength}% of Chori attempts · ${countdown(a.expiresAt, now)} left`}
                   </p>
                 </>
               ) : (
@@ -928,7 +928,7 @@ export function KavachSheet({ p, open, onClose, onChanged }: Props) {
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13.5px] font-bold text-cream">{t.name}</span>
                       <span className="text-[11.5px] text-muted">
-                        Stops {t.strength}% · lasts {t.durationMinutes >= 60 ? `${Math.round(t.durationMinutes / 60)}h` : `${t.durationMinutes}m`}
+                        {t.untilBroken ? "Stops 1 Chori · no time limit" : `Stops ${t.strength}% · lasts ${t.durationMinutes >= 60 ? `${Math.round(t.durationMinutes / 60)}h` : `${t.durationMinutes}m`}`}
                         {t.owned > 0 ? ` · you own ${t.owned}` : ` · ${n(t.priceFunds)} funds`}
                       </span>
                       {t.locked ? <span className="block text-[11px] text-coral">Needs Parivar level {t.minLevel}</span> : null}
@@ -1019,7 +1019,7 @@ export function ChoriSheet({ p, open, onClose, onChanged }: Props) {
               <p className="mt-3 rounded-2xl bg-coral/10 p-3.5 text-[13px] text-coral">{c.blockedReason}</p>
             ) : (
               <p className="mt-3 text-[12px] text-muted">
-                {c.successPercent}% chance · takes {c.takePercent}% of their treasury (up to {n(c.maxTake)}) · {c.attemptsLeft}/{c.dailyAttempts} attempts left today
+                {c.takeMinPercent ? `No Kavach = sure Chori · takes a random ${c.takeMinPercent}–${c.takePercent}% of their treasury · each Chori breaks 1 Kavach · ${c.attemptsLeft} Chori left` : `${c.successPercent}% chance · takes ${c.takePercent}% of their treasury (up to ${n(c.maxTake)}) · ${c.attemptsLeft}/${c.dailyAttempts} attempts left today`}
                 {c.failPenalty ? ` · a failed try costs ${n(c.failPenalty)} funds` : ""}
               </p>
             )}

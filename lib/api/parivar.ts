@@ -129,8 +129,8 @@ export type ChestType = { id: string; name: string; imageUrl?: string; priceFund
 export type ChestSent = { id: string; name: string; pieces: number; claimed: number; status: string; expiresAt: string; sentBy?: string; claimedByMe: boolean; myLabel?: string | null };
 /** canSend: may buy a chest with treasury funds and send it. canSendOwned: may send the treasury's own chests (Gacha wins, shop) = the Mukhiya. */
 export type ChestsInfo = { types: ChestType[]; sent: ChestSent[]; canSend: boolean; canSendOwned?: boolean; funds: number };
-export type KavachType = { id: string; name: string; imageUrl?: string; strength: number; durationMinutes: number; priceFunds: number; cooldownMinutes: number; dailyLimit: number; minLevel: number; locked: boolean; owned: number; usedToday: number; cooldownLeftSeconds: number };
-export type KavachInfo = { active: { name: string; strength: number; expiresAt: string } | null; types: KavachType[]; history: { name: string; strength: number; by?: string; startsAt: string; expiresAt: string }[]; canManage: boolean; funds: number };
+export type KavachType = { id: string; name: string; imageUrl?: string; strength: number; durationMinutes: number; priceFunds: number; cooldownMinutes: number; dailyLimit: number; minLevel: number; locked: boolean; owned: number; usedToday: number; cooldownLeftSeconds: number; untilBroken?: boolean };
+export type KavachInfo = { active: { name: string; strength: number; expiresAt: string; untilBroken?: boolean } | null; stock?: number; types: KavachType[]; history: { name: string; strength: number; by?: string; startsAt: string; expiresAt: string }[]; canManage: boolean; funds: number };
 export type ChoriTarget = { id: string; name: string; sign: string; emblem: string; color: string; level: number; funds: number; kavach: boolean };
 export type ChoriInfo = {
   enabled: boolean;
@@ -142,6 +142,7 @@ export type ChoriInfo = {
   cooldownLeftSeconds: number;
   successPercent: number;
   takePercent: number;
+  takeMinPercent?: number;
   maxTake: number;
   failPenalty: number;
   myKavach: { name: string; strength: number; expiresAt: string } | null;
