@@ -125,6 +125,7 @@ export function AdvanceStage({ s, st, setSt, canModerate, onChest }: { s: RoomSe
     else if (!st.pair.includes(ME_ID)) seat(i, ME_ID);
   };
   const seat = (i: 0 | 1, id: string) => {
+    if (id === s.room.hostId) return;
     setSt((x) => {
       if (x.pair.includes(id)) return x;
       const pair = (i === 0 ? [id, x.pair[1]] : [x.pair[0], id]) as AdvanceState["pair"];
@@ -132,8 +133,9 @@ export function AdvanceStage({ s, st, setSt, canModerate, onChest }: { s: RoomSe
     });
     setPicking(null);
   };
-  // The owner/admin is always first, so they can take a partner seat themselves
-  const candidates = [ME_ID, ...s.seatedIds, ...s.listenerIds].filter((id, k, all) => all.indexOf(id) === k && !st.pair.includes(id));
+  // The room owner runs the game and never sits on a partner seat; an admin can sit themselves
+  const owner = s.room.hostId;
+  const candidates = [ME_ID, ...s.seatedIds, ...s.listenerIds].filter((id, k, all) => all.indexOf(id) === k && id !== owner && !st.pair.includes(id));
 
   return (
     <div className="relative z-10 mx-2 mt-2 shrink-0">
