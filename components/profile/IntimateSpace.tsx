@@ -1,30 +1,27 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Check, ChevronDown, Gavel, Lock, Palette, Plus, Trash2 } from "lucide-react";
-import { sendDirectGift } from "@/lib/api/gifts";
 import { tagsApi } from "@/lib/api/room-games";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { GiftArt } from "@/components/art/GiftArt";
 import { TagPairArt, useTagTitle } from "@/components/rooms/TagParts";
 import { PersonAvatar } from "@/components/ui/PersonAvatar";
 import { Coin, ScreenHeader } from "@/components/ui/kit";
-import { GIFTS, GIFTS_LIVE, GIFTS_SOON_TEXT, giftById } from "@/lib/app/data";
-import { SoonTag } from "@/components/ui/ComingSoonBadge";
 import { usePeople } from "@/lib/app/people";
 import { ME_ID, useApp } from "@/lib/app/store";
-import { NICKNAME_MAX, choosableRelationships, TAG_PERKS, TAG_SLOTS, TAG_THEMES, TOKENS, partnerOf, relationshipById, tagColors, tagLevel, tagSlotsFor, tokenById, type RelationshipId, type Tag } from "@/lib/app/tags";
-import type { GiftId } from "@/lib/app/types";
+import { NICKNAME_MAX, choosableRelationships, TAG_SLOTS, TAG_THEMES, TOKENS, partnerOf, relationshipById, tagColors, tagLevel, tagLevelName, tagSlotsFor, tokenById, type RelationshipId, type Tag } from "@/lib/app/tags";
 
-const QUICK_GIFTS: GiftId[] = GIFTS.filter((g) => !g.packageOnly).slice(0, 4).map((g) => g.id);
+/** 3,01,67,002 → "3.0Cr", 25,90,134 → "25.9L". */
+const compact = (n: number) => (n >= 1e7 ? `${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `${(n / 1e5).toFixed(1)}L` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
+
 
 /**
  * BFF (the intimate space): someone's tags won in BFF Kharidari, each with its
  * level, intimacy, token and perks. There is no limit on tags (the admin panel can bring the slot limits back).
  */
 export function IntimateSpace({ personId }: { personId: string }) {
-  const { pop, tagsOf, profile, openRoom, push, vip, toast, refreshCoins } = useApp();
+  const { pop, tagsOf, profile, openRoom, openProfile, vip, toast, refreshCoins } = useApp();
   const person = usePeople();
   const mine = personId === ME_ID;
   const owner = person(personId);
@@ -35,6 +32,8 @@ export function IntimateSpace({ personId }: { personId: string }) {
     if (personId === "me" || personId.startsWith("srv-user:")) void loadServerTags(personId);
   }, [personId, loadServerTags]);
   const tags = [...tagsOf(personId)].sort((x, y) => y.intimacy - x.intimacy);
+  const topLevel = tags.reduce((m, t) => Math.max(m, tagLevel(t.intimacy).level), 0);
+  const totalIntimacy = tags.reduce((n, t) => n + t.intimacy, 0);
   // 5 slots for everyone, one more per VIP level, up to 12 (the server's count wins for backend users)
   const [serverSlots, setServerSlots] = useState<number | null>(null);
   const [slotInfo, setSlotInfo] = useState<{ max: number; price: number; canBuy: boolean; unlimited: boolean } | null>(null);
@@ -85,15 +84,29 @@ export function IntimateSpace({ personId }: { personId: string }) {
       <ScreenHeader title={mine ? "My BFF" : `${name}'s BFF`} onBack={pop} />
 
       <div className="flex flex-col items-center px-4 text-center">
-        <PersonAvatar person={owner} size={72} />
-        <p className="mt-2 text-[12px] text-cream/65">
-          {unlimited ? `${tags.length} BFF ${tags.length === 1 ? "tag" : "tags"}` : `${tags.length} of ${slots} BFF slots`}
-        </p>
-        <div className="mt-2 flex gap-1.5" aria-hidden>
-          {Array.from({ length: slots }, (_, i) => (
-            <span key={i} className={`h-1.5 w-6 rounded-full ${i < tags.length ? "bg-gradient-to-r from-[#ff7fa8] to-gold" : "bg-white/15"}`} />
+        <button type="button" onClick={() => openProfile(personId)} className="rounded-full p-[3px] transition active:scale-95" style={{ background: "linear-gradient(135deg, #ff7fa8, #e7bc72, #b48bff)" }} aria-label={mine ? "Open my profile" : `Open ${name}'s profile`}>
+          <PersonAvatar person={owner} size={76} />
+        </button>
+        <p className="mt-2 font-display text-[17px] font-extrabold text-cream">{name}</p>
+        <div className="mt-3 grid w-full grid-cols-3 gap-2">
+          {[
+            { label: unlimited ? "BFF tags" : "BFF slots", value: unlimited ? String(tags.length) : `${tags.length}/${slots}` },
+            { label: "Top level", value: tags.length ? `Lv ${topLevel}` : "–" },
+            { label: "Total intimacy", value: compact(totalIntimacy) },
+          ].map((x) => (
+            <div key={x.label} className="rounded-2xl bg-white/[0.06] px-2 py-2.5 ring-1 ring-white/10">
+              <p className="font-display text-[16px] font-extrabold text-cream">{x.value}</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-cream/50">{x.label}</p>
+            </div>
           ))}
         </div>
+        {!unlimited ? (
+          <div className="mt-2 flex gap-1.5" aria-hidden>
+            {Array.from({ length: slots }, (_, i) => (
+              <span key={i} className={`h-1.5 w-6 rounded-full ${i < tags.length ? "bg-gradient-to-r from-[#ff7fa8] to-gold" : "bg-white/15"}`} />
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="mt-5 space-y-3 px-4">
@@ -164,7 +177,8 @@ export function IntimateSpace({ personId }: { personId: string }) {
           <li>In a Kharidari room set to BFF, the person on the auction seat sets a tag declaration like Besties or Bro.</li>
           <li>Everyone bids with gifts. The biggest gift volume when the timer ends wins, and the two become BFF.</li>
           <li>The winning gift volume unlocks a token: {TOKENS.map((t) => `${t.emoji} ${t.label}${t.min ? ` (${t.min.toLocaleString("en-IN")}+)` : ""}`).join(", ")}.</li>
-          <li>Every coin of gifts between you adds 1 intimacy. Intimacy raises the BFF level up to Lv 10.</li>
+          <li>Every coin of gifts between you adds 1 intimacy. Intimacy raises the BFF level up to Lv 10. Lv 10 needs 1 crore intimacy.</li>
+          <li>Tap anyone&apos;s picture to open their profile.</li>
           <li>Sit beside your BFF in a room and your token shows between your seats.</li>
           <li>Give your BFF a pet name and a colour theme with Customize. Either of you can change it.</li>
           <li>{unlimited ? "You can have as many BFFs as you like, even several of the same type (for example several Confidants), each with a different person." : `You can have many BFFs of the same type (for example several Confidants), each with a different person. Every BFF uses one slot; open more slots with coins, up to ${maxSlots}.`}</li>
@@ -176,9 +190,8 @@ export function IntimateSpace({ personId }: { personId: string }) {
 }
 
 function TagCard({ tag, viewer }: { tag: Tag; viewer: string }) {
-  const { spend, addIntimacy, addCharm, trackReceived, playGift, profile, toast, breakTag } = useApp();
+  const { breakTag, openProfile } = useApp();
   const [editing, setEditing] = useState(false);
-  const [sending, setSending] = useState(false);
   const c = tagColors(tag);
   const person = usePeople();
   const tagTitle = useTagTitle();
@@ -190,120 +203,88 @@ function TagCard({ tag, viewer }: { tag: Tag; viewer: string }) {
   const partner = partnerOf(tag, viewer);
   const partnerName = partner === ME_ID ? "You" : person(partner).name;
   const mine = tag.a === ME_ID || tag.b === ME_ID;
-  const otherOfMine = tag.a === ME_ID ? tag.b : tag.a;
-
-  const gift = (id: GiftId) => {
-    const g = giftById(id);
-    // Backend users: a real gift through the server (coins, charm and intimacy are counted there)
-    if (otherOfMine.startsWith("srv-user:")) {
-      if (sending) return;
-      setSending(true);
-      sendDirectGift(otherOfMine.slice(9), id, 1, "TAG")
-        .then(() => {
-          addIntimacy(ME_ID, otherOfMine, g.cost);
-          playGift({ giftId: id, fromId: ME_ID, toId: otherOfMine, fromName: profile.name, toName: person(otherOfMine).name, count: 1 });
-        })
-        .catch((e) => toast(e instanceof Error && e.message ? e.message : "Couldn't send the gift.", "error"))
-        .finally(() => setSending(false));
-      return;
-    }
-    if (!GIFTS_LIVE) return toast(GIFTS_SOON_TEXT);
-    if (!spend(g.cost)) {
-      toast("Not enough coins", "error");
-      return;
-    }
-    addIntimacy(ME_ID, otherOfMine, g.cost);
-    addCharm(otherOfMine, g.cost);
-    trackReceived(otherOfMine, id, 1);
-    playGift({ giftId: id, fromId: ME_ID, toId: otherOfMine, fromName: profile.name, toName: person(otherOfMine).name, count: 1 });
-  };
 
   return (
-    <article className="relative overflow-hidden rounded-3xl p-[1.5px]" style={{ background: `linear-gradient(135deg, ${c.from}, #e7bc72 45%, ${c.to})`, boxShadow: `0 10px 30px -12px ${c.glow}88` }}>
-     <div className="bff-card relative overflow-hidden rounded-[22px]" style={{ ["--bff-from" as string]: c.from, ["--bff-to" as string]: c.to, background: `radial-gradient(120% 80% at 50% 0%, ${c.from}40, transparent 60%), linear-gradient(165deg, ${c.to}66, #17151d 58%)` }}>
+    <article className="relative overflow-hidden rounded-[26px] p-[1.5px]" style={{ background: `linear-gradient(135deg, ${c.from}, #e7bc72 45%, ${c.to})`, boxShadow: `0 14px 34px -14px ${c.glow}99` }}>
+     <div className="dk relative overflow-hidden rounded-[24.5px]" style={{ ["--bff-from" as string]: c.from, ["--bff-to" as string]: c.to, background: "#0d0c10" }}>
+      {/* The animated rose-arch backdrop, darkened so names and numbers stay readable, with a touch of the tag's colour */}
+      <CardVideo />
+      <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(120% 60% at 50% 0%, ${c.from}2e, transparent 65%), linear-gradient(180deg, rgba(8,7,12,0.25) 0%, rgba(8,7,12,0.55) 40%, rgba(8,7,12,0.86) 100%)` }} />
       {/* A slow shine across the card */}
       <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/10 to-transparent" animate={{ x: ["0%", "450%"] }} transition={{ duration: 3.6, repeat: Infinity, repeatDelay: 2.4, ease: "easeInOut" }} />
-      {lv.level >= 5 ? <span aria-hidden className="pointer-events-none absolute right-3 top-3 text-[13px]">{lv.level >= 10 ? "👑" : "✨"}</span> : null}
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="relative w-full p-4 text-left">
-        <TagPairArt tag={tag} size={56} />
-        {tag.nickname ? (
-          <p className="mt-2 text-center">
-            <span className="inline-block rounded-full px-3 py-0.5 font-display text-[13px] font-extrabold text-white shadow" style={{ background: `linear-gradient(90deg, ${c.from}, ${c.to})` }}>
-              “{tag.nickname}”
+
+      <div className="relative px-4 pb-3 pt-3.5">
+        {/* Top row: tag type on the left, level on the right */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full bg-black/30 px-2.5 py-1 text-[11px] font-bold text-cream/85 ring-1 ring-white/10">
+            {rel.emoji} {rel.label}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2.5 shadow-[0_0_16px_rgba(255,220,150,0.35)]" style={{ background: `linear-gradient(135deg, #fff1d5, ${c.from})` }}>
+            <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#1c1b22] px-1 font-display text-[11.5px] font-extrabold text-gold">{lv.level >= 10 ? "👑" : lv.level}</span>
+            <span className="font-display text-[12px] font-extrabold text-[#1c1b22]">
+              Lv {lv.level} · {tagLevelName(lv.level)}
             </span>
-          </p>
-        ) : null}
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate font-display text-[16px] font-extrabold text-cream">
-              {partnerName} <span className="text-[12px] font-semibold text-cream/60">· {tagTitle(tag, viewer)}</span>
-            </p>
-            <p className="text-[11.5px] text-cream/60">
-              {rel.label} · {token.emoji} {token.label} · since {new Date(tag.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} in {tag.roomName}
-            </p>
-          </div>
-          <span className="shrink-0 rounded-full px-2.5 py-1 font-display text-[13px] font-extrabold text-[#1c1b22] shadow-[0_0_14px_rgba(255,220,150,0.45)]" style={{ background: `linear-gradient(135deg, #fff1d5, ${c.from})` }}>
-            Lv {lv.level}
           </span>
         </div>
-        {tag.declaration ? <p className="mt-1.5 rounded-xl bg-black/25 px-2.5 py-1.5 text-[11.5px] italic text-cream/80">“{tag.declaration}”</p> : null}
-        <div className="mt-2">
-          <div className="flex justify-between text-[11px] text-cream/70">
-            <span>Intimacy</span>
+
+        {/* The pair: tap a picture to open that profile */}
+        <div className="mt-3">
+          <TagPairArt tag={tag} size={60} showNames onPerson={openProfile} />
+        </div>
+
+        <div className="mt-2 text-center">
+          {tag.nickname ? (
+            <span className="mb-1 inline-block rounded-full px-3 py-0.5 font-display text-[13px] font-extrabold text-white shadow" style={{ background: `linear-gradient(90deg, ${c.from}, ${c.to})` }}>
+              “{tag.nickname}”
+            </span>
+          ) : null}
+          <p className="truncate font-display text-[15px] font-extrabold text-cream">
+            {partnerName} <span className="font-semibold text-cream/60">· {tagTitle(tag, viewer)}</span>
+          </p>
+          <p className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-[10.5px] text-cream/65">
+            <span className="rounded-full bg-white/[0.07] px-2 py-0.5">
+              {token.emoji} {token.label}
+            </span>
+            <span className="rounded-full bg-white/[0.07] px-2 py-0.5">Since {new Date(tag.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
+            <span className="max-w-[160px] truncate rounded-full bg-white/[0.07] px-2 py-0.5">{tag.roomName}</span>
+          </p>
+        </div>
+        {tag.declaration ? <p className="mt-2 rounded-xl bg-black/25 px-2.5 py-1.5 text-center text-[11.5px] italic text-cream/80">“{tag.declaration}”</p> : null}
+
+        {/* Intimacy toward the next level */}
+        <div className="mt-3 rounded-2xl bg-black/25 p-3 ring-1 ring-white/[0.06]">
+          <div className="flex items-baseline justify-between text-[11px] text-cream/65">
+            <span className="font-semibold">Intimacy</span>
             <span>
-              <b className="text-cream">{tag.intimacy.toLocaleString("en-IN")}</b>
-              {lv.next ? ` / ${lv.next.toLocaleString("en-IN")}` : " · Max"}
+              <b className="font-display text-[13px] text-cream">{tag.intimacy.toLocaleString("en-IN")}</b>
+              {lv.next ? <span className="text-cream/50"> / {lv.next.toLocaleString("en-IN")}</span> : <span className="text-gold"> · Max level</span>}
             </span>
           </div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/40" role="progressbar" aria-label={`Intimacy toward level ${lv.level + 1}`} aria-valuenow={Math.round(lv.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/45" role="progressbar" aria-label={lv.next ? `Intimacy toward level ${lv.level + 1}` : "Max level"} aria-valuenow={Math.round(lv.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
             <motion.div className="h-full rounded-full" style={{ background: `linear-gradient(90deg, ${c.from}, #e7bc72)` }} initial={{ width: 0 }} animate={{ width: `${lv.progress * 100}%` }} transition={{ duration: 0.7 }} />
           </div>
+          <p className="mt-2 text-center text-[11px] text-cream/70">
+            {lv.next ? (
+              <>
+                <b className="text-cream">{(lv.next - tag.intimacy).toLocaleString("en-IN")}</b> more intimacy to Lv {lv.level + 1}
+              </>
+            ) : (
+              <span className="font-semibold text-gold">Max level reached</span>
+            )}
+          </p>
         </div>
-        <span className="mt-2 flex items-center justify-center gap-1 text-[11.5px] font-semibold text-cream/60">
-          {open ? "Hide perks" : "Perks and gifts"} <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} aria-hidden />
-        </span>
-      </button>
+
+        {mine ? (
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="mt-2 flex h-9 w-full items-center justify-center gap-1 rounded-full text-[12px] font-bold text-cream/70 hover:text-cream">
+            {open ? "Hide settings" : "Tag settings"} <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+        ) : null}
+      </div>
 
       {open ? (
-        <div className="border-t border-white/10 px-4 pb-4 pt-3">
-          <ul className="space-y-1.5">
-            {TAG_PERKS.map((p) => {
-              const on = lv.level >= p.level;
-              return (
-                <li key={p.title} className={`flex items-start gap-2.5 rounded-xl px-2.5 py-2 ${on ? "bg-white/[0.07]" : "bg-black/20"}`}>
-                  <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full ${on ? "bg-gold text-ink" : "bg-white/10 text-cream/50"}`}>
-                    {on ? <Check className="h-3 w-3" aria-label="Unlocked" /> : <Lock className="h-3 w-3" aria-label="Locked" />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className={`block text-[12.5px] font-bold ${on ? "text-cream" : "text-cream/55"}`}>
-                      Lv {p.level} · {p.title}
-                    </span>
-                    <span className="block text-[11.5px] text-cream/55">{p.detail}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-
+        <div className="relative border-t border-white/10 px-4 pb-4 pt-1">
           {mine ? (
             <>
-              <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-cream/55">Send a gift to raise intimacy</p>
-              <div className="mt-2 grid grid-cols-4 gap-2">
-                {QUICK_GIFTS.map((id) => {
-                  const g = giftById(id);
-                  return (
-                    <motion.button key={id} type="button" whileTap={{ scale: 0.92 }} onClick={() => gift(id)} className={`relative flex flex-col items-center rounded-xl bg-white/[0.06] py-2 ${GIFTS_LIVE ? "" : "opacity-70"}`} aria-label={GIFTS_LIVE ? `Send ${g.name} to ${person(otherOfMine).name}, ${g.cost} coins` : `${g.name}: ${GIFTS_SOON_TEXT}`}>
-                      {!GIFTS_LIVE ? <SoonTag className="absolute right-1 top-1" /> : null}
-                      <span className="h-8 w-8">
-                        <GiftArt id={id} />
-                      </span>
-                      <span className="flex items-center gap-0.5 text-[10.5px] font-bold text-gold">
-                        <Coin className="h-3 w-3" /> {g.cost}
-                      </span>
-                    </motion.button>
-                  );
-                })}
-              </div>
               <button type="button" onClick={() => setEditing(true)} className="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-bold text-white" style={{ background: `linear-gradient(90deg, ${c.from}, ${c.to})` }}>
                 <Palette className="h-4 w-4" aria-hidden /> Customize tag
               </button>
@@ -329,6 +310,21 @@ function TagCard({ tag, viewer }: { tag: Tag; viewer: string }) {
       {mine ? <TagCustomizeSheet tag={tag} open={editing} onClose={() => setEditing(false)} /> : null}
     </article>
   );
+}
+
+/** Tag card backdrop video: plays only while the card is on screen, to spare phones. */
+const CARD_VIDEO = "/bff/tag-card-bg.mp4";
+const CARD_POSTER = "/bff/tag-card-bg.jpg";
+function CardVideo() {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? void v.play().catch(() => undefined) : v.pause()), { threshold: 0.05 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
+  return <video ref={ref} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover" src={CARD_VIDEO} poster={CARD_POSTER} muted loop playsInline preload="metadata" />;
 }
 
 /** Either person in a tag: change its type, pet name and colour theme. */

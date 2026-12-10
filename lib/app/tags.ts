@@ -126,21 +126,22 @@ export const NICKNAME_MAX = 24;
 
 /**
  * Intimacy needed for tag level 1 … 10. Slow on purpose, like WePlay: a tag
- * grows over weeks of gifting, not from one big gift. Lv 10 needs about 1M
- * coins of gifts between the two.
+ * grows over months of gifting, not from one big gift. Each level costs about
+ * twice the one before, and Lv 10 needs 1 crore (10M) coins of gifts between the two
+ * (4x the last version, which topped out at 25 lakh).
  */
-/** Intimacy needed for each tag level (made harder: about 2.5x the first version). */
-export const TAG_THRESHOLDS = [0, 13_140, 33_440, 83_600, 131_400, 250_000, 333_000, 520_000, 1_314_000, 2_500_000];
+export const TAG_THRESHOLDS = [0, 20_000, 60_000, 150_000, 350_000, 750_000, 1_500_000, 3_000_000, 6_000_000, 10_000_000];
 export const tagLevel = (intimacy: number) => levelFor(intimacy, TAG_THRESHOLDS);
 
-/** Perks unlocked by tag level, shown in the intimate space. */
+/** A name for each tag level, shown beside "Lv". */
+export const TAG_LEVEL_NAMES = ["Naye Dost", "Dost", "Pakke Dost", "Jigri", "Yaar-e-Khaas", "Hamraaz", "Saathi", "Jaan", "Rishta Royal", "Legend"] as const;
+export const tagLevelName = (level: number) => TAG_LEVEL_NAMES[Math.max(1, Math.min(10, level)) - 1];
+
+/** Perks unlocked by tag level. */
 export const TAG_PERKS = [
   { level: 1, title: "Tag badge", detail: "Your relationship shows on both profiles." },
   { level: 1, title: "Seat link", detail: "Your tag token shows between your seats when you sit beside each other." },
   { level: 3, title: "Tag title", detail: "A title like “Aryan's Bestie” on both profile cards." },
-  { level: 5, title: "Glowing seats", detail: "A matching glow around both seats in rooms." },
-  { level: 7, title: "Entry effect", detail: "The room announces you when you join while your tag is on mic." },
-  { level: 10, title: "Legend token", detail: "A spinning, sparkling seat token only Lv 10 pairs get." },
 ] as const;
 
 /** BFF slots: everyone has BASE_TAG_SLOTS, each VIP level adds one, up to TAG_SLOTS (same as the server). */

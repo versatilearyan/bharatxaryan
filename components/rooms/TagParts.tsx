@@ -221,19 +221,36 @@ export function BffBadge({ id, size = 24, still = false }: { id: Tag["relation"]
 }
 
 /** Two avatars joined by their tag token, as on a tag card. */
-export function TagPairArt({ tag, size = 64 }: { tag: Tag; size?: number }) {
+export function TagPairArt({ tag, size = 64, onPerson, showNames = false }: { tag: Tag; size?: number; onPerson?: (personId: string) => void; showNames?: boolean }) {
   const person = usePeople();
+  const { profile } = useApp();
   const rel = relationshipById(tag.relation);
   const token = tokenById(tag.token);
+  const side = (id: string, ring: string) => {
+    const p = person(id);
+    const name = id === ME_ID ? profile.name : p.name;
+    const face = (
+      <>
+        <span className="relative z-10 block rounded-full p-[3px] transition group-active:scale-95" style={{ background: ring }}>
+          <PersonAvatar person={{ ...p, frame: "none" }} size={size} />
+        </span>
+        {showNames ? <span className="mt-1 block max-w-[92px] truncate text-center text-[11px] font-bold text-cream/85">{name}</span> : null}
+      </>
+    );
+    return onPerson ? (
+      <button type="button" onClick={(e) => (e.stopPropagation(), onPerson(id))} className="group relative z-10 flex flex-col items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold" aria-label={`Open ${name}'s profile`}>
+        {face}
+      </button>
+    ) : (
+      <span className="relative z-10 flex flex-col items-center">{face}</span>
+    );
+  };
   return (
-    <div className="relative flex items-center justify-center" style={{ height: size + 8 }}>
-      <span className="absolute inset-x-6 top-1/2 h-[55%] -translate-y-1/2 rounded-full" style={{ background: `linear-gradient(90deg, ${rel.tint}22, ${rel.tint}66, ${rel.tint}22)` }} aria-hidden />
-      <span className="relative z-10 rounded-full p-[3px]" style={{ background: `linear-gradient(135deg, ${rel.tint}, #e7bc72)` }}>
-        <PersonAvatar person={{ ...person(tag.a), frame: "none" }} size={size} />
-      </span>
+    <div className="relative flex items-start justify-center" style={{ minHeight: size + 8 }}>
+      {side(tag.a, `linear-gradient(135deg, ${rel.tint}, #e7bc72)`)}
       <motion.span
         className="relative z-20 -mx-2 grid place-items-center rounded-full"
-        style={{ boxShadow: `0 0 18px ${rel.tint}aa` }}
+        style={{ boxShadow: `0 0 18px ${rel.tint}aa`, marginTop: size * 0.2 }}
         animate={{ rotate: [-6, 6, -6] }}
         transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
         aria-hidden
@@ -243,9 +260,7 @@ export function TagPairArt({ tag, size = 64 }: { tag: Tag; size?: number }) {
           {token.emoji}
         </span>
       </motion.span>
-      <span className="relative z-10 rounded-full p-[3px]" style={{ background: `linear-gradient(135deg, #e7bc72, ${rel.tint})` }}>
-        <PersonAvatar person={{ ...person(tag.b), frame: "none" }} size={size} />
-      </span>
+      {side(tag.b, `linear-gradient(135deg, #e7bc72, ${rel.tint})`)}
     </div>
   );
 }
