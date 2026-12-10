@@ -41,7 +41,8 @@ const fillPct = (v: number) => {
   return 100;
 };
 
-export type AdvanceState = { pair: [string | null, string | null]; intimacy: number; opened: string[] };
+/** `lastTo`: who received the latest gift between the pair; the receiver of the gift that opens a chest gets its reward */
+export type AdvanceState = { pair: [string | null, string | null]; intimacy: number; opened: string[]; lastTo?: string | null };
 export const emptyAdvance = (): AdvanceState => ({ pair: [null, null], intimacy: 0, opened: [] });
 
 /** One of the five chest pictures; a locked chest is dimmed, an opened one glows */
@@ -88,15 +89,19 @@ export function AdvanceStage({ s, st, setSt, canModerate, onChest }: { s: RoomSe
       return;
     }
     let add = 0;
+    let lastTo: string | null = null;
     for (const m of s.messages) {
       if (seen.current.has(m.id)) continue;
       seen.current.add(m.id);
       if (m.kind !== "gift" || !a || !b) continue;
       // Intimacy is the charm the gift gives (the server's figure, else worked out from its coins)
-      if ((m.fromId === a && m.toId === b) || (m.fromId === b && m.toId === a)) add += m.charm ?? Math.floor(charmFromCoins(giftById(m.giftId).cost * m.count));
+      if ((m.fromId === a && m.toId === b) || (m.fromId === b && m.toId === a)) {
+        add += m.charm ?? Math.floor(charmFromCoins(giftById(m.giftId).cost * m.count));
+        lastTo = m.toId;
+      }
     }
     if (seen.current.size > 400) seen.current = new Set(s.messages.map((m) => m.id));
-    if (add > 0) setSt((x) => ({ ...x, intimacy: x.intimacy + add }));
+    if (add > 0) setSt((x) => ({ ...x, intimacy: x.intimacy + add, lastTo }));
   }, [s.messages, a, b, setSt]);
 
   // Open each chest as the bar reaches it
@@ -107,11 +112,13 @@ export function AdvanceStage({ s, st, setSt, canModerate, onChest }: { s: RoomSe
     setSt((x) => ({ ...x, opened: [...x.opened, c.id] }));
     setBurst(ready);
     const nm = (id: string | null) => (id === ME_ID ? "You" : id ? person(id).name : "");
-    s.addSystem(`🎁 ${nm(a)} and ${nm(b)} reached ${c.short} charm and opened the ${c.name}!`);
+    // The partner who received the gift that opened the chest gets its reward
+    const winner = st.lastTo ?? null;
+    s.addSystem(`🎁 ${nm(a)} and ${nm(b)} reached ${c.short} charm and opened the ${c.name}!${winner ? ` ${nm(winner)} ${winner === ME_ID ? "get" : "gets"} ${c.reward} · ${c.days} days` : ""}`);
     // Own timer: this effect re-runs when `opened` changes, which must not cancel it
     if (burstTimer.current) window.clearTimeout(burstTimer.current);
     burstTimer.current = window.setTimeout(() => setBurst(null), 2600);
-  }, [st.intimacy, st.opened, setSt, s, a, b, person]);
+  }, [st.intimacy, st.opened, st.lastTo, setSt, s, a, b, person]);
 
   const sit = (i: 0 | 1) => {
     const id = st.pair[i];
@@ -285,7 +292,7 @@ export function ChestDialog({ chest, setChest, opened }: { chest: number | null;
               </div>
             </div>
             <p className="mt-2 text-[10.5px] text-cream/55">
-              Cards can be drawn each time a chest opens, but players can get <b className="text-gold">up to 1 card per round</b>.
+              The partner <b className="text-gold">receiving the gift</b> that opens the chest gets its reward. Up to 1 card per player each round.
             </p>
             <button type="button" onClick={() => setChest(null)} className="absolute -bottom-12 left-1/2 grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full border border-white/40 text-white" aria-label="Close">
               <X className="h-4 w-4" />
