@@ -132,7 +132,8 @@ export function AdvanceStage({ s, st, setSt, canModerate, onChest }: { s: RoomSe
     });
     setPicking(null);
   };
-  const candidates = [...s.seatedIds, ...s.listenerIds].filter((id, k, all) => all.indexOf(id) === k && !st.pair.includes(id));
+  // The owner/admin is always first, so they can take a partner seat themselves
+  const candidates = [ME_ID, ...s.seatedIds, ...s.listenerIds].filter((id, k, all) => all.indexOf(id) === k && !st.pair.includes(id));
 
   return (
     <div className="relative z-10 mx-2 mt-2 shrink-0">
@@ -229,7 +230,7 @@ export function AdvanceStage({ s, st, setSt, canModerate, onChest }: { s: RoomSe
                 <button type="button" onClick={() => picking !== null && seat(picking, id)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-white/5">
                   <PersonAvatar person={p} size={36} />
                   <span className="flex-1 text-[14px] font-bold text-cream">{id === ME_ID ? "You" : p.name}</span>
-                  <span className="text-[12px] font-bold text-gold">Seat</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-bold ${id === ME_ID ? "bg-gold text-[#2a1400]" : "text-gold"}`}>{id === ME_ID ? "Sit here" : "Seat"}</span>
                 </button>
               </li>
             );
