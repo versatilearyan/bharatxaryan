@@ -1,4 +1,6 @@
-"use client";
+"use client";/** Kharidari: the owner on seat 0 plus 8 numbered seats around the auction stage. */
+const seatCount = (room: Room) => (room.type === "kharidari" ? Math.max(room.seats, 9) : room.seats);
+
 
 import { refreshRewards } from "@/lib/app/rewards-store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -76,7 +78,7 @@ export function useRoomSession(room: Room) {
 
   const [localSeats, setSeats] = useState<(string | null)[]>(() => {
     const others = room.seated.filter((id) => id !== room.hostId);
-    return Array.from({ length: room.seats }, (_, i) => (i === 0 ? room.hostId : (others[i - 1] ?? null)));
+    return Array.from({ length: seatCount(room) }, (_, i) => (i === 0 ? room.hostId : (others[i - 1] ?? null)));
   });
   /**
    * Backend rooms have no seat API, so the seats show the real people in the
@@ -88,9 +90,9 @@ export function useRoomSession(room: Room) {
     const ids = participants.members.map((m) => m.personId);
     if (!ids.includes(ME_ID)) ids.push(ME_ID);
     const others = ids.filter((id) => id !== room.hostId);
-    const length = Math.max(room.seats, others.length + 1);
+    const length = Math.max(seatCount(room), others.length + 1);
     return Array.from({ length }, (_, i) => (i === 0 ? (ids.includes(room.hostId) ? room.hostId : null) : (others[i - 1] ?? null)));
-  }, [participants, room.hostId, room.seats]);
+  }, [participants, room.hostId, room.seats, room.type]);
   const [localMode, setModeState] = useState<RoomMode>(() => modeFor(room));
   const [localClosedSeats, setClosedSeats] = useState<number[]>([]);
   /** People an owner or admin muted. */
