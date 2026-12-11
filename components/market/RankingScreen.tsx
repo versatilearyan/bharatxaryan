@@ -12,6 +12,7 @@ import { CpRing } from "@/components/market/CpRing";
 import { RoomCover } from "@/components/rooms/RoomCover";
 import { FamilyBar, FamilyBody, FamilyPeriodSwitch, useFamilyRanking, type FamilyPeriod } from "@/components/parivar/ParivarRanking";
 import { PersonAvatar } from "@/components/ui/PersonAvatar";
+import { VipBadgeFor } from "@/components/profile/IdTags";
 import { PEOPLE } from "@/lib/app/data";
 import { CelebrityBoard } from "./CelebrityBoard";
 import { BffBoard } from "./BffBoard";
@@ -25,17 +26,55 @@ import { nameFace } from "@/lib/app/fonts";
 import { ME_ID, useApp } from "@/lib/app/store";
 import type { Person, Room } from "@/lib/app/types";
 
-type Row = { key: string; people?: Person[]; room?: Room; ring?: string; title: string; value: number; mine: boolean; open: () => void };
+type Row = { key: string; people?: Person[]; room?: Room; ring?: string; title: string; value: number; mine: boolean; open: () => void; vip?: number };
 
 /**
  * Top 3 frames. `cy` and `hole` are where the frame's inner circle sits, as a
  * share of the frame's size, so the avatar fits the opening exactly.
  */
 const PODIUM = [
-  { place: 2, frame: "/ranking/rank-2.png", size: 116, cy: 0.471, hole: 0.43, ring: "#c9d6ff", lift: "mt-7" },
-  { place: 1, frame: "/ranking/rank-1.png", size: 136, cy: 0.484, hole: 0.44, ring: "#ffd36e", lift: "" },
-  { place: 3, frame: "/ranking/rank-3.png", size: 116, cy: 0.453, hole: 0.4, ring: "#ffb59a", lift: "mt-9" },
+  { place: 2, frame: "/ranking/rank-2.png", size: 116, cy: 0.471, hole: 0.43, ring: "#c9d6ff", step: 74 },
+  { place: 1, frame: "/ranking/rank-1.png", size: 140, cy: 0.484, hole: 0.44, ring: "#ffd36e", step: 104 },
+  { place: 3, frame: "/ranking/rank-3.png", size: 116, cy: 0.453, hole: 0.4, ring: "#ffb59a", step: 56 },
 ];
+
+/** Big numbers the short Indian way: 9.9 L, 1.2 Cr. */
+function compactIN(n: number) {
+  if (n >= 1e7) return `${+(n / 1e7).toFixed(n >= 1e8 ? 1 : 2)} Cr`;
+  if (n >= 1e5) return `${+(n / 1e5).toFixed(1)} L`;
+  if (n >= 1e3) return `${+(n / 1e3).toFixed(1)} K`;
+  return n.toLocaleString("en-IN");
+}
+
+/** When the period's board starts over: midnight India time for Today, Monday midnight for This week. */
+function resetAt(period: RankPeriod, now: number) {
+  const IST = 5.5 * 3600e3;
+  const d = new Date(now + IST);
+  const dayStart = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - IST;
+  if (period === "today") return dayStart + 86400e3;
+  if (period === "week") return dayStart + ((8 - (d.getUTCDay() || 7)) * 86400e3);
+  return null;
+}
+
+/** "Resets in 06 : 54 : 12", ticking each second. */
+function ResetTimer({ period }: { period: RankPeriod }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const end = resetAt(period, now);
+  if (end == null) return <p className="pb-2 text-center text-[11px] tracking-wide text-cream/50">Final results</p>;
+  const left = Math.max(0, Math.floor((end - now) / 1000));
+  const days = Math.floor(left / 86400);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const hms = `${pad(Math.floor((left % 86400) / 3600))} : ${pad(Math.floor((left % 3600) / 60))} : ${pad(left % 60)}`;
+  return (
+    <p className="pb-2 text-center text-[11px] tracking-wide text-cream/55">
+      Resets in <b className="font-extrabold tabular-nums text-[#ffd36e]">{days ? `${days}d ` : ""}{hms}</b>
+    </p>
+  );
+}
 
 /** Panchayat leaderboards: popularity, VIP spending, couples and rooms. */
 export function RankingScreen() {
@@ -154,7 +193,7 @@ export function RankingScreen() {
     const list: Row[] = data.rows.map((r) => {
       const mine = r.userId === myId;
       const pid = mine ? ME_ID : userPersonId(r.userId ?? "");
-      return { key: pid, people: [person(pid)], title: mine ? person(ME_ID).name : r.name, value: r.value, mine, open: () => (mine ? setTab("profile") : openProfile(pid)) };
+      return { key: pid, people: [person(pid)], vip: r.vipLevel ?? person(pid).vip, title: mine ? person(ME_ID).name : r.name, value: r.value, mine, open: () => (mine ? setTab("profile") : openProfile(pid)) };
     });
     if (!list.some((r) => r.mine) && data.me.value > 0) list.push({ key: ME_ID, people: [person(ME_ID)], title: person(ME_ID).name, value: data.me.value, mine: true, open: () => setTab("profile") });
     return list.sort((a, b) => b.value - a.value);
@@ -211,6 +250,14 @@ export function RankingScreen() {
           return { key: myRealCouple.id, people: [person(aId), person(bId)], ring: myRealCouple.ring || undefined, title: `${person(aId).name} & ${person(bId).name}`, value: 0, mine: true, open: () => push({ kind: "love-home", personId: aId === ME_ID ? bId : aId }) };
         })()
       : null);
+  // How far you are from the next place up (or from the bottom of the shown list)
+  const myGoal = (() => {
+    const shown = Math.min(rows.length, 30);
+    const target = me && me.value > 0 ? (myIndex > 0 ? rows[myIndex - 1] : null) : rows[shown - 1];
+    const place = me && me.value > 0 ? myIndex : shown;
+    const gap = target ? target.value - (meRow?.value ?? 0) + 1 : 0;
+    return target && !target.mine && gap > 0 && place > 0 ? { gap, place } : null;
+  })();
   const cta =
     tab === "popularity"
       ? { label: "Get gifts", go: () => (pop(), app.setTab("rooms")) }
@@ -235,7 +282,7 @@ export function RankingScreen() {
             {RANK_TABS.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTabId(t.id)} className={`relative shrink-0 pb-2 font-display text-[16px] font-bold ${tab === t.id ? "text-cream" : "text-cream/45"}`}>
                 {t.label}
-                {tab === t.id ? <motion.span layoutId="rank-tab" className="absolute inset-x-1 bottom-0 h-[3px] rounded-full bg-gold" /> : null}
+                {tab === t.id ? <motion.span layoutId="rank-tab" className="absolute inset-x-[15%] bottom-0 h-[3px] rounded-full bg-gradient-to-r from-[#f6d27a] to-[#ffb84d] shadow-[0_0_10px_#ffc86b]" /> : null}
               </button>
             ))}
             {/* PK has its own board (PK Coins earned in PK battles), kept apart from the others */}
@@ -246,9 +293,9 @@ export function RankingScreen() {
           {tab === "bff" ? null : tab === "family" ? (
             <FamilyPeriodSwitch period={famPeriod} onChange={setFamPeriod} />
           ) : (
-            <div className="mx-4 my-2.5 flex rounded-full bg-black/30 p-1 ring-1 ring-white/10" role="tablist" aria-label="Period">
+            <div className="mx-4 my-2.5 flex rounded-full bg-white/[0.05] p-1 ring-1 ring-white/10" role="tablist" aria-label="Period">
               {RANK_PERIODS.map((p) => (
-                <button key={p.id} type="button" role="tab" aria-selected={!((tab === "popularity" || tab === "vip") && celeb) && period === p.id} onClick={() => { setCeleb(false); setPeriod(p.id); }} className={`h-8 flex-1 rounded-full text-[12.5px] font-bold ${!((tab === "popularity" || tab === "vip") && celeb) && period === p.id ? "bg-cream text-ink" : "text-cream/65"}`}>
+                <button key={p.id} type="button" role="tab" aria-selected={!((tab === "popularity" || tab === "vip") && celeb) && period === p.id} onClick={() => { setCeleb(false); setPeriod(p.id); }} className={`h-8 flex-1 rounded-full text-[12.5px] font-bold ${!((tab === "popularity" || tab === "vip") && celeb) && period === p.id ? "bg-gradient-to-b from-[#ffe7a8] to-[#e9b85a] text-[#2a1600] shadow-[0_2px_10px_#e9b85a55]" : "text-cream/65"}`}>
                   {p.label}
                 </button>
               ))}
@@ -259,41 +306,81 @@ export function RankingScreen() {
               ) : null}
             </div>
           )}
+          {tab === "bff" || tab === "family" || ((tab === "popularity" || tab === "vip") && celeb && myId) ? null : <ResetTimer period={period} />}
         </header>
 
         {tab === "bff" ? <BffBoard /> : tab === "family" ? <FamilyBody data={fam} /> : (tab === "popularity" || tab === "vip") && celeb && myId ? <CelebrityBoard key={tab} type={tab === "vip" ? "wealth" : "charm"} /> : <>
 
-        {/* Podium: the top 3 in their leaderboard frames */}
-        <div className="mt-2 grid grid-cols-[1fr_1.15fr_1fr] items-start gap-1 px-2">
-          {top.map((r, i) => {
-            const pd = PODIUM[i];
-            if (!r) return <span key={i} />;
-            return (
-              <button key={r.key} type="button" onClick={r.open} aria-label={`Number ${pd.place}: ${r.title}`} className={`relative flex min-w-0 flex-col items-center text-center ${pd.lift}`}>
-                <RankFrame r={r} pd={pd} />
-                <span className={`-mt-1 line-clamp-1 max-w-full font-display text-[13px] font-bold ${(r.people?.length === 1 && vipName(r.people[0].vip)) || "text-cream"}`} style={nameFace(r.people?.length === 1 ? r.people[0].nameFont : r.room?.settings?.nameFont)}><NameText text={r.title} /></span>
-                <span className="text-[12.5px] font-extrabold" style={{ color: pd.ring }}>
-                  {r.value.toLocaleString("en-IN")}
-                </span>
-              </button>
-            );
-          })}
+        {/* Podium: the top 3 in their leaderboard frames, on steps */}
+        <div className="relative mt-1 px-2">
+          <div className="relative grid grid-cols-[1fr_1.1fr_1fr] items-end gap-1.5">
+            {top.map((r, i) => {
+              const pd = PODIUM[i];
+              if (!r) return <span key={i} />;
+              const first = pd.place === 1;
+              const lead = first && rows[1] ? r.value - rows[1].value : 0;
+              return (
+                <button key={r.key} type="button" onClick={r.open} aria-label={`Number ${pd.place}: ${r.title}`} className="relative flex min-w-0 flex-col items-center text-center">
+                  <motion.span initial={{ opacity: 0, y: 14, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: first ? 0.05 : 0.18, type: "spring", stiffness: 220, damping: 18 }} className={first ? "-mx-3 drop-shadow-[0_0_22px_#ff8a3d66]" : ""}>
+                    <RankFrame r={r} pd={pd} />
+                  </motion.span>
+                  <span
+                    className={`-mt-2 flex w-full flex-col items-center rounded-t-xl border border-b-0 px-1 pt-2 ${first ? "border-[#ffd36e40] bg-gradient-to-b from-[#ffd36e33] to-[#ffd36e05]" : "border-white/10 bg-gradient-to-b from-white/[0.11] to-white/[0.02]"}`}
+                    style={{ minHeight: pd.step }}
+                  >
+                    <span className="max-w-full break-words text-center leading-tight">
+                      <span className={`font-display font-extrabold ${r.title.length > 12 ? "text-[11px]" : "text-[12.5px]"} ${(r.people?.length === 1 && vipName(r.people[0].vip)) || "text-cream"}`} style={nameFace(r.people?.length === 1 ? r.people[0].nameFont : r.room?.settings?.nameFont)}>
+                        {/* The badge stays glued to the last word, so it never sits alone on a line */}
+                        <NameText text={r.title.slice(0, r.title.lastIndexOf(" ") + 1)} />
+                        <span className="whitespace-nowrap">
+                          <NameText text={r.title.slice(r.title.lastIndexOf(" ") + 1)} />
+                          <RowVip r={r} size={14} className="ml-1" />
+                        </span>
+                      </span>
+                    </span>
+                    <span className="text-[12.5px] font-extrabold tabular-nums" style={{ color: pd.ring }}>
+                      {r.value.toLocaleString("en-IN")}
+                    </span>
+                    {lead > 0 ? <span className="mt-1 text-[10px] font-semibold text-[#ffd36e]/70">👑 Leads by {compactIN(lead)}</span> : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <ol className="mx-3 mt-4 overflow-hidden rounded-3xl bg-black/25 ring-1 ring-white/10">
-          {rows.slice(3, 30).map((r, i) => (
-            <li key={r.key} className="border-b border-white/[0.06] last:border-b-0">
-              <button type="button" onClick={r.open} className={`flex w-full items-center gap-3 px-3 py-2.5 text-left ${r.mine ? "bg-gold/10" : ""}`}>
-                <span className="w-6 text-center font-display text-[15px] font-extrabold text-cream/70">{i + 4}</span>
-                <Avatars r={r} size={40} />
-                <span className={`min-w-0 flex-1 truncate text-[14.5px] font-semibold ${(r.people?.length === 1 && vipName(r.people[0].vip)) || "text-cream"}`} style={nameFace(r.people?.length === 1 ? r.people[0].nameFont : r.room?.settings?.nameFont)}><NameText text={r.mine && !r.room ? `${r.title} (you)` : r.title} /></span>
-                <span className="text-right">
-                  <span className="block text-[14px] font-extrabold text-gold">{r.value.toLocaleString("en-IN")}</span>
-                  <span className="text-[10.5px] text-cream/50">{unit}</span>
-                </span>
-              </button>
-            </li>
-          ))}
+        <div aria-hidden className="mx-8 mt-4 flex items-center gap-2">
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#e7bc72]/45" />
+          <span className="h-1.5 w-1.5 rotate-45 bg-[#e7bc72]/70" />
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#e7bc72]/45" />
+        </div>
+        <ol className="mx-3 mt-4 overflow-hidden rounded-[22px] border border-[#e7bc72]/[0.16] bg-black/25 backdrop-blur-sm">
+          {rows.slice(3, 30).map((r, i) => {
+            const above = rows[i + 2];
+            const gap = above ? above.value - r.value : 0;
+            const label = r.mine && !r.room ? `${r.title} (you)` : r.title;
+            return (
+              <li key={r.key} className="relative after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-[#e7bc72]/15 after:to-transparent last:after:hidden">
+                <button type="button" onClick={r.open} className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-white/[0.04] ${r.mine ? "bg-[#e7bc72]/[0.08]" : ""}`}>
+                  <span className="w-7 shrink-0 bg-gradient-to-b from-[#ffe7a8] to-[#b8873e] bg-clip-text text-center text-[15px] font-bold text-transparent" style={{ fontFamily: '"Cinzel Decorative", serif' }}>{i + 4}</span>
+                  <span className="shrink-0 rounded-full bg-gradient-to-b from-[#e7bc72]/70 to-[#e7bc72]/10 p-[1.5px]"><Avatars r={r} size={40} /></span>
+                  <span className="min-w-0 flex-1 break-words leading-snug">
+                    <span className={`text-[14.5px] font-semibold ${(r.people?.length === 1 && vipName(r.people[0].vip)) || "text-cream"}`} style={nameFace(r.people?.length === 1 ? r.people[0].nameFont : r.room?.settings?.nameFont)}>
+                      <NameText text={label.slice(0, label.lastIndexOf(" ") + 1)} />
+                      <span className="whitespace-nowrap">
+                        <NameText text={label.slice(label.lastIndexOf(" ") + 1)} />
+                        <RowVip r={r} size={18} className="ml-1.5" />
+                      </span>
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-[14px] font-bold tabular-nums tracking-wide text-[#f3d9a4]">{r.value.toLocaleString("en-IN")}</span>
+                    <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-cream/40">{gap > 0 ? `${compactIN(gap)} to #${i + 3}` : unit}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
           {serverType && srv.error ? (
             <li className="px-4 py-6 text-center text-[13px] text-coral">{srv.error}</li>
           ) : cpActive && cp.error ? (
@@ -310,16 +397,17 @@ export function RankingScreen() {
       </div>
 
       {/* Your own row, always visible */}
-      {tab === "bff" || ((tab === "popularity" || tab === "vip") && celeb && myId) ? null : tab === "family" ? <FamilyBar data={fam} /> : <div className="pb-safe flex items-center gap-3 border-t border-white/10 bg-ink-2 px-3 py-2.5">
-        <span className="w-6 text-center font-display text-[15px] font-extrabold text-cream/70">{me && me.value > 0 ? myIndex + 1 : "–"}</span>
+      {tab === "bff" || ((tab === "popularity" || tab === "vip") && celeb && myId) ? null : tab === "family" ? <FamilyBar data={fam} /> : <div className="pb-safe flex items-center gap-3 border-t border-[#ffd36e40] bg-ink-2 px-3 py-2.5">
+        <span className="w-7 shrink-0 bg-gradient-to-b from-[#ffe7a8] to-[#b8873e] bg-clip-text text-center text-[15px] font-bold text-transparent" style={{ fontFamily: '"Cinzel Decorative", serif' }}>{me && me.value > 0 ? myIndex + 1 : "–"}</span>
         {meRow ? <Avatars r={meRow} size={40} /> : <PersonAvatar person={person(ME_ID)} size={40} />}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-bold text-cream">{meRow ? meRow.title : tab === "couple" ? "No CP yet" : "No room yet"}</span>
-          <span className="text-[11.5px] text-cream/55">
+          <span className="block truncate text-[14px] font-bold text-cream">{meRow ? meRow.title : tab === "couple" ? "No CP yet" : tab === "room" ? "No room yet" : `${person(ME_ID).name} · not ranked`}</span>
+          <span className="block truncate text-[11.5px] text-cream/55">
             {unit} {(meRow?.value ?? 0).toLocaleString("en-IN")}
+            {myGoal ? <span className="text-[#ffd36e]/85"> · {compactIN(myGoal.gap)} to #{myGoal.place}</span> : null}
           </span>
         </span>
-        <button type="button" onClick={cta.go} className="h-9 shrink-0 rounded-full bg-gold px-4 text-[12.5px] font-bold text-ink">
+        <button type="button" onClick={cta.go} className="h-9 shrink-0 rounded-full bg-gradient-to-b from-[#ffe7a8] to-[#e9b85a] px-4 text-[12.5px] font-bold text-[#2a1600] shadow-[0_2px_12px_#e9b85a55]">
           {cta.label}
         </button>
       </div>}
@@ -379,4 +467,12 @@ function RankFrame({ r, pd }: { r: Row; pd: (typeof PODIUM)[number] }) {
       <img src={pd.frame} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full select-none" draggable={false} />
     </span>
   );
+}
+
+/** The VIP badge for a one-person row (none for couples and rooms, or people without VIP). */
+function RowVip({ r, size, className = "" }: { r: Row; size: number; className?: string }) {
+  const p = r.people?.length === 1 ? r.people[0] : null;
+  const vip = r.vip ?? p?.vip;
+  if (!p || !vip) return null;
+  return <VipBadgeFor personId={p.id} vip={vip} size={size} className={`shrink-0 ${className}`} />;
 }
