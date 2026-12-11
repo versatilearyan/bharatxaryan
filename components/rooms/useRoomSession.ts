@@ -387,6 +387,12 @@ export function useRoomSession(room: Room) {
   const seatedIds = useMemo(() => seats.filter((s): s is string => Boolean(s)), [seats]);
   const mySeat = seats.indexOf(ME_ID);
   const seated = mySeat >= 0;
+  /**
+   * A game seat outside the seat grid (the Kharidari auction seat, a Relationship
+   * Advancement partner seat): whoever sits there can use the mic too.
+   */
+  const [stageSeat, setStageSeat] = useState(false);
+  const canTalk = seated || stageSeat;
   const listenerIds = useMemo(
     () =>
       live
@@ -702,7 +708,7 @@ export function useRoomSession(room: Room) {
       toast(CLOSED_TEXT, "error");
       return;
     }
-    if (!seated) {
+    if (!canTalk) {
       toast("Take an empty seat to use the mic");
       return;
     }
@@ -724,7 +730,7 @@ export function useRoomSession(room: Room) {
       return;
     }
     setMuted((m) => !m);
-  }, [seated, toast, voice, live, adminMutedMe, muted, roomOpen, srv]);
+  }, [canTalk, toast, voice, live, adminMutedMe, muted, roomOpen, srv]);
   // The room closing (owner and admins all gone) turns your mic off
   useEffect(() => {
     if (roomOpen) return;
@@ -739,8 +745,15 @@ export function useRoomSession(room: Room) {
   // Live rooms: no seat, a muted seat or a closed room turns your real mic off (the server has also taken away permission to talk)
   useEffect(() => {
     if (!srv || !voice?.micOn) return;
-    if (!seated || adminMutedMe || !roomOpen) void voice.setMic(false);
-  }, [srv, voice, seated, adminMutedMe, roomOpen]);
+    if (!canTalk || adminMutedMe || !roomOpen) void voice.setMic(false);
+  }, [srv, voice, canTalk, adminMutedMe, roomOpen]);
+  // Leaving every seat (grid or game seat) turns the mic off
+  useEffect(() => {
+    if (canTalk) return;
+    setMuted(true);
+    if (voice?.micOn) void voice.setMic(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canTalk]);
 
   /*
    * Music in the room goes out through the mic of whoever started it. If the
@@ -1401,7 +1414,7 @@ export function useRoomSession(room: Room) {
   const liveSpeaking = useMemo(() => (participants ? participants.members.filter((m) => m.speaking).map((m) => m.personId) : null), [participants]);
   // Live rooms: a seat shows a muted mic when that person's LiveKit mic is off
   const liveMuted = useMemo(() => (participants ? participants.members.filter((m) => m.personId !== ME_ID && !m.micOn).map((m) => m.personId) : null), [participants]);
-  const mySpeaking = seated && !muted;
+  const mySpeaking = canTalk && !muted;
   const speakingIds = liveSpeaking ?? (mySpeaking ? [...speaking, ME_ID] : speaking);
   // Live rooms: the mic state shown is the SDK's
   const micMuted = voice ? !voice.micOn : muted;
@@ -1474,6 +1487,8 @@ export function useRoomSession(room: Room) {
     roomOpen,
     openedByAdmin,
     speakingIds,
+    canTalk,
+    setStageSeat,
     messages,
     send,
     sendPhoto,

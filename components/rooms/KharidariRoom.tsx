@@ -78,6 +78,13 @@ export function KharidariRoom({ s, a }: { s: RoomSession; a: Auction }) {
   const owner = person(s.room.hostId);
   const bidding = a.phase === "bidding";
   const iAmItem = a.itemId === ME_ID;
+  // On the auction seat or a Relationship Advancement partner seat you can use the mic
+  const onGameSeat = iAmItem || (game === "advance" && adv.pair.includes(ME_ID));
+  const { setStageSeat } = s;
+  useEffect(() => {
+    setStageSeat(onGameSeat);
+  }, [onGameSeat, setStageSeat]);
+  useEffect(() => () => setStageSeat(false), [setStageSeat]);
   const rel = relationshipById(a.relation);
   const startGift = a.startGift ? giftById(a.startGift) : null;
   const wonTag = a.phase === "sold" && a.winner && a.itemId && a.tagResult && a.tagResult.kind !== "full" && a.tagResult.kind !== "taken" ? tagBetween(a.winner.id, a.itemId) : null;
@@ -399,8 +406,8 @@ export function KharidariRoom({ s, a }: { s: RoomSession; a: Auction }) {
           <IconButton label={s.speakerOn ? "Turn speaker off" : "Turn speaker on"} onClick={s.toggleSpeaker}>
             {s.speakerOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5 text-muted" />}
           </IconButton>
-          <IconButton label={s.muted ? "Unmute microphone" : "Mute microphone"} onClick={s.toggleMute} active={s.seated && !s.muted}>
-            {s.seated && !s.muted ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5 text-muted" />}
+          <IconButton label={s.muted ? "Unmute microphone" : "Mute microphone"} onClick={s.toggleMute} active={s.canTalk && !s.muted}>
+            {s.canTalk && !s.muted ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5 text-muted" />}
           </IconButton>
           <ChatInput s={s} value={draft} setValue={setDraft} />
           <EmojiButton onClick={() => setSheet("emoji")} />
